@@ -21,3 +21,6 @@
 *.lib filter=lfs diff=lfs merge=lfs -text
 *.exe filter=lfs diff=lfs merge=lfs -text
 *.zip filter=lfs diff=lfs merge=lfs -text
+
+# Keep EngineAssociation at "5.8" in commits (run Scripts/setup-git-filters.bat once per clone)
+*.uproject filter=uprojectengine
