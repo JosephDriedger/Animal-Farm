@@ -24,3 +24,4 @@
 
 # Keep EngineAssociation at "5.8" in commits (run Scripts/setup-git-filters.bat once per clone)
 *.uproject filter=uprojectengine
+*.sh text eol=lf
