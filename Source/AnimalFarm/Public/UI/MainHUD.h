@@ -20,6 +20,7 @@ class ANIMALFARM_API UMainHUD : public UUserWidget
 protected:
 	
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void RefreshSlotQuantities();

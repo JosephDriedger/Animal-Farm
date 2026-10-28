@@ -7,12 +7,15 @@
 #include "PlayerCharacter.generated.h"
 
 class UInventoryComponent;
+class UInventoryWidget;
+class UItemDataAsset;
 struct FInputActionValue;
 class UInputAction;
 class UCameraComponent;
 class USpringArmComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEnergyChanged, float, CurrentEnergy, float, MaxEnergy);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHeldItemUseRequested, UItemDataAsset*, Item);
 
 UCLASS()
 class ANIMALFARM_API APlayerCharacter : public ABaseCharacter
@@ -34,6 +37,16 @@ public:
 	
 	UFUNCTION(BlueprintCallable, Category = "Energy")
 	void RestoreEnergy(float Amount);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void ToggleInventory();
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void DropHeldItem();
+
+	// Tile/tool handlers validate their action, then consume a held unit only on success.
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FOnHeldItemUseRequested OnHeldItemUseRequested;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
@@ -42,6 +55,7 @@ protected:
 	
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
@@ -93,6 +107,9 @@ protected:
 	float MaxEnergy = 100.0f;
 	
 private:
+	UPROPERTY(Transient)
+	TObjectPtr<UInventoryWidget> InventoryWidget;
+
 	bool bIsPoweringUp = false;
 	
 };

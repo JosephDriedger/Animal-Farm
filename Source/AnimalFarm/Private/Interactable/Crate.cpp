@@ -30,12 +30,11 @@ void ACrate::Interact(AActor* Interactor, UPrimitiveComponent* HitComponent)
 {
 	Open();
 	
-	if (LootCount == 0) return;
+	if (LootCount <= 0 || !IsValid(Interactor)) return;
 	
 	if (UInventoryComponent* PlayerInv = Interactor->FindComponentByClass<UInventoryComponent>())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Add item from crate"));
-		PlayerInv->AddItem(LootItem);
+		if (PlayerInv->AddItem(LootItem)) --LootCount;
 	}
 }
 

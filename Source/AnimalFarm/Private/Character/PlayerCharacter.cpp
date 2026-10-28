@@ -15,6 +15,7 @@
 #include "Interactable/Crate.h"
 #include "Interactable/Safe.h"
 #include "Interactable/Shrine.h"
+#include "UI/InventoryWidget.h"
 
 
 // Sets default values
@@ -39,6 +40,8 @@ APlayerCharacter::APlayerCharacter()
 void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	PlayerInputComponent->BindKey(EKeys::I, IE_Pressed, this, &APlayerCharacter::ToggleInventory);
+	PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, this, &APlayerCharacter::DropHeldItem);
 	
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
@@ -87,6 +90,23 @@ void APlayerCharacter::RestoreEnergy(float Amount)
 void APlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+}
+
+void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (InventoryWidget)
+	{
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->SetIgnoreMoveInput(false);
+			PC->SetIgnoreLookInput(false);
+			PC->SetInputMode(FInputModeGameOnly());
+			PC->bShowMouseCursor = false;
+		}
+		InventoryWidget->RemoveFromParent();
+		InventoryWidget = nullptr;
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 // Called every frame
@@ -285,15 +305,55 @@ void APlayerCharacter::Land()
 
 void APlayerCharacter::UseItem(const FInputActionValue& Value)
 {
-	for (UItemDataAsset* Item : InventoryComponent->GetItems())
+	if (UItemDataAsset* Item = InventoryComponent->GetHeldItem())
 	{
-		if (Item->GetItemData().ItemType == EItemType::Potion)
+		const FItemData Data = Item->GetItemData();
+		if (Data.ItemType == EItemType::Potion)
 		{
-			RestoreEnergy(Item->GetItemData().RestoreAmount);
-			InventoryComponent->RemoveItem(Item);
-			return;
+			if (InventoryComponent->ConsumeHeldItem()) RestoreEnergy(Data.RestoreAmount);
+		}
+		else
+		{
+			OnHeldItemUseRequested.Broadcast(Item);
 		}
 	}
+}
+
+void APlayerCharacter::ToggleInventory()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return;
+	if (InventoryWidget)
+	{
+		InventoryWidget->RemoveFromParent();
+		InventoryWidget = nullptr;
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
+		PC->SetIgnoreMoveInput(false);
+		PC->SetIgnoreLookInput(false);
+		return;
+	}
+	InventoryWidget = CreateWidget<UInventoryWidget>(PC, UInventoryWidget::StaticClass());
+	if (!InventoryWidget) return;
+	InventoryWidget->SetInventory(InventoryComponent);
+	InventoryWidget->AddToViewport(10);
+	InventoryWidget->SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
+	InventoryWidget->SetPositionInViewport(FVector2D::ZeroVector, false);
+	// The viewport anchor centers the fixed-size panel across resolutions.
+	InventoryWidget->SetAnchorsInViewport(FAnchors(0.5f, 0.5f));
+	InventoryWidget->SetDesiredSizeInViewport(FVector2D(800.0f, 560.0f));
+	FInputModeGameAndUI Mode;
+	Mode.SetWidgetToFocus(InventoryWidget->TakeWidget());
+	Mode.SetHideCursorDuringCapture(false);
+	PC->SetInputMode(Mode);
+	PC->bShowMouseCursor = true;
+	PC->SetIgnoreMoveInput(true);
+	PC->SetIgnoreLookInput(true);
+}
+
+void APlayerCharacter::DropHeldItem()
+{
+	InventoryComponent->DropHeldItem();
 }
 
 

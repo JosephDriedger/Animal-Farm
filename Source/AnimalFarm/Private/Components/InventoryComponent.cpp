@@ -1,89 +1,195 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Components/InventoryComponent.h"
 
 #include "Data/ItemDataAsset.h"
-#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Interactable/ItemPickup.h"
+#include "Kismet/GameplayStatics.h"
 
-
-// Sets default values for this component's properties
 UInventoryComponent::UInventoryComponent()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
 	PrimaryComponentTick.bCanEverTick = false;
-
-	// ...
+	PickupClass = AItemPickup::StaticClass();
 }
 
+void UInventoryComponent::InitializeSlots()
+{
+	if (Slots.IsEmpty()) Slots.SetNum(GetCapacity());
+}
 
-// Called when the game starts
 void UInventoryComponent::BeginPlay()
 {
 	Super::BeginPlay();
-}
-
-
-// Called every frame
-void UInventoryComponent::TickComponent(float DeltaTime, ELevelTick TickType,
-                                        FActorComponentTickFunction* ThisTickFunction)
-{
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	InitializeSlots();
+	for (UItemDataAsset* Item : Items)
+	{
+		if (!AddItem(Item))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Starting item does not fit in inventory on %s"), *GetNameSafe(GetOwner()));
+		}
+	}
 }
 
 bool UInventoryComponent::AddItem(UItemDataAsset* Item)
 {
-	if (!Item) return false;
-	
-	if (Items.Num() >= Capacity)
+	return AddItems(Item, 1) == 1;
+}
+
+int32 UInventoryComponent::AddItems(UItemDataAsset* Item, int32 Quantity)
+{
+	if (!IsValid(Item) || Quantity <= 0) return 0;
+	const FItemData Data = Item->GetItemData();
+	if (Data.ItemID.IsNone() || Data.MaxStackSize < 1) return 0;
+	InitializeSlots();
+	int32 Remaining = Quantity;
+	// Fill existing stacks before allocating empty slots.
+	for (FInventoryStack& Stack : Slots)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Inventory is full! Cannot add %s"), *Item->GetName());
-		return false;
+		if (Stack.Item != Item || Stack.Quantity >= Data.MaxStackSize) continue;
+		const int32 Added = FMath::Min(Remaining, Data.MaxStackSize - Stack.Quantity);
+		Stack.Quantity += Added;
+		Remaining -= Added;
+		if (Remaining == 0) break;
 	}
-	
-	Items.Add(Item);
-	UE_LOG(LogTemp, Warning, TEXT("Inventory updated"));
-	
-	if (GEngine)
+	for (int32 Index = 0; Remaining > 0 && Index < Slots.Num(); ++Index)
 	{
-		FString DebugMessage = FString::Printf(TEXT("Found %s"), *Item->GetItemData().DisplayName.ToString());
-		GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Green, DebugMessage);
+		FInventoryStack& Stack = Slots[Index];
+		if (Stack.Item) continue;
+		Stack.Item = Item;
+		Stack.Quantity = FMath::Min(Remaining, Data.MaxStackSize);
+		Remaining -= Stack.Quantity;
 	}
-	
-	OnInventoryUpdated.Broadcast();
-	return true;
+	const int32 Added = Quantity - Remaining;
+	if (Added > 0)
+	{
+		if (SelectedSlot == INDEX_NONE)
+		{
+			for (int32 Index = 0; Index < Slots.Num(); ++Index)
+			{
+				if (Slots[Index].Item) { SelectedSlot = Index; break; }
+			}
+		}
+		NotifyChanged();
+	}
+	return Added;
 }
 
 bool UInventoryComponent::RemoveItem(UItemDataAsset* Item)
 {
-	if (!Item) return false;
-	
-	int32 RemovedCount = Items.RemoveSingle(Item);
-	
-	if (RemovedCount > 0)
+	return RemoveItems(Item, 1);
+}
+
+bool UInventoryComponent::RemoveItems(UItemDataAsset* Item, int32 Quantity)
+{
+	if (!IsValid(Item) || Quantity <= 0 || GetQuantity(Item) < Quantity) return false;
+	int32 Remaining = Quantity;
+	for (FInventoryStack& Stack : Slots)
 	{
-		OnInventoryUpdated.Broadcast();
-		return true;
+		if (Stack.Item != Item) continue;
+		const int32 Removed = FMath::Min(Remaining, Stack.Quantity);
+		Stack.Quantity -= Removed;
+		Remaining -= Removed;
+		if (Stack.Quantity == 0) Stack = FInventoryStack();
+		if (Remaining == 0) break;
 	}
-	
-	return false;
+	NotifyChanged();
+	return true;
+}
+
+bool UInventoryComponent::RemoveFromSlot(int32 SlotIndex, int32 Quantity)
+{
+	if (!Slots.IsValidIndex(SlotIndex) || Quantity <= 0 || Slots[SlotIndex].Quantity < Quantity) return false;
+	FInventoryStack& Stack = Slots[SlotIndex];
+	Stack.Quantity -= Quantity;
+	if (Stack.Quantity == 0) Stack = FInventoryStack();
+	NotifyChanged();
+	return true;
 }
 
 int32 UInventoryComponent::GetQuantity(UItemDataAsset* TargetItem) const
 {
 	if (!TargetItem) return 0;
-	
-	int32 TotalCount = 0;
-	
-	for (const UItemDataAsset* Item : Items)
+	int64 Total = 0;
+	for (const FInventoryStack& Stack : Slots)
 	{
-		if (Item == TargetItem)
-		{
-			TotalCount++;
-		}
+		if (Stack.Item == TargetItem) Total += Stack.Quantity;
 	}
-	
-	return TotalCount;
+	return static_cast<int32>(FMath::Min<int64>(Total, MAX_int32));
 }
 
+TArray<FInventoryStack> UInventoryComponent::GetSlots() const
+{
+	TArray<FInventoryStack> Result = Slots;
+	if (Result.IsEmpty()) Result.SetNum(GetCapacity());
+	return Result;
+}
+
+FInventoryStack UInventoryComponent::GetSlot(int32 SlotIndex) const
+{
+	return Slots.IsValidIndex(SlotIndex) ? Slots[SlotIndex] : FInventoryStack();
+}
+
+TArray<UItemDataAsset*> UInventoryComponent::GetItems() const
+{
+	TArray<UItemDataAsset*> Result;
+	for (const FInventoryStack& Stack : Slots)
+	{
+		for (int32 Count = 0; Count < Stack.Quantity; ++Count) Result.Add(Stack.Item);
+	}
+	return Result;
+}
+
+bool UInventoryComponent::SelectSlot(int32 SlotIndex)
+{
+	if (!GetSlot(SlotIndex).Item) return false;
+	if (SelectedSlot != SlotIndex)
+	{
+		SelectedSlot = SlotIndex;
+		OnHeldItemChanged.Broadcast(SelectedSlot, GetHeldItem(), GetSlot(SelectedSlot).Quantity);
+	}
+	return true;
+}
+
+void UInventoryComponent::ClearSelection()
+{
+	if (SelectedSlot == INDEX_NONE) return;
+	SelectedSlot = INDEX_NONE;
+	OnHeldItemChanged.Broadcast(INDEX_NONE, nullptr, 0);
+}
+
+bool UInventoryComponent::ConsumeHeldItem(int32 Quantity)
+{
+	return RemoveFromSlot(SelectedSlot, Quantity);
+}
+
+void UInventoryComponent::NotifyChanged()
+{
+	if (!GetSlot(SelectedSlot).Item) SelectedSlot = INDEX_NONE;
+	OnInventoryUpdated.Broadcast();
+	OnHeldItemChanged.Broadcast(SelectedSlot, GetHeldItem(), GetSlot(SelectedSlot).Quantity);
+}
+
+AItemPickup* UInventoryComponent::DropItem(int32 SlotIndex, int32 Quantity)
+{
+	const FInventoryStack Stack = GetSlot(SlotIndex);
+	AActor* Owner = GetOwner();
+	if (!Stack.Item || Quantity <= 0 || Quantity > Stack.Quantity || !Owner || !GetWorld() || !PickupClass) return nullptr;
+	const FVector Location = Owner->GetActorLocation() + Owner->GetActorForwardVector() * 120.0f;
+	const FTransform Transform(Owner->GetActorRotation(), Location);
+	AItemPickup* Pickup = GetWorld()->SpawnActorDeferred<AItemPickup>(PickupClass, Transform, nullptr, nullptr,
+		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding);
+	if (!Pickup) return nullptr;
+	Pickup->Item = Stack.Item;
+	Pickup->Quantity = Quantity;
+	UGameplayStatics::FinishSpawningActor(Pickup, Transform);
+	if (!IsValid(Pickup) || Pickup->IsActorBeingDestroyed() || GetSlot(SlotIndex).Item != Stack.Item || !RemoveFromSlot(SlotIndex, Quantity))
+	{
+		if (IsValid(Pickup)) Pickup->Destroy();
+		return nullptr;
+	}
+	return Pickup;
+}
+
+AItemPickup* UInventoryComponent::DropHeldItem(int32 Quantity)
+{
+	return DropItem(SelectedSlot, Quantity);
+}

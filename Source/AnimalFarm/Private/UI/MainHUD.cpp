@@ -21,9 +21,18 @@ void UMainHUD::NativeConstruct()
 	
 	if (InventoryComponent)
 	{
-		InventoryComponent->OnInventoryUpdated.AddDynamic(this, &UMainHUD::RefreshSlotQuantities);
+		InventoryComponent->OnInventoryUpdated.AddUniqueDynamic(this, &UMainHUD::RefreshSlotQuantities);
 		RefreshSlotQuantities();
 	}
+}
+
+void UMainHUD::NativeDestruct()
+{
+	if (InventoryComponent)
+	{
+		InventoryComponent->OnInventoryUpdated.RemoveDynamic(this, &UMainHUD::RefreshSlotQuantities);
+	}
+	Super::NativeDestruct();
 }
 
 void UMainHUD::RefreshSlotQuantities()

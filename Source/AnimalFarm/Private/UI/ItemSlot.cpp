@@ -10,6 +10,7 @@
 
 void UItemSlot::SetupSlot(UItemDataAsset* InItemDataAsset, int32 Quantity)
 {
+	Item = InItemDataAsset;
 	if (!InItemDataAsset)
 	{
 		if (Thumbnail)
