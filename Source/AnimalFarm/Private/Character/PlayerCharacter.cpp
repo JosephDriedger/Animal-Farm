@@ -287,9 +287,9 @@ void APlayerCharacter::UseItem(const FInputActionValue& Value)
 {
 	for (UItemDataAsset* Item : InventoryComponent->GetItems())
 	{
-		if (Item->ItemData.ItemType == EItemType::Potion)
+		if (Item->GetItemData().ItemType == EItemType::Potion)
 		{
-			RestoreEnergy(Item->ItemData.RestoreAmount);
+			RestoreEnergy(Item->GetItemData().RestoreAmount);
 			InventoryComponent->RemoveItem(Item);
 			return;
 		}

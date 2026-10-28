@@ -47,7 +47,7 @@ bool UInventoryComponent::AddItem(UItemDataAsset* Item)
 	
 	if (GEngine)
 	{
-		FString DebugMessage = FString::Printf(TEXT("Found %s"), *Item->ItemData.DisplayName.ToString());
+		FString DebugMessage = FString::Printf(TEXT("Found %s"), *Item->GetItemData().DisplayName.ToString());
 		GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Green, DebugMessage);
 	}
 	

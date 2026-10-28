@@ -32,19 +32,19 @@ void UItemSlot::SetupSlot(UItemDataAsset* InItemDataAsset, int32 Quantity)
 	
 	if (Thumbnail)
 	{
-		if (InItemDataAsset->ItemData.Icon.IsNull())
+		if (InItemDataAsset->GetItemData().Icon.IsNull())
 		{
 			Thumbnail->SetBrushFromTexture(nullptr);
 			return;
 		}
 		
-		if (UTexture2D* LoadedTexture = InItemDataAsset->ItemData.Icon.Get())
+		if (UTexture2D* LoadedTexture = InItemDataAsset->GetItemData().Icon.Get())
 		{
 			Thumbnail->SetBrushFromTexture(LoadedTexture);
 		}
 		else
 		{
-			UTexture2D* Texture = InItemDataAsset->ItemData.Icon.LoadSynchronous();
+			UTexture2D* Texture = InItemDataAsset->GetItemData().Icon.LoadSynchronous();
 			Thumbnail->SetBrushFromTexture(Texture);
 		}
 	}
