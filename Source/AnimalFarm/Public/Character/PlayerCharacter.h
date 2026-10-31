@@ -7,7 +7,6 @@
 #include "PlayerCharacter.generated.h"
 
 class UInventoryComponent;
-class UCurrencyComponent;
 struct FInputActionValue;
 class UInputAction;
 class UCameraComponent;
@@ -38,9 +37,6 @@ public:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UCurrencyComponent> CurrencyComponent;
 
 protected:
 	

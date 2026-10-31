@@ -7,10 +7,7 @@
 #include "MainHUD.generated.h"
 
 class UInventoryComponent;
-class UCurrencyComponent;
 class UItemSlot;
-class UItemDataAsset;
-class UTextBlock;
 
 /**
  * 
@@ -23,31 +20,18 @@ class ANIMALFARM_API UMainHUD : public UUserWidget
 protected:
 	
 	virtual void NativeConstruct() override;
-
+	
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void RefreshSlotQuantities();
-
-	UFUNCTION(BlueprintCallable, Category = "UI")
-	void RefreshEquippedHighlight(UItemDataAsset* NewEquippedItem);
-
-	UFUNCTION(BlueprintCallable, Category = "UI")
-	void RefreshMoneyText(int32 NewTotal);
-
+	
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UItemSlot> Slot0;
-
+	
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UItemSlot> Slot1;
-
-	// Optional - not required to exist in the widget blueprint.
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> MoneyText;
-
+	
 private:
-
+	
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> InventoryComponent;
-
-	UPROPERTY()
-	TObjectPtr<UCurrencyComponent> CurrencyComponent;
 };

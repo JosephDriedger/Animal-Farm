@@ -6,7 +6,6 @@
 #include "EnhancedInputComponent.h"
 #include "BaseGizmos/GizmoElementArrowHead.h"
 #include "Camera/CameraComponent.h"
-#include "Components/CurrencyComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Core/AnimalFarmPlayerController.h"
 #include "Data/ItemDataAsset.h"
@@ -34,7 +33,6 @@ APlayerCharacter::APlayerCharacter()
 	FollowCamera->bUsePawnControlRotation = false;
 	
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
-	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 }
 
 // Called to bind functionality to input
@@ -287,16 +285,6 @@ void APlayerCharacter::Land()
 
 void APlayerCharacter::UseItem(const FInputActionValue& Value)
 {
-	if (UItemDataAsset* Equipped = InventoryComponent->GetEquippedItem())
-	{
-		if (Equipped->ItemData.ItemType == EItemType::Potion)
-		{
-			RestoreEnergy(Equipped->ItemData.RestoreAmount);
-			InventoryComponent->RemoveItem(Equipped);
-			return;
-		}
-	}
-
 	for (UItemDataAsset* Item : InventoryComponent->GetItems())
 	{
 		if (Item->ItemData.ItemType == EItemType::Potion)
