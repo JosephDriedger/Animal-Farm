@@ -5,6 +5,7 @@
 
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
+#include "Components/Widget.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/Texture2D.h"
 
@@ -48,4 +49,11 @@ void UItemSlot::SetupSlot(UItemDataAsset* InItemDataAsset, int32 Quantity)
 			Thumbnail->SetBrushFromTexture(Texture);
 		}
 	}
+}
+
+void UItemSlot::SetSelected(bool bSelected)
+{
+	if (!SelectedHighlight) return;
+
+	SelectedHighlight->SetVisibility(bSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }

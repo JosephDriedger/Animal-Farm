@@ -8,6 +8,7 @@
 
 class UTextBlock;
 class UImage;
+class UWidget;
 class UItemDataAsset;
 
 /**
@@ -25,14 +26,23 @@ public:
 	
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void SetupSlot(UItemDataAsset* InItemDataAsset, int32 Quantity);
-	
+
+	// Shows/hides this slot's "held item" highlight.
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void SetSelected(bool bSelected);
+
 protected:
-	
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UImage> Thumbnail;
-	
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> QuantityText;
-	
-	
+
+	// Optional widget (e.g. a border/image) shown while this slot holds the equipped item.
+	// Not required to exist in the widget blueprint - SetSelected no-ops if it isn't bound.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> SelectedHighlight;
+
+
 };
