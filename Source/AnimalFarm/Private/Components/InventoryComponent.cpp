@@ -44,14 +44,20 @@ bool UInventoryComponent::AddItem(UItemDataAsset* Item)
 	
 	Items.Add(Item);
 	UE_LOG(LogTemp, Warning, TEXT("Inventory updated"));
-	
+
 	if (GEngine)
 	{
 		FString DebugMessage = FString::Printf(TEXT("Found %s"), *Item->ItemData.DisplayName.ToString());
 		GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Green, DebugMessage);
 	}
-	
+
 	OnInventoryUpdated.Broadcast();
+
+	if (!EquippedItem)
+	{
+		SetEquippedItem(Item);
+	}
+
 	return true;
 }
 
@@ -60,13 +66,19 @@ bool UInventoryComponent::RemoveItem(UItemDataAsset* Item)
 	if (!Item) return false;
 	
 	int32 RemovedCount = Items.RemoveSingle(Item);
-	
+
 	if (RemovedCount > 0)
 	{
 		OnInventoryUpdated.Broadcast();
+
+		if (EquippedItem == Item && GetQuantity(Item) == 0)
+		{
+			SetEquippedItem(Items.Num() > 0 ? Items[0] : nullptr);
+		}
+
 		return true;
 	}
-	
+
 	return false;
 }
 
@@ -85,5 +97,13 @@ int32 UInventoryComponent::GetQuantity(UItemDataAsset* TargetItem) const
 	}
 	
 	return TotalCount;
+}
+
+void UInventoryComponent::SetEquippedItem(UItemDataAsset* Item)
+{
+	if (EquippedItem == Item) return;
+
+	EquippedItem = Item;
+	OnEquippedItemChanged.Broadcast(EquippedItem);
 }
 
