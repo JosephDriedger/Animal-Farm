@@ -17,12 +17,15 @@ class ANIMALFARM_API UInventorySlotButton : public UButton
 	GENERATED_BODY()
 
 public:
-	void Setup(UInventoryComponent* InInventory, int32 InIndex);
+	// With a TransferTarget, clicking moves the stack (Shift: one unit) instead of holding it.
+	void Setup(UInventoryComponent* InInventory, int32 InIndex, UInventoryComponent* InTransferTarget = nullptr);
 	void Refresh();
 
 private:
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> Inventory;
+	UPROPERTY()
+	TObjectPtr<UInventoryComponent> TransferTarget;
 	UPROPERTY()
 	TObjectPtr<UTextBlock> Label;
 	UPROPERTY()
@@ -41,6 +44,10 @@ class ANIMALFARM_API UInventoryWidget : public UUserWidget
 
 public:
 	void SetInventory(UInventoryComponent* InInventory);
+	// Turns slot clicks into transfers to Target (used by the storage panel). Set before display.
+	void SetTransferTarget(UInventoryComponent* Target) { TransferTarget = Target; }
+	void SetTitle(const FText& InTitle) { Title = InTitle; }
+	void SetColumns(int32 InColumns) { Columns = FMath::Max(1, InColumns); }
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -52,7 +59,11 @@ private:
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> Inventory;
 	UPROPERTY()
+	TObjectPtr<UInventoryComponent> TransferTarget;
+	UPROPERTY()
 	TObjectPtr<UUniformGridPanel> Grid;
+	FText Title;
+	int32 Columns = 5;
 	UPROPERTY()
 	TArray<TObjectPtr<UInventorySlotButton>> Buttons;
 

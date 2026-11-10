@@ -116,6 +116,31 @@ int32 UInventoryComponent::GetQuantity(UItemDataAsset* TargetItem) const
 	return static_cast<int32>(FMath::Min<int64>(Total, MAX_int32));
 }
 
+int32 UInventoryComponent::GetAddableQuantity(UItemDataAsset* Item) const
+{
+	if (!IsValid(Item)) return 0;
+	const FItemData Data = Item->GetItemData();
+	if (Data.ItemID.IsNone() || Data.MaxStackSize < 1) return 0;
+	const TArray<FInventoryStack> View = GetSlots();
+	int64 Space = 0;
+	for (const FInventoryStack& Stack : View)
+	{
+		if (!Stack.Item) Space += Data.MaxStackSize;
+		else if (Stack.Item == Item) Space += FMath::Max(0, Data.MaxStackSize - Stack.Quantity);
+	}
+	return static_cast<int32>(FMath::Min<int64>(Space, MAX_int32));
+}
+
+int32 UInventoryComponent::TransferTo(UInventoryComponent* Target, int32 SlotIndex, int32 Quantity)
+{
+	const FInventoryStack Stack = GetSlot(SlotIndex);
+	if (!IsValid(Target) || Target == this || !Stack.Item || Quantity <= 0) return 0;
+	const int32 Moved = Target->AddItems(Stack.Item, FMath::Min(Quantity, Stack.Quantity));
+	// The source slot held at least Moved units, so this removal cannot fail.
+	if (Moved > 0) RemoveFromSlot(SlotIndex, Moved);
+	return Moved;
+}
+
 TArray<FInventoryStack> UInventoryComponent::GetSlots() const
 {
 	TArray<FInventoryStack> Result = Slots;

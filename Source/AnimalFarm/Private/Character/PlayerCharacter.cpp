@@ -6,7 +6,9 @@
 #include "EnhancedInputComponent.h"
 #include "BaseGizmos/GizmoElementArrowHead.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CurrencyComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Components/StorageComponent.h"
 #include "Core/AnimalFarmPlayerController.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/Engine.h"
@@ -16,6 +18,7 @@
 #include "Interactable/Safe.h"
 #include "Interactable/Shrine.h"
 #include "UI/InventoryWidget.h"
+#include "UI/StorageWidget.h"
 
 
 // Sets default values
@@ -34,6 +37,7 @@ APlayerCharacter::APlayerCharacter()
 	FollowCamera->bUsePawnControlRotation = false;
 	
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
+	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 }
 
 // Called to bind functionality to input
@@ -94,18 +98,7 @@ void APlayerCharacter::BeginPlay()
 
 void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (InventoryWidget)
-	{
-		if (APlayerController* PC = Cast<APlayerController>(GetController()))
-		{
-			PC->SetIgnoreMoveInput(false);
-			PC->SetIgnoreLookInput(false);
-			PC->SetInputMode(FInputModeGameOnly());
-			PC->bShowMouseCursor = false;
-		}
-		InventoryWidget->RemoveFromParent();
-		InventoryWidget = nullptr;
-	}
+	ClosePanel();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -323,32 +316,61 @@ void APlayerCharacter::ToggleInventory()
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !PC->IsLocalController()) return;
-	if (InventoryWidget)
+	// Closes whichever panel is open (inventory or storage).
+	if (OpenPanel)
 	{
-		InventoryWidget->RemoveFromParent();
-		InventoryWidget = nullptr;
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->bShowMouseCursor = false;
-		PC->SetIgnoreMoveInput(false);
-		PC->SetIgnoreLookInput(false);
+		ClosePanel();
 		return;
 	}
-	InventoryWidget = CreateWidget<UInventoryWidget>(PC, UInventoryWidget::StaticClass());
-	if (!InventoryWidget) return;
-	InventoryWidget->SetInventory(InventoryComponent);
-	InventoryWidget->AddToViewport(10);
-	InventoryWidget->SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
-	InventoryWidget->SetPositionInViewport(FVector2D::ZeroVector, false);
+	UInventoryWidget* Widget = CreateWidget<UInventoryWidget>(PC, UInventoryWidget::StaticClass());
+	if (!Widget) return;
+	Widget->SetInventory(InventoryComponent);
+	ShowPanel(Widget, FVector2D(800.0f, 560.0f));
+}
+
+void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController() || !IsValid(Storage)) return;
+	ClosePanel();
+	UStorageWidget* Widget = CreateWidget<UStorageWidget>(PC, UStorageWidget::StaticClass());
+	if (!Widget) return;
+	Widget->SetInventories(InventoryComponent, Storage);
+	ShowPanel(Widget, FVector2D(1340.0f, 620.0f));
+}
+
+void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !Panel) return;
+	OpenPanel = Panel;
+	Panel->AddToViewport(10);
+	Panel->SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
+	Panel->SetPositionInViewport(FVector2D::ZeroVector, false);
 	// The viewport anchor centers the fixed-size panel across resolutions.
-	InventoryWidget->SetAnchorsInViewport(FAnchors(0.5f, 0.5f));
-	InventoryWidget->SetDesiredSizeInViewport(FVector2D(800.0f, 560.0f));
+	Panel->SetAnchorsInViewport(FAnchors(0.5f, 0.5f));
+	Panel->SetDesiredSizeInViewport(Size);
 	FInputModeGameAndUI Mode;
-	Mode.SetWidgetToFocus(InventoryWidget->TakeWidget());
+	Mode.SetWidgetToFocus(Panel->TakeWidget());
 	Mode.SetHideCursorDuringCapture(false);
 	PC->SetInputMode(Mode);
 	PC->bShowMouseCursor = true;
 	PC->SetIgnoreMoveInput(true);
 	PC->SetIgnoreLookInput(true);
+}
+
+void APlayerCharacter::ClosePanel()
+{
+	if (!OpenPanel) return;
+	OpenPanel->RemoveFromParent();
+	OpenPanel = nullptr;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
+		PC->SetIgnoreMoveInput(false);
+		PC->SetIgnoreLookInput(false);
+	}
 }
 
 void APlayerCharacter::DropHeldItem()

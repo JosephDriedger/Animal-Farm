@@ -6,8 +6,10 @@
 #include "BaseCharacter.h"
 #include "PlayerCharacter.generated.h"
 
+class UCurrencyComponent;
 class UInventoryComponent;
-class UInventoryWidget;
+class UStorageComponent;
+class UUserWidget;
 class UItemDataAsset;
 struct FInputActionValue;
 class UInputAction;
@@ -48,8 +50,15 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnHeldItemUseRequested OnHeldItemUseRequested;
 	
+	// Opens the storage panel beside the player inventory (building/container interaction).
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void OpenStorage(UStorageComponent* Storage);
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCurrencyComponent> CurrencyComponent;
 
 protected:
 	
@@ -107,8 +116,12 @@ protected:
 	float MaxEnergy = 100.0f;
 	
 private:
+	// The inventory or storage panel currently on screen, if any.
 	UPROPERTY(Transient)
-	TObjectPtr<UInventoryWidget> InventoryWidget;
+	TObjectPtr<UUserWidget> OpenPanel;
+
+	void ShowPanel(UUserWidget* Panel, const FVector2D& Size);
+	void ClosePanel();
 
 	bool bIsPoweringUp = false;
 	

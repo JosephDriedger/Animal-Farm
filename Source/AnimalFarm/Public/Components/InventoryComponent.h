@@ -57,6 +57,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	int32 GetQuantity(UItemDataAsset* TargetItem) const;
 
+	// Units of Item that AddItems would accept right now (partial stacks plus empty slots).
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetAddableQuantity(UItemDataAsset* Item) const;
+
+	// Moves up to Quantity units from one of this inventory's slots into Target.
+	// Returns the units moved; anything Target cannot accept stays in the source slot.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	int32 TransferTo(UInventoryComponent* Target, int32 SlotIndex, int32 Quantity);
+
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	TArray<FInventoryStack> GetSlots() const;
 

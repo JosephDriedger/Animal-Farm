@@ -12,13 +12,15 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Data/ItemDataAsset.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Input/Reply.h"
 #include "InputCoreTypes.h"
 
-void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex)
+void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex, UInventoryComponent* InTransferTarget)
 {
 	Inventory = InInventory;
 	Index = InIndex;
+	TransferTarget = InTransferTarget;
 	OnClicked.AddUniqueDynamic(this, &UInventorySlotButton::Select);
 	USizeBox* Size = NewObject<USizeBox>(this);
 	Size->SetWidthOverride(140.0f);
@@ -63,7 +65,14 @@ void UInventorySlotButton::Refresh()
 
 void UInventorySlotButton::Select()
 {
-	if (Inventory) Inventory->SelectSlot(Index);
+	if (!Inventory) return;
+	if (TransferTarget)
+	{
+		const bool bSingle = FSlateApplication::IsInitialized() && FSlateApplication::Get().GetModifierKeys().IsShiftDown();
+		Inventory->TransferTo(TransferTarget, Index, bSingle ? 1 : Inventory->GetSlot(Index).Quantity);
+		return;
+	}
+	Inventory->SelectSlot(Index);
 }
 
 void UInventoryWidget::SetInventory(UInventoryComponent* InInventory)
@@ -79,9 +88,10 @@ TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
 	Background->SetBrushColor(FLinearColor(0.025f, 0.04f, 0.045f, 0.98f));
 	Background->SetPadding(FMargin(20.0f));
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-	UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
-	Title->SetText(NSLOCTEXT("Inventory", "Title", "Inventory\nClick an item to hold · G: drop one · I / Esc: close"));
-	Content->AddChildToVerticalBox(Title);
+	UTextBlock* TitleText = WidgetTree->ConstructWidget<UTextBlock>();
+	TitleText->SetText(!Title.IsEmpty() ? Title
+		: NSLOCTEXT("Inventory", "Title", "Inventory\nClick an item to hold · G: drop one · I / Esc: close"));
+	Content->AddChildToVerticalBox(TitleText);
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
 	Grid = WidgetTree->ConstructWidget<UUniformGridPanel>();
 	Grid->SetSlotPadding(FMargin(4.0f));
@@ -90,8 +100,8 @@ TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
 		for (int32 Index = 0; Index < Inventory->GetCapacity(); ++Index)
 		{
 			UInventorySlotButton* Button = WidgetTree->ConstructWidget<UInventorySlotButton>();
-			Button->Setup(Inventory, Index);
-			Grid->AddChildToUniformGrid(Button, Index / 5, Index % 5);
+			Button->Setup(Inventory, Index, TransferTarget);
+			Grid->AddChildToUniformGrid(Button, Index / Columns, Index % Columns);
 			Buttons.Add(Button);
 		}
 	}
