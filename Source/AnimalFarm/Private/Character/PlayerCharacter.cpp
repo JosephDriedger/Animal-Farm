@@ -8,6 +8,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CurrencyComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Components/ShopComponent.h"
 #include "Components/StorageComponent.h"
 #include "Core/AnimalFarmPlayerController.h"
 #include "Data/ItemDataAsset.h"
@@ -18,6 +19,7 @@
 #include "Interactable/Safe.h"
 #include "Interactable/Shrine.h"
 #include "UI/InventoryWidget.h"
+#include "UI/ShopWidget.h"
 #include "UI/StorageWidget.h"
 
 
@@ -337,6 +339,17 @@ void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
 	if (!Widget) return;
 	Widget->SetInventories(InventoryComponent, Storage);
 	ShowPanel(Widget, FVector2D(1340.0f, 620.0f));
+}
+
+void APlayerCharacter::OpenShop(UShopComponent* Shop)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController() || !IsValid(Shop)) return;
+	ClosePanel();
+	UShopWidget* Widget = CreateWidget<UShopWidget>(PC, UShopWidget::StaticClass());
+	if (!Widget) return;
+	Widget->SetShop(Shop, InventoryComponent, CurrencyComponent);
+	ShowPanel(Widget, FVector2D(760.0f, 620.0f));
 }
 
 void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size)

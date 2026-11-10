@@ -36,3 +36,11 @@ Add a `UShopComponent` to the shop actor. Prices always come from the item's `DT
 ## Verification
 
 Build `AnimalFarmEditor`, then run the automation tests as in `docs/inventory.md` with `AnimalFarm.Economy+AnimalFarm.Storage+AnimalFarm.Inventory`. The new tests cover wallet limits, transfers (partial, full target, invalid input), storage panel clicks, buy/sell validation and atomicity, and buying and selling at catalog prices.
+
+## Shop screen (#49)
+
+Interacting with an `AShopStall` (placeholder counter; uses `DA_ItemCatalog` by default) opens the shop screen. Any other actor with a `UShopComponent`, such as the shopkeeper NPC (#18), can open it with `APlayerCharacter::OpenShop(Shop)`.
+
+- **Buy** tab: everything the shop sells, with price each and how many you own. "Buy 1" and "Buy 10" (or up to the stack size) are disabled when you can't afford them or don't have room.
+- **Sell** tab: crops, grown animals and animal products you're carrying, with "Sell 1" and "Sell all".
+- The money total in the header updates as soon as a trade succeeds. A status line says what was bought or sold, or why a trade failed. Esc or I closes the screen.

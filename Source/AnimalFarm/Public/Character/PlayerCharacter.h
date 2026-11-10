@@ -8,6 +8,7 @@
 
 class UCurrencyComponent;
 class UInventoryComponent;
+class UShopComponent;
 class UStorageComponent;
 class UUserWidget;
 class UItemDataAsset;
@@ -53,6 +54,10 @@ public:
 	// Opens the storage panel beside the player inventory (building/container interaction).
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void OpenStorage(UStorageComponent* Storage);
+
+	// Opens the shop screen for a shop actor (stall or shopkeeper).
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	void OpenShop(UShopComponent* Shop);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
