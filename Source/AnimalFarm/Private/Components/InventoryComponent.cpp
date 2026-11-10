@@ -205,6 +205,7 @@ AItemPickup* UInventoryComponent::DropItem(int32 SlotIndex, int32 Quantity)
 	if (!Pickup) return nullptr;
 	Pickup->Item = Stack.Item;
 	Pickup->Quantity = Quantity;
+	Pickup->bCollectOnOverlap = false;
 	UGameplayStatics::FinishSpawningActor(Pickup, Transform);
 	if (!IsValid(Pickup) || Pickup->IsActorBeingDestroyed() || GetSlot(SlotIndex).Item != Stack.Item || !RemoveFromSlot(SlotIndex, Quantity))
 	{

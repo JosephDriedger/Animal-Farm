@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/CurrencyComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextBlock.h"
@@ -242,6 +243,49 @@ bool FInventoryCatalogTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Inventory render exported"), Target && Writer && FImageUtils::ExportRenderTarget2DAsPNG(Target, *Writer));
 	}
 	Widget->ReleaseSlateResources(true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryMoneyPickupTest, "AnimalFarm.Inventory.MoneyPickup",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FInventoryMoneyPickupTest::RunTest(const FString& Parameters)
+{
+	InventoryTests::FWorldScope Scope;
+	AActor* Owner;
+	UInventoryComponent* Inventory = Scope.Inventory(Owner);
+	UCurrencyComponent* Wallet = NewObject<UCurrencyComponent>(Owner);
+	Owner->AddInstanceComponent(Wallet);
+	Wallet->RegisterComponent();
+	const int32 StartMoney = Wallet->GetMoney();
+	UItemDataAsset* Seeds = InventoryTests::MakeItem(TEXT("Seeds"), 10);
+
+	AItemPickup* Coins = Scope.World->SpawnActor<AItemPickup>(FVector(800, 0, 0), FRotator::ZeroRotator);
+	Coins->Item = nullptr;
+	Coins->MoneyValue = 25;
+	TestTrue(TEXT("Money pickup collected"), Coins->Collect(Owner));
+	TestEqual(TEXT("Money granted"), Wallet->GetMoney(), StartMoney + 25);
+	TestTrue(TEXT("Money-only pickup destroyed"), Coins->IsActorBeingDestroyed());
+	TestFalse(TEXT("Destroyed pickup cannot pay twice"), Coins->Collect(Owner));
+	TestEqual(TEXT("No duplicate money"), Wallet->GetMoney(), StartMoney + 25);
+
+	// Money is taken even when the items don't fit; the items stay in the world.
+	Inventory->AddItems(InventoryTests::MakeItem(TEXT("Tool"), 1), 20);
+	AItemPickup* Mixed = Scope.World->SpawnActor<AItemPickup>(FVector(900, 0, 0), FRotator::ZeroRotator);
+	Mixed->Item = Seeds;
+	Mixed->Quantity = 3;
+	Mixed->MoneyValue = 5;
+	TestTrue(TEXT("Partial collection reported"), Mixed->Collect(Owner));
+	TestEqual(TEXT("Money taken"), Mixed->MoneyValue, 0);
+	TestEqual(TEXT("Items remain"), Mixed->Quantity, 3);
+	TestFalse(TEXT("Pickup with items left survives"), Mixed->IsActorBeingDestroyed());
+
+	Inventory->RemoveFromSlot(0, 1);
+	AItemPickup* Dropped = Inventory->DropItem(1, 1);
+	if (TestNotNull(TEXT("Drop spawns pickup"), Dropped))
+	{
+		TestFalse(TEXT("Dropped items don't collect on contact"), Dropped->bCollectOnOverlap);
+	}
 	return true;
 }
 
