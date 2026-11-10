@@ -6,6 +6,7 @@
 #include "BaseCharacter.h"
 #include "PlayerCharacter.generated.h"
 
+class UBuildModeComponent;
 class UCurrencyComponent;
 class UInventoryComponent;
 class UShopComponent;
@@ -13,6 +14,7 @@ class UStorageComponent;
 class UUserWidget;
 class UItemDataAsset;
 struct FInputActionValue;
+struct FAnchors;
 class UInputAction;
 class UCameraComponent;
 class USpringArmComponent;
@@ -59,11 +61,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Shop")
 	void OpenShop(UShopComponent* Shop);
 
+	// B: opens or closes the build panel (plots and unlocked buildings).
+	UFUNCTION(BlueprintCallable, Category = "Build")
+	void ToggleBuildMode();
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UCurrencyComponent> CurrencyComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UBuildModeComponent> BuildModeComponent;
 
 protected:
 	
@@ -125,7 +134,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UUserWidget> OpenPanel;
 
-	void ShowPanel(UUserWidget* Panel, const FVector2D& Size);
+	bool bPanelBlocksMovement = false;
+
+	void ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors, const FVector2D& Alignment,
+		const FVector2D& Offset, bool bBlockMovement);
 	void ClosePanel();
 
 	bool bIsPoweringUp = false;

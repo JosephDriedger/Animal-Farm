@@ -6,6 +6,7 @@
 #include "EnhancedInputComponent.h"
 #include "BaseGizmos/GizmoElementArrowHead.h"
 #include "Camera/CameraComponent.h"
+#include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
@@ -18,6 +19,7 @@
 #include "Interactable/Crate.h"
 #include "Interactable/Safe.h"
 #include "Interactable/Shrine.h"
+#include "UI/BuildModeWidget.h"
 #include "UI/InventoryWidget.h"
 #include "UI/ShopWidget.h"
 #include "UI/StorageWidget.h"
@@ -40,6 +42,7 @@ APlayerCharacter::APlayerCharacter()
 	
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
+	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 }
 
 // Called to bind functionality to input
@@ -48,6 +51,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 	PlayerInputComponent->BindKey(EKeys::I, IE_Pressed, this, &APlayerCharacter::ToggleInventory);
 	PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, this, &APlayerCharacter::DropHeldItem);
+	PlayerInputComponent->BindKey(EKeys::B, IE_Pressed, this, &APlayerCharacter::ToggleBuildMode);
 	
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
@@ -327,7 +331,7 @@ void APlayerCharacter::ToggleInventory()
 	UInventoryWidget* Widget = CreateWidget<UInventoryWidget>(PC, UInventoryWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetInventory(InventoryComponent);
-	ShowPanel(Widget, FVector2D(800.0f, 560.0f));
+	ShowPanel(Widget, FVector2D(800.0f, 560.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
@@ -338,7 +342,7 @@ void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
 	UStorageWidget* Widget = CreateWidget<UStorageWidget>(PC, UStorageWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetInventories(InventoryComponent, Storage);
-	ShowPanel(Widget, FVector2D(1340.0f, 620.0f));
+	ShowPanel(Widget, FVector2D(1340.0f, 620.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::OpenShop(UShopComponent* Shop)
@@ -349,40 +353,69 @@ void APlayerCharacter::OpenShop(UShopComponent* Shop)
 	UShopWidget* Widget = CreateWidget<UShopWidget>(PC, UShopWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetShop(Shop, InventoryComponent, CurrencyComponent);
-	ShowPanel(Widget, FVector2D(760.0f, 620.0f));
+	ShowPanel(Widget, FVector2D(760.0f, 620.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
-void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size)
+void APlayerCharacter::ToggleBuildMode()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return;
+	if (Cast<UBuildModeWidget>(OpenPanel))
+	{
+		ClosePanel();
+		return;
+	}
+	ClosePanel();
+	UBuildModeWidget* Widget = CreateWidget<UBuildModeWidget>(PC, UBuildModeWidget::StaticClass());
+	if (!Widget) return;
+	BuildModeComponent->Enter();
+	Widget->SetBuildMode(BuildModeComponent);
+	// Docked on the right and non-blocking so the player can walk the preview into place.
+	ShowPanel(Widget, FVector2D(360.0f, 520.0f), FAnchors(1.0f, 0.5f), FVector2D(1.0f, 0.5f), FVector2D(-24.0f, 0.0f), false);
+}
+
+void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors,
+	const FVector2D& Alignment, const FVector2D& Offset, bool bBlockMovement)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !Panel) return;
 	OpenPanel = Panel;
 	Panel->AddToViewport(10);
-	Panel->SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
-	Panel->SetPositionInViewport(FVector2D::ZeroVector, false);
-	// The viewport anchor centers the fixed-size panel across resolutions.
-	Panel->SetAnchorsInViewport(FAnchors(0.5f, 0.5f));
+	Panel->SetAlignmentInViewport(Alignment);
+	Panel->SetPositionInViewport(Offset, false);
+	// Viewport anchors keep the fixed-size panel in place across resolutions.
+	Panel->SetAnchorsInViewport(Anchors);
 	Panel->SetDesiredSizeInViewport(Size);
 	FInputModeGameAndUI Mode;
 	Mode.SetWidgetToFocus(Panel->TakeWidget());
 	Mode.SetHideCursorDuringCapture(false);
 	PC->SetInputMode(Mode);
 	PC->bShowMouseCursor = true;
-	PC->SetIgnoreMoveInput(true);
-	PC->SetIgnoreLookInput(true);
+	bPanelBlocksMovement = bBlockMovement;
+	if (bBlockMovement)
+	{
+		PC->SetIgnoreMoveInput(true);
+		PC->SetIgnoreLookInput(true);
+	}
 }
 
 void APlayerCharacter::ClosePanel()
 {
 	if (!OpenPanel) return;
+	if (Cast<UBuildModeWidget>(OpenPanel) && BuildModeComponent) BuildModeComponent->Exit();
 	OpenPanel->RemoveFromParent();
 	OpenPanel = nullptr;
+	const bool bWasBlocking = bPanelBlocksMovement;
+	bPanelBlocksMovement = false;
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->bShowMouseCursor = false;
-		PC->SetIgnoreMoveInput(false);
-		PC->SetIgnoreLookInput(false);
+		if (bWasBlocking)
+		{
+			PC->SetIgnoreMoveInput(false);
+			PC->SetIgnoreLookInput(false);
+		}
 	}
 }
 
