@@ -7,8 +7,8 @@ import unreal
 
 paths = [
     '/Game/_Main/Blueprints/BP_PlayerCharacter',
-    '/Game/_Main/Blueprints/BP_Lecture8552PlayerController',
-    '/Game/_Main/Blueprints/BP_Lecture8552GameMode',
+    '/Game/_Main/Blueprints/BP_AnimalFarmPlayerController',
+    '/Game/_Main/Blueprints/BP_AnimalFarmGameMode',
     '/Game/_Main/Blueprints/BP_Crate',
     '/Game/_Main/Blueprints/BP_Safe',
     '/Game/_Main/UI/WBP_ItemSlot',

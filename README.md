@@ -12,9 +12,9 @@ These defaults follow the design document's roles. The most specific matching ro
 | --- | --- |
 | All maps (`Content/**/*.umap`, including `Content/Lvl_Main.umap`) and their external actors/objects (`__ExternalActors__`, `__ExternalObjects__`) | Quinn Thompson (`qthompson2`) |
 | `Content/_Main/Data/`, `Content/_Main/UI/`, and future inventory, storage, shop, build-mode UI, menu, item icon, or sound assets | Joey Driedger (`JosephDriedger`) |
-| `Content/_Main/Input/`, `Content/_Main/Character/`, and NPC/interaction assets (including `BP_PlayerCharacter`, `BP_Cat`, `BP_Crate`, `BP_Safe`, `BP_Shrine`, and `BP_Lecture8552PlayerController`) | Jeffrey Chou (`Jeffrey-Chou`) |
+| `Content/_Main/Input/`, `Content/_Main/Character/`, and NPC/interaction assets (including `BP_PlayerCharacter`, `BP_Cat`, `BP_Crate`, `BP_Safe`, `BP_Shrine`, and `BP_AnimalFarmPlayerController`) | Jeffrey Chou (`Jeffrey-Chou`) |
 | Environment, tile, building, growth, automation, and persistence assets (including `BP_EnergyPond`, `BP_ThermalDraft1`, `BP_ThermalDraft2`, and `Content/_Main/FX/`) | Quinn Thompson (`qthompson2`) |
-| `Content/_Main/Blueprints/BP_Lecture8552GameMode.uasset`, remaining interaction art under `Content/_Main/Mechanics/`, and any other asset without a more specific assignment | Jeffrey Chou (`Jeffrey-Chou`) |
+| `Content/_Main/Blueprints/BP_AnimalFarmGameMode.uasset`, remaining interaction art under `Content/_Main/Mechanics/`, and any other asset without a more specific assignment | Jeffrey Chou (`Jeffrey-Chou`) |
 
 ### Claiming and handing off an asset
 
