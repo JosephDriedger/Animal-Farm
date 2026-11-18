@@ -40,12 +40,16 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UItemSlot> Slot1;
 
-	// Optional: add a TextBlock named MoneyText to WBP_MainHUD to show the money total.
+	// Optional: add a TextBlock named MoneyText to WBP_MainHUD to place and style the money
+	// total yourself. Without one, a default label is added to the top-right of the HUD.
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> MoneyText;
 	
 private:
-	
+
+	/** Adds a default money label when the HUD Blueprint does not provide MoneyText. */
+	void CreateDefaultMoneyText();
+
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> InventoryComponent;
 

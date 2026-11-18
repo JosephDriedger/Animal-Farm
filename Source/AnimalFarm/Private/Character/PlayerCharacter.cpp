@@ -12,6 +12,7 @@
 #include "Components/ShopComponent.h"
 #include "Components/StorageComponent.h"
 #include "Core/AnimalFarmPlayerController.h"
+#include "Blueprint/GameViewportSubsystem.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/Engine.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -380,12 +381,22 @@ void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size, cons
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !Panel) return;
 	OpenPanel = Panel;
-	Panel->AddToViewport(10);
-	Panel->SetAlignmentInViewport(Alignment);
-	Panel->SetPositionInViewport(Offset, false);
-	// Viewport anchors keep the fixed-size panel in place across resolutions.
-	Panel->SetAnchorsInViewport(Anchors);
-	Panel->SetDesiredSizeInViewport(Size);
+	// Set the whole viewport slot at once. UUserWidget::SetPositionInViewport and
+	// SetDesiredSizeInViewport each reset the anchors to the top-left corner, which
+	// would leave a centred panel hanging off the top-left of the screen.
+	FGameViewportWidgetSlot ViewportSlot;
+	ViewportSlot.Anchors = Anchors;
+	ViewportSlot.Alignment = Alignment;
+	ViewportSlot.Offsets = FMargin(Offset.X, Offset.Y, Size.X, Size.Y);
+	ViewportSlot.ZOrder = 10;
+	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get(GetWorld()))
+	{
+		Viewport->AddWidget(Panel, ViewportSlot);
+	}
+	else
+	{
+		Panel->AddToViewport(10);
+	}
 	FInputModeGameAndUI Mode;
 	Mode.SetWidgetToFocus(Panel->TakeWidget());
 	Mode.SetHideCursorDuringCapture(false);
