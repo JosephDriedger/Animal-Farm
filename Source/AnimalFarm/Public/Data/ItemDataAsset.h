@@ -68,6 +68,17 @@ class ANIMALFARM_API UItemDataAsset : public UPrimaryDataAsset
 	GENERATED_BODY()
 	
 public:
+	// Farm items reference DT_Items so prices, icons, and stack limits have one source.
+	// An empty handle preserves standalone relic/potion assets authored before the catalog.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	FDataTableRowHandle ItemRow;
+
+	UFUNCTION(BlueprintPure, Category = "Item")
+	FItemData GetItemData() const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FItemData ItemData;

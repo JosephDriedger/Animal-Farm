@@ -6,13 +6,21 @@
 #include "BaseCharacter.h"
 #include "PlayerCharacter.generated.h"
 
+class UBuildModeComponent;
+class UCurrencyComponent;
 class UInventoryComponent;
+class UShopComponent;
+class UStorageComponent;
+class UUserWidget;
+class UItemDataAsset;
 struct FInputActionValue;
+struct FAnchors;
 class UInputAction;
 class UCameraComponent;
 class USpringArmComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEnergyChanged, float, CurrentEnergy, float, MaxEnergy);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHeldItemUseRequested, UItemDataAsset*, Item);
 
 UCLASS()
 class ANIMALFARM_API APlayerCharacter : public ABaseCharacter
@@ -34,14 +42,43 @@ public:
 	
 	UFUNCTION(BlueprintCallable, Category = "Energy")
 	void RestoreEnergy(float Amount);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void ToggleInventory();
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void DropHeldItem();
+
+	// Tile/tool handlers validate their action, then consume a held unit only on success.
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FOnHeldItemUseRequested OnHeldItemUseRequested;
 	
+	// Opens the storage panel beside the player inventory (building/container interaction).
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void OpenStorage(UStorageComponent* Storage);
+
+	// Opens the shop screen for a shop actor (stall or shopkeeper).
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	void OpenShop(UShopComponent* Shop);
+
+	// B: opens or closes the build panel (plots and unlocked buildings).
+	UFUNCTION(BlueprintCallable, Category = "Build")
+	void ToggleBuildMode();
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCurrencyComponent> CurrencyComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UBuildModeComponent> BuildModeComponent;
 
 protected:
 	
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
@@ -93,6 +130,16 @@ protected:
 	float MaxEnergy = 100.0f;
 	
 private:
+	// The inventory or storage panel currently on screen, if any.
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> OpenPanel;
+
+	bool bPanelBlocksMovement = false;
+
+	void ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors, const FVector2D& Alignment,
+		const FVector2D& Offset, bool bBlockMovement);
+	void ClosePanel();
+
 	bool bIsPoweringUp = false;
 	
 };
