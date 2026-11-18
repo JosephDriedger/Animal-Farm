@@ -15,6 +15,8 @@
 #include "Interactable/Crate.h"
 #include "Interactable/Safe.h"
 #include "Interactable/Shrine.h"
+#include "Tilemap/TileGrid.h"
+#include "Kismet/GameplayStatics.h"
 
 
 // Sets default values
@@ -66,7 +68,9 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		// Use Item
 		EnhancedInputComponent->BindAction(UseItemAction, ETriggerEvent::Completed, this, &APlayerCharacter::UseItem);
 		
-		
+		// Tile Interactions
+		EnhancedInputComponent->BindAction(PlaceTileAction, ETriggerEvent::Started, this, &APlayerCharacter::PlaceTile);
+		EnhancedInputComponent->BindAction(RemoveTileAction, ETriggerEvent::Started, this, &APlayerCharacter::RemoveTile);
 		
 	}
 }
@@ -87,6 +91,12 @@ void APlayerCharacter::RestoreEnergy(float Amount)
 void APlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(GetWorld(), ATileGrid::StaticClass()));
+	if (!Grid)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("PlayerCharacter: no TileGrid found in the level"));
+	}
 }
 
 // Called every frame
@@ -296,6 +306,40 @@ void APlayerCharacter::UseItem(const FInputActionValue& Value)
 	}
 }
 
+bool APlayerCharacter::TraceFromView(FHitResult& OutHit, float Distance) const
+{
+	if (!GetController()) return false;
+
+	FVector Start; FRotator Rot;
+	GetController()->GetPlayerViewPoint(Start, Rot);
+	const FVector End = Start + Rot.Vector() * Distance;
+
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	return GetWorld()->LineTraceSingleByChannel(OutHit, Start, End, ECC_Visibility, Params);
+}
+
+void APlayerCharacter::PlaceTile(const FInputActionValue& Value)
+{
+	if (!Grid) return;
+
+	FHitResult Hit;
+	if (!TraceFromView(Hit)) return;
+
+	Grid->PlaceTile(Grid->HitToPlaceCell(Hit));
+}
+
+void APlayerCharacter::RemoveTile(const FInputActionValue& Value)
+{
+	if (!Grid) return;
+
+	FHitResult Hit;
+	if (!TraceFromView(Hit)) return;
+
+	if (Hit.GetActor() != Grid) return;
+
+	Grid->RemoveTile(Grid->HitToRemoveCell(Hit));
+}
 
 
 

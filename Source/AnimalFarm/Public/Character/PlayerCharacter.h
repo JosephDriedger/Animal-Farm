@@ -11,6 +11,7 @@ struct FInputActionValue;
 class UInputAction;
 class UCameraComponent;
 class USpringArmComponent;
+class ATileGrid;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEnergyChanged, float, CurrentEnergy, float, MaxEnergy);
 
@@ -70,6 +71,12 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input Actions")
 	TObjectPtr<UInputAction> UseItemAction;
 	
+	UPROPERTY(EditAnywhere, Category = "Input Actions")
+	TObjectPtr<UInputAction> PlaceTileAction;
+	
+	UPROPERTY(EditAnywhere, Category = "Input Actions")
+	TObjectPtr<UInputAction> RemoveTileAction;
+	
 	void Look(const FInputActionValue& Value);
 	
 	void Move(const FInputActionValue& Value);
@@ -85,6 +92,13 @@ protected:
 	void Land();
 	
 	void UseItem(const FInputActionValue& Value);
+	void PlaceTile(const FInputActionValue& Value);
+	void RemoveTile(const FInputActionValue& Value);
+
+	UPROPERTY()
+	TObjectPtr<ATileGrid> Grid;
+
+	bool TraceFromView(FHitResult& OutHit, float Distance = 1000.f) const;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy")
 	float Energy = 20.0f;
