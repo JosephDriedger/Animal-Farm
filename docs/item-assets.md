@@ -11,7 +11,7 @@
 | Crops, animals, products | Wheat, Sheep, Wool | 99, 1, 99 |
 | Building blueprints | BarnBlueprint, FeedTroughBlueprint, SprinklerBlueprint | 1 |
 
-Every farm definition references a row in `DT_Items`. Call **Get Item Data** (`GetItemData()` in C++) to read its type, icon, stack limit, prices, and text. Editing the table updates gameplay reads immediately; the assets do not maintain a second copy of balance data. The standalone `ItemData` field is the fallback for existing relic/potion assets with an empty row handle. A broken row handle is invalid and returns empty data instead of using the fallback. Existing C++ consumers now use the accessor. Blueprint consumers of farm definitions should do the same.
+Every farm definition references a row in `DT_Items`. Call **Get Item Data** (`GetItemData()` in C++) to read its type, icon, stack limit, prices, and text. Editing the table updates gameplay reads immediately; the assets do not maintain a second copy of balance data. The standalone `ItemData` field is the fallback for assets with an empty row handle. A broken row handle is invalid and returns empty data instead of using the fallback. Existing C++ consumers now use the accessor. Blueprint consumers of farm definitions should do the same.
 
 The starter species, prices, and stack limits remain provisional. Icons inherit the table's engine-default placeholder texture until item art is supplied. Plant growth, animal spawning, and tool effects belong to their gameplay systems; use `ItemID` and `ItemType` to dispatch those actions.
 

@@ -12,9 +12,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
-#include "Interactable/Crate.h"
 #include "Interactable/ItemPickup.h"
-#include "Interactable/Safe.h"
 #include "UI/InventoryWidget.h"
 #include "Slate/WidgetRenderer.h"
 #include "Misc/CommandLine.h"
@@ -159,39 +157,6 @@ bool FInventoryPickupTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Inventory filled exactly"), Inventory->GetQuantity(Seeds), 200);
 	Overflow->Interact(nullptr, nullptr);
 	TestEqual(TEXT("Invalid interactor has no effect"), Overflow->Quantity, 5);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryLootTest, "AnimalFarm.Inventory.LootSources",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FInventoryLootTest::RunTest(const FString& Parameters)
-{
-	InventoryTests::FWorldScope Scope;
-	AActor* Owner;
-	UInventoryComponent* Inventory = Scope.Inventory(Owner);
-	UItemDataAsset* Tool = InventoryTests::MakeItem(TEXT("Tool"), 1);
-	Inventory->AddItems(Tool, 20);
-	ACrate* Crate = Scope.World->SpawnActor<ACrate>();
-	FObjectProperty* CrateLoot = FindFProperty<FObjectProperty>(ACrate::StaticClass(), TEXT("LootItem"));
-	FIntProperty* Count = FindFProperty<FIntProperty>(ACrate::StaticClass(), TEXT("LootCount"));
-	CrateLoot->SetObjectPropertyValue_InContainer(Crate, Tool);
-	Count->SetPropertyValue_InContainer(Crate, 1);
-	Crate->Interact(Owner, nullptr);
-	TestEqual(TEXT("Full inventory preserves crate loot"), Count->GetPropertyValue_InContainer(Crate), 1);
-	Inventory->RemoveItem(Tool);
-	Crate->Interact(Owner, nullptr);
-	TestEqual(TEXT("Successful pickup decrements crate loot"), Count->GetPropertyValue_InContainer(Crate), 0);
-	Crate->Interact(Owner, nullptr);
-	TestEqual(TEXT("Empty crate cannot duplicate loot"), Inventory->GetQuantity(Tool), 20);
-	ASafe* Safe = Scope.World->SpawnActor<ASafe>();
-	FindFProperty<FObjectProperty>(ASafe::StaticClass(), TEXT("LootItem"))->SetObjectPropertyValue_InContainer(Safe, Tool);
-	Safe->Interact(Owner, Safe->LootMesh);
-	TestNotNull(TEXT("Full inventory preserves safe loot mesh"), Safe->LootMesh.Get());
-	Inventory->RemoveItem(Tool);
-	Safe->Interact(Owner, Safe->LootMesh);
-	TestNull(TEXT("Successful safe pickup clears loot mesh"), Safe->LootMesh.Get());
-	TestEqual(TEXT("Safe grants exactly one item"), Inventory->GetQuantity(Tool), 20);
 	return true;
 }
 

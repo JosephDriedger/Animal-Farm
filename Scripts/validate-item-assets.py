@@ -45,10 +45,5 @@ duplicate = unreal.new_object(unreal.ItemCatalog)
 duplicate.set_editor_property('items', [items[0], items[0]])
 assert valid(duplicate) == unreal.DataValidationResult.INVALID
 
-for name, kind in (('DA_Relic', unreal.ItemType.RELIC), ('DA_EnergyPotion', unreal.ItemType.POTION)):
-    legacy = unreal.load_asset('/Game/_Main/Data/' + name)
-    assert legacy.get_item_data().item_type == kind
-    assert str(legacy.get_item_data().display_name)
-
 unreal.log('ITEM_ASSETS_VALIDATED: 12 saved definitions; categories; table-backed values; '
-           'invalid references and duplicate IDs rejected; standalone legacy assets load')
+           'invalid references and duplicate IDs rejected')

@@ -4,22 +4,16 @@
 #include "Character/PlayerCharacter.h"
 
 #include "EnhancedInputComponent.h"
-#include "BaseGizmos/GizmoElementArrowHead.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
 #include "Components/StorageComponent.h"
-#include "Core/AnimalFarmPlayerController.h"
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Data/ItemDataAsset.h"
-#include "Engine/Engine.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
-#include "Interactable/Crate.h"
-#include "Interactable/Safe.h"
-#include "Interactable/Shrine.h"
+#include "Interactable/Interactable.h"
 #include "UI/BuildModeWidget.h"
 #include "UI/InventoryWidget.h"
 #include "UI/ShopWidget.h"
@@ -66,35 +60,15 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacter::Interact);
 		
 		// Jump
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &APlayerCharacter::OnJumpStart);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Ongoing, this, &APlayerCharacter::OnJumpOngoing);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &APlayerCharacter::OnJumpCompleted);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Canceled, this, &APlayerCharacter::OnJumpCanceled);
-		
-		// Fly
-		EnhancedInputComponent->BindAction(FlyAction, ETriggerEvent::Triggered, this, &APlayerCharacter::Fly);
-		
-		// Land
-		EnhancedInputComponent->BindAction(LandAction, ETriggerEvent::Started, this, &APlayerCharacter::Land);
-		
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+
 		// Use Item
 		EnhancedInputComponent->BindAction(UseItemAction, ETriggerEvent::Completed, this, &APlayerCharacter::UseItem);
 		
 		
 		
 	}
-}
-
-void APlayerCharacter::RestoreEnergy(float Amount)
-{
-	// if (GEngine)
-	// {
-	// 	
-	// 	GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Green, FString::Printf(TEXT("Restoring %f"), Amount));
-	// }
-	
-	Energy = FMath::Clamp(Energy + Amount, 0.0f, MaxEnergy);
-	OnEnergyChanged.Broadcast(Energy, MaxEnergy);
 }
 
 // Called when the game starts or when spawned
@@ -197,125 +171,13 @@ void APlayerCharacter::Interact()
 	{
 		Interactable->Interact(this,HitComponent);
 	}
-	
-	// if (AShrine* Shrine = Cast<AShrine>(HitActor))
-	// {
-	// 	Shrine->Activate();
-	// }
-	// else if (ACrate* Crate = Cast<ACrate>(HitActor))
-	// {
-	// 	Crate->Open();
-	// }
-	// else if (ASafe* Safe = Cast<ASafe>(HitActor))
-	// {
-	// 	if (HitComponent == Safe->LootMesh)
-	// 	{
-	// 		Safe->CollectLoot();
-	// 	}
-	// 	else
-	// 	{
-	// 		Safe->Open();
-	// 	}
-	// }
-}
-
-void APlayerCharacter::OnJumpStart()
-{
-	if (!CanJump()) return;
-	
-	bIsPoweringUp = true;
-	Jump();
-}
-
-void APlayerCharacter::OnJumpOngoing()
-{
-	if (!bIsPoweringUp) return;
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 0.1f, FColor::Green, TEXT("Powering up"));
-	}
-}
-
-void APlayerCharacter::OnJumpCanceled()
-{
-	if (!bIsPoweringUp) return;
-	bIsPoweringUp = false;
-	StopJumping();
-}
-
-void APlayerCharacter::OnJumpCompleted()
-{
-	if (!bIsPoweringUp) return;
-	bIsPoweringUp = false;
-	
-	if (Energy == 0.0f) return;
-	
-	//bUseControllerRotationPitch = true;
-	
-	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
-	
-	if (AAnimalFarmPlayerController* PC = Cast<AAnimalFarmPlayerController>(GetController()))
-	{
-		PC->AddInputFlyingContext();
-	}
-	
-}
-
-
-void APlayerCharacter::Fly(const FInputActionValue& Value)
-{
-	if (!GetController()) return;
-	
-	RestoreEnergy(-0.5f);
-	if (Energy == 0.0f)
-	{
-		Land();
-		return;
-	}
-	
-	FVector FlyVector = Value.Get<FVector>();
-	
-	const FRotator ControlRotation = Controller->GetControlRotation();
-	
-	// get the forward direction from the controller rotation
-	const FVector ForwardDirection = FRotationMatrix(ControlRotation).GetUnitAxis(EAxis::X);
-	
-	// keep strafing locked to the horizontal on the yaw plane
-	const FRotator YawRotation(0, ControlRotation.Yaw, 0);
-	const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-	
-	const FVector UpDirection = FVector::UpVector;
-	
-	AddMovementInput(ForwardDirection, FlyVector.X);
-	AddMovementInput(RightDirection, FlyVector.Y);
-	AddMovementInput(UpDirection, FlyVector.Z);
-}
-
-void APlayerCharacter::Land()
-{
-	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	//bUseControllerRotationPitch = false;
-	
-	if (AAnimalFarmPlayerController* PC = Cast<AAnimalFarmPlayerController>(GetController()))
-	{
-		PC->RemoveInputFlyingContext();
-		
-	}
 }
 
 void APlayerCharacter::UseItem(const FInputActionValue& Value)
 {
 	if (UItemDataAsset* Item = InventoryComponent->GetHeldItem())
 	{
-		const FItemData Data = Item->GetItemData();
-		if (Data.ItemType == EItemType::Potion)
-		{
-			if (InventoryComponent->ConsumeHeldItem()) RestoreEnergy(Data.RestoreAmount);
-		}
-		else
-		{
-			OnHeldItemUseRequested.Broadcast(Item);
-		}
+		OnHeldItemUseRequested.Broadcast(Item);
 	}
 }
 

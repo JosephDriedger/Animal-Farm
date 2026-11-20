@@ -19,7 +19,6 @@ class UInputAction;
 class UCameraComponent;
 class USpringArmComponent;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEnergyChanged, float, CurrentEnergy, float, MaxEnergy);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHeldItemUseRequested, UItemDataAsset*, Item);
 
 UCLASS()
@@ -36,12 +35,6 @@ public:
 
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
-	
-	UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = "Events")
-	FOnEnergyChanged OnEnergyChanged;
-	
-	UFUNCTION(BlueprintCallable, Category = "Energy")
-	void RestoreEnergy(float Amount);
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void ToggleInventory();
@@ -96,12 +89,6 @@ protected:
 	TObjectPtr<UInputAction> JumpAction;
 	
 	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> FlyAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> LandAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
 	TObjectPtr<UInputAction> InteractAction;
 	
 	UPROPERTY(EditAnywhere, Category = "Input Actions")
@@ -113,22 +100,8 @@ protected:
 	
 	void Interact();
 	
-	void OnJumpStart();
-	void OnJumpOngoing();
-	void OnJumpCanceled();
-	void OnJumpCompleted();
-	
-	void Fly(const FInputActionValue& Value);
-	void Land();
-	
 	void UseItem(const FInputActionValue& Value);
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy")
-	float Energy = 20.0f;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy")
-	float MaxEnergy = 100.0f;
-	
+
 private:
 	// The inventory or storage panel currently on screen, if any.
 	UPROPERTY(Transient)
@@ -139,7 +112,5 @@ private:
 	void ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors, const FVector2D& Alignment,
 		const FVector2D& Offset, bool bBlockMovement);
 	void ClosePanel();
-
-	bool bIsPoweringUp = false;
 	
 };
