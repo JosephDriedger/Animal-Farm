@@ -1,6 +1,8 @@
 #include "Interactable/ItemPickup.h"
 
+#include "Audio/FarmAudioSubsystem.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -54,6 +56,7 @@ bool AItemPickup::Collect(AActor* Collector)
 {
 	if (!IsValid(Collector) || IsActorBeingDestroyed()) return false;
 	bool bCollected = false;
+	bool bCollectedMoney = false;
 	if (MoneyValue > 0)
 	{
 		UCurrencyComponent* Wallet = Collector->FindComponentByClass<UCurrencyComponent>();
@@ -61,6 +64,7 @@ bool AItemPickup::Collect(AActor* Collector)
 		{
 			MoneyValue = 0;
 			bCollected = true;
+			bCollectedMoney = true;
 		}
 	}
 	if (IsValid(Item) && Quantity > 0)
@@ -70,7 +74,15 @@ bool AItemPickup::Collect(AActor* Collector)
 			const int32 Added = Inventory->AddItems(Item, Quantity);
 			Quantity -= Added;
 			bCollected |= Added > 0;
+			if (Added > 0 && Item->GetItemData().ItemType == EItemType::BuildingMaterial)
+			{
+				UFirstDayGuideComponent::Report(Collector, EGuideStep::PickUpMaterials);
+			}
 		}
+	}
+	if (bCollected)
+	{
+		UFarmAudioSubsystem::PlayAtLocation(this, bCollectedMoney ? EFarmSound::Coin : EFarmSound::PickUp, GetActorLocation());
 	}
 	const bool bItemsLeft = IsValid(Item) && Quantity > 0;
 	if (MoneyValue <= 0 && !bItemsLeft) Destroy();

@@ -4,9 +4,11 @@
 #include "Character/PlayerCharacter.h"
 
 #include "EnhancedInputComponent.h"
+#include "Audio/FarmAudioSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
 #include "Components/StorageComponent.h"
@@ -15,8 +17,10 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Interactable/Interactable.h"
 #include "UI/BuildModeWidget.h"
+#include "UI/FarmPanelWidget.h"
 #include "UI/InventoryWidget.h"
 #include "UI/ShopWidget.h"
+#include "UI/SettingsWidget.h"
 #include "UI/StorageWidget.h"
 
 
@@ -38,6 +42,7 @@ APlayerCharacter::APlayerCharacter()
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
+	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
 }
 
 // Called to bind functionality to input
@@ -47,6 +52,8 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	PlayerInputComponent->BindKey(EKeys::I, IE_Pressed, this, &APlayerCharacter::ToggleInventory);
 	PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, this, &APlayerCharacter::DropHeldItem);
 	PlayerInputComponent->BindKey(EKeys::B, IE_Pressed, this, &APlayerCharacter::ToggleBuildMode);
+	PlayerInputComponent->BindKey(EKeys::F1, IE_Pressed, this, &APlayerCharacter::SkipGuide);
+	PlayerInputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APlayerCharacter::ToggleSettings);
 	
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
@@ -194,7 +201,7 @@ void APlayerCharacter::ToggleInventory()
 	UInventoryWidget* Widget = CreateWidget<UInventoryWidget>(PC, UInventoryWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetInventory(InventoryComponent);
-	ShowPanel(Widget, FVector2D(800.0f, 560.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	ShowPanel(Widget, FVector2D(720.0f, 600.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
@@ -205,7 +212,7 @@ void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
 	UStorageWidget* Widget = CreateWidget<UStorageWidget>(PC, UStorageWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetInventories(InventoryComponent, Storage);
-	ShowPanel(Widget, FVector2D(1340.0f, 620.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	ShowPanel(Widget, FVector2D(1180.0f, 640.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::OpenShop(UShopComponent* Shop)
@@ -216,7 +223,7 @@ void APlayerCharacter::OpenShop(UShopComponent* Shop)
 	UShopWidget* Widget = CreateWidget<UShopWidget>(PC, UShopWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetShop(Shop, InventoryComponent, CurrencyComponent);
-	ShowPanel(Widget, FVector2D(760.0f, 620.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	ShowPanel(Widget, FVector2D(720.0f, 640.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::ToggleBuildMode()
@@ -234,7 +241,7 @@ void APlayerCharacter::ToggleBuildMode()
 	BuildModeComponent->Enter();
 	Widget->SetBuildMode(BuildModeComponent);
 	// Docked on the right and non-blocking so the player can walk the preview into place.
-	ShowPanel(Widget, FVector2D(360.0f, 520.0f), FAnchors(1.0f, 0.5f), FVector2D(1.0f, 0.5f), FVector2D(-24.0f, 0.0f), false);
+	ShowPanel(Widget, FVector2D(360.0f, 560.0f), FAnchors(1.0f, 0.5f), FVector2D(1.0f, 0.5f), FVector2D(-24.0f, 0.0f), false);
 }
 
 void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors,
@@ -243,15 +250,31 @@ void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size, cons
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !Panel) return;
 	OpenPanel = Panel;
+	UFarmAudioSubsystem::Play(this, EFarmSound::UIOpen);
 	// Set the whole viewport slot at once. UUserWidget::SetPositionInViewport and
 	// SetDesiredSizeInViewport each reset the anchors to the top-left corner, which
 	// would leave a centred panel hanging off the top-left of the screen.
+	UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get();
+	if (PanelBackdrop) PanelBackdrop->RemoveFromParent();
+	PanelBackdrop = nullptr;
+	if (bBlockMovement && Viewport)
+	{
+		PanelBackdrop = CreateWidget<UFarmBackdropWidget>(PC, UFarmBackdropWidget::StaticClass());
+		if (PanelBackdrop)
+		{
+			FGameViewportWidgetSlot BackdropSlot;
+			BackdropSlot.Anchors = FAnchors(0.0f, 0.0f, 1.0f, 1.0f);
+			BackdropSlot.Offsets = FMargin(0.0f);
+			BackdropSlot.ZOrder = 9;
+			Viewport->AddWidget(PanelBackdrop, BackdropSlot);
+		}
+	}
 	FGameViewportWidgetSlot ViewportSlot;
 	ViewportSlot.Anchors = Anchors;
 	ViewportSlot.Alignment = Alignment;
 	ViewportSlot.Offsets = FMargin(Offset.X, Offset.Y, Size.X, Size.Y);
 	ViewportSlot.ZOrder = 10;
-	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get(GetWorld()))
+	if (Viewport)
 	{
 		Viewport->AddWidget(Panel, ViewportSlot);
 	}
@@ -277,6 +300,12 @@ void APlayerCharacter::ClosePanel()
 	if (!OpenPanel) return;
 	if (Cast<UBuildModeWidget>(OpenPanel) && BuildModeComponent) BuildModeComponent->Exit();
 	OpenPanel->RemoveFromParent();
+	if (PanelBackdrop)
+	{
+		PanelBackdrop->RemoveFromParent();
+		PanelBackdrop = nullptr;
+	}
+	UFarmAudioSubsystem::Play(this, EFarmSound::UIClose);
 	OpenPanel = nullptr;
 	const bool bWasBlocking = bPanelBlocksMovement;
 	bPanelBlocksMovement = false;
@@ -301,3 +330,22 @@ void APlayerCharacter::DropHeldItem()
 
 
 
+void APlayerCharacter::SkipGuide()
+{
+	if (GuideComponent) GuideComponent->Skip();
+}
+
+void APlayerCharacter::ToggleSettings()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return;
+	if (Cast<USettingsWidget>(OpenPanel))
+	{
+		ClosePanel();
+		return;
+	}
+	ClosePanel();
+	USettingsWidget* Widget = CreateWidget<USettingsWidget>(PC, USettingsWidget::StaticClass());
+	if (!Widget) return;
+	ShowPanel(Widget, FVector2D(660.0f, 680.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+}

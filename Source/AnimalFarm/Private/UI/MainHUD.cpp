@@ -9,6 +9,7 @@
 #include "Components/CurrencyComponent.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/Pawn.h"
+#include "UI/FarmUIStyle.h"
 
 void UMainHUD::NativeConstruct()
 {
@@ -44,16 +45,13 @@ void UMainHUD::CreateDefaultMoneyText()
 	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
 	if (!Canvas) return;
 
-	MoneyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MoneyText"));
-	FSlateFontInfo Font = MoneyText->GetFont();
-	Font.Size = 28;
-	MoneyText->SetFont(Font);
-	MoneyText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f)));
-	MoneyText->SetShadowOffset(FVector2D(2.0f, 2.0f));
-	MoneyText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.75f));
-	MoneyText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	// Gold coin and amount in a dark pill, matching the shop header.
+	UTextBlock* Amount = nullptr;
+	UWidget* Pill = FarmUI::MakeMoneyPill(WidgetTree, Amount, 22.0f);
+	MoneyText = Amount;
+	Pill->SetVisibility(ESlateVisibility::HitTestInvisible);
 
-	UCanvasPanelSlot* CanvasSlot = Canvas->AddChildToCanvas(MoneyText);
+	UCanvasPanelSlot* CanvasSlot = Canvas->AddChildToCanvas(Pill);
 	CanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f));
 	CanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
 	CanvasSlot->SetPosition(FVector2D(-32.0f, 24.0f));

@@ -1,6 +1,8 @@
 #include "Components/ShopComponent.h"
 
+#include "Audio/FarmAudioSubsystem.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Data/ItemCatalog.h"
 
@@ -90,6 +92,8 @@ EShopResult UShopComponent::Buy(UInventoryComponent* Inventory, UCurrencyCompone
 		if (Total > 0) Wallet->AddMoney(Total);
 		return EShopResult::InsufficientSpace;
 	}
+	UFarmAudioSubsystem::Play(this, EFarmSound::Buy);
+	if (Item->GetItemData().ItemType == EItemType::Seed) UFirstDayGuideComponent::Report(Inventory->GetOwner(), EGuideStep::BuySeeds);
 	OnTransaction.Broadcast(Item, Quantity, Total, true);
 	return EShopResult::Success;
 }
@@ -101,6 +105,8 @@ EShopResult UShopComponent::Sell(UInventoryComponent* Inventory, UCurrencyCompon
 	if (!Inventory->RemoveItems(Item, Quantity)) return EShopResult::InsufficientItems;
 	const int64 Total = GetSellTotal(Item, Quantity);
 	if (Total > 0) Wallet->AddMoney(Total);
+	UFarmAudioSubsystem::Play(this, EFarmSound::Sell);
+	UFirstDayGuideComponent::Report(Inventory->GetOwner(), EGuideStep::Sell);
 	OnTransaction.Broadcast(Item, Quantity, Total, false);
 	return EShopResult::Success;
 }

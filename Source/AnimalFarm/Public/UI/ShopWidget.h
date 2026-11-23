@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/FarmPanelWidget.h"
 #include "Components/Button.h"
 #include "ShopWidget.generated.h"
 
@@ -59,7 +59,7 @@ private:
 // Native shop screen: Buy and Sell tabs, prices from the item table, and the player's money,
 // which updates as soon as a trade succeeds. Buttons the player can't use are disabled.
 UCLASS()
-class ANIMALFARM_API UShopWidget : public UUserWidget
+class ANIMALFARM_API UShopWidget : public UFarmPanelWidget
 {
 	GENERATED_BODY()
 
@@ -108,5 +108,5 @@ private:
 	void RefreshMoney(int32 NewTotal);
 
 	void AddRow(UItemDataAsset* Item);
-	void SetStatus(const FText& Text);
+	void SetStatus(const FText& Text, bool bError = false);
 };

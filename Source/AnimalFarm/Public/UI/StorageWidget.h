@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/FarmPanelWidget.h"
 #include "StorageWidget.generated.h"
 
 class UInventoryComponent;
@@ -11,7 +11,7 @@ class UStorageComponent;
 // Player inventory and building storage side by side. Clicking a stack moves it to the
 // other panel; Shift-click moves one unit. Native, so no widget Blueprint is required.
 UCLASS()
-class ANIMALFARM_API UStorageWidget : public UUserWidget
+class ANIMALFARM_API UStorageWidget : public UFarmPanelWidget
 {
 	GENERATED_BODY()
 

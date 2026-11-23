@@ -1,5 +1,6 @@
 #include "UI/ShopWidget.h"
 
+#include "Audio/FarmAudioSubsystem.h"
 #include "Blueprint/WidgetTree.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/Border.h"
@@ -16,24 +17,10 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Data/ItemDataAsset.h"
 #include "InputCoreTypes.h"
+#include "UI/FarmUIStyle.h"
 
 namespace ShopWidgetStyle
 {
-	const FLinearColor Panel(0.025f, 0.04f, 0.045f, 0.98f);
-	const FLinearColor Row(0.08f, 0.1f, 0.12f, 1.0f);
-	const FLinearColor ActiveTab(0.25f, 0.65f, 0.3f);
-	const FLinearColor IdleTab(0.12f, 0.15f, 0.18f);
-
-	UTextBlock* Text(UWidgetTree* Tree, const FText& Value, int32 Size)
-	{
-		UTextBlock* Block = Tree->ConstructWidget<UTextBlock>();
-		Block->SetText(Value);
-		FSlateFontInfo Font = Block->GetFont();
-		Font.Size = Size;
-		Block->SetFont(Font);
-		return Block;
-	}
-
 	FText ResultText(EShopResult Result)
 	{
 		switch (Result)
@@ -57,9 +44,8 @@ void UShopTradeButton::Setup(UShopWidget* InOwner, UItemDataAsset* InItem, int32
 	Quantity = InQuantity;
 	bBuy = bInBuy;
 	OnClicked.AddUniqueDynamic(this, &UShopTradeButton::Trade);
-	UTextBlock* Text = NewObject<UTextBlock>(this);
-	Text->SetText(Label);
-	SetContent(Text);
+	FarmUI::StyleButton(this, FarmUI::EButtonKind::Primary);
+	FarmUI::SetButtonLabel(this, Label, 13.0f);
 }
 
 void UShopTradeButton::Trade()
@@ -72,13 +58,13 @@ void UShopTabButton::Setup(UShopWidget* InOwner, bool bInBuyTab, const FText& La
 	OwnerWidget = InOwner;
 	bBuyTab = bInBuyTab;
 	OnClicked.AddUniqueDynamic(this, &UShopTabButton::Choose);
-	UTextBlock* Text = NewObject<UTextBlock>(this);
-	Text->SetText(Label);
-	SetContent(Text);
+	FarmUI::StyleButton(this, FarmUI::EButtonKind::Tab);
+	FarmUI::SetButtonLabel(this, Label, 14.0f);
 }
 
 void UShopTabButton::Choose()
 {
+	UFarmAudioSubsystem::Play(this, EFarmSound::UIClick);
 	if (OwnerWidget) OwnerWidget->ShowBuyTab(bBuyTab);
 }
 
@@ -93,35 +79,52 @@ TSharedRef<SWidget> UShopWidget::RebuildWidget()
 {
 	if (!WidgetTree) WidgetTree = NewObject<UWidgetTree>(this);
 	Tabs.Reset();
-	UBorder* Background = WidgetTree->ConstructWidget<UBorder>();
-	Background->SetBrushColor(ShopWidgetStyle::Panel);
-	Background->SetPadding(FMargin(20.0f));
+	UBorder* Background = FarmUI::MakePanel(WidgetTree);
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
 
+	// Header: title and tagline on the left, the player's money on the right.
 	UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
-	Header->AddChildToHorizontalBox(ShopWidgetStyle::Text(WidgetTree, NSLOCTEXT("Shop", "Title", "Shop"), 22))
-		->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	MoneyLabel = ShopWidgetStyle::Text(WidgetTree, FText::GetEmpty(), 20);
-	Header->AddChildToHorizontalBox(MoneyLabel)->SetVerticalAlignment(VAlign_Center);
+	UVerticalBox* TitleBlock = WidgetTree->ConstructWidget<UVerticalBox>();
+	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "Title", "Shop"), 26.0f, true));
+	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "Tagline", "Seeds, supplies and building blueprints"), 12.0f, false, FarmUI::Colors::Muted));
+	Header->AddChildToHorizontalBox(TitleBlock)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UTextBlock* Amount = nullptr;
+	UWidget* Pill = FarmUI::MakeMoneyPill(WidgetTree, Amount, 18.0f);
+	MoneyLabel = Amount;
+	Header->AddChildToHorizontalBox(Pill)->SetVerticalAlignment(VAlign_Center);
 	Content->AddChildToVerticalBox(Header);
 
+	// Buy / Sell as a segmented control.
+	UBorder* TabTrack = FarmUI::MakeCard(WidgetTree, FMargin(4.0f), FarmUI::Colors::Inset);
 	UHorizontalBox* TabRow = WidgetTree->ConstructWidget<UHorizontalBox>();
 	for (const bool bBuyTab : { true, false })
 	{
 		UShopTabButton* Tab = WidgetTree->ConstructWidget<UShopTabButton>();
 		Tab->Setup(this, bBuyTab, bBuyTab ? NSLOCTEXT("Shop", "BuyTab", "Buy") : NSLOCTEXT("Shop", "SellTab", "Sell"));
-		TabRow->AddChildToHorizontalBox(Tab)->SetPadding(FMargin(0.0f, 10.0f, 8.0f, 10.0f));
+		TabRow->AddChildToHorizontalBox(Tab)->SetPadding(FMargin(bBuyTab ? 0.0f : 4.0f, 0.0f, 0.0f, 0.0f));
 		Tabs.Add(Tab);
 	}
-	Content->AddChildToVerticalBox(TabRow);
+	TabTrack->SetContent(TabRow);
+	UVerticalBoxSlot* TabSlot = Content->AddChildToVerticalBox(TabTrack);
+	TabSlot->SetHorizontalAlignment(HAlign_Left);
+	TabSlot->SetPadding(FMargin(0.0f, 14.0f, 0.0f, 12.0f));
 
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
+	Scroll->SetScrollbarThickness(FVector2D(6.0f, 6.0f));
 	Rows = WidgetTree->ConstructWidget<UVerticalBox>();
 	Scroll->AddChild(Rows);
 	Content->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	StatusLabel = ShopWidgetStyle::Text(WidgetTree, NSLOCTEXT("Shop", "Hint", "Esc: close"), 12);
-	Content->AddChildToVerticalBox(StatusLabel)->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+	// Footer: last trade result on the left, key hints on the right.
+	Content->AddChildToVerticalBox(FarmUI::MakeDivider(WidgetTree))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 10.0f));
+	UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>();
+	StatusLabel = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 13.0f, true, FarmUI::Colors::Good);
+	UHorizontalBoxSlot* StatusSlot = Footer->AddChildToHorizontalBox(StatusLabel);
+	StatusSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	StatusSlot->SetVerticalAlignment(VAlign_Center);
+	Footer->AddChildToHorizontalBox(FarmUI::MakeHintBar(WidgetTree, {
+		{ NSLOCTEXT("Shop", "EscKey", "Esc"), NSLOCTEXT("Shop", "EscAction", "Close") } }))->SetVerticalAlignment(VAlign_Center);
+	Content->AddChildToVerticalBox(Footer);
 
 	Background->SetContent(Content);
 	WidgetTree->RootWidget = Background;
@@ -163,7 +166,7 @@ void UShopWidget::RefreshRows()
 {
 	for (UShopTabButton* Tab : Tabs)
 	{
-		Tab->SetBackgroundColor(Tab->IsBuyTab() == bShowBuy ? ShopWidgetStyle::ActiveTab : ShopWidgetStyle::IdleTab);
+		FarmUI::StyleButton(Tab, Tab->IsBuyTab() == bShowBuy ? FarmUI::EButtonKind::TabActive : FarmUI::EButtonKind::Tab);
 	}
 	if (!Rows || !WidgetTree) return;
 	Rows->ClearChildren();
@@ -188,8 +191,17 @@ void UShopWidget::RefreshRows()
 		}
 		if (Seen.IsEmpty())
 		{
-			Rows->AddChildToVerticalBox(ShopWidgetStyle::Text(WidgetTree,
-				NSLOCTEXT("Shop", "NothingToSell", "Nothing to sell. The shop buys crops, grown animals and animal products."), 14));
+			UBorder* Empty = FarmUI::MakeCard(WidgetTree, FMargin(18.0f, 22.0f), FarmUI::Colors::Inset);
+			UVerticalBox* EmptyText = WidgetTree->ConstructWidget<UVerticalBox>();
+			EmptyText->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "NothingToSellTitle", "Nothing to sell yet"), 16.0f, true))
+				->SetHorizontalAlignment(HAlign_Center);
+			UTextBlock* Detail = FarmUI::MakeText(WidgetTree,
+				NSLOCTEXT("Shop", "NothingToSell", "Nothing to sell. The shop buys crops, grown animals and animal products."), 13.0f, false, FarmUI::Colors::Muted);
+			Detail->SetJustification(ETextJustify::Center);
+			Detail->SetAutoWrapText(true);
+			EmptyText->AddChildToVerticalBox(Detail)->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
+			Empty->SetContent(EmptyText);
+			Rows->AddChildToVerticalBox(Empty);
 		}
 	}
 }
@@ -198,21 +210,39 @@ void UShopWidget::AddRow(UItemDataAsset* Item)
 {
 	const FItemData Data = Item->GetItemData();
 	const int32 Owned = Inventory->GetQuantity(Item);
-	UBorder* RowBorder = WidgetTree->ConstructWidget<UBorder>();
-	RowBorder->SetBrushColor(ShopWidgetStyle::Row);
-	RowBorder->SetPadding(FMargin(8.0f));
+	UBorder* RowBorder = FarmUI::MakeCard(WidgetTree, FMargin(10.0f, 8.0f, 12.0f, 8.0f));
+	RowBorder->SetToolTipText(Data.Description);
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
 
-	UImage* Icon = WidgetTree->ConstructWidget<UImage>();
-	Icon->SetDesiredSizeOverride(FVector2D(36.0f, 36.0f));
-	Icon->SetBrushFromTexture(Data.Icon.LoadSynchronous());
-	Row->AddChildToHorizontalBox(Icon)->SetPadding(FMargin(0.0f, 0.0f, 10.0f, 0.0f));
+	// Icon well: the item icon, or its first letter when the item has no icon yet.
+	USizeBox* IconSize = WidgetTree->ConstructWidget<USizeBox>();
+	IconSize->SetWidthOverride(48.0f);
+	IconSize->SetHeightOverride(48.0f);
+	UBorder* Well = FarmUI::MakeCard(WidgetTree, FMargin(5.0f), FarmUI::Colors::Inset);
+	Well->SetHorizontalAlignment(HAlign_Center);
+	Well->SetVerticalAlignment(VAlign_Center);
+	if (UTexture2D* Texture = Data.Icon.LoadSynchronous())
+	{
+		UImage* Icon = WidgetTree->ConstructWidget<UImage>();
+		Icon->SetBrushFromTexture(Texture);
+		Icon->SetDesiredSizeOverride(FVector2D(38.0f, 38.0f));
+		Well->SetContent(Icon);
+	}
+	else
+	{
+		Well->SetContent(FarmUI::MakeText(WidgetTree, FText::FromString(Data.DisplayName.ToString().Left(1).ToUpper()), 20.0f, true, FarmUI::Colors::Muted));
+	}
+	IconSize->SetContent(Well);
+	Row->AddChildToHorizontalBox(IconSize)->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
 
 	const int32 Price = bShowBuy ? Data.BuyPrice : Data.SellPrice;
-	UTextBlock* Name = ShopWidgetStyle::Text(WidgetTree, FText::Format(NSLOCTEXT("Shop", "RowLabel", "{0}\n${1} each · You have {2}"),
-		Data.DisplayName, FText::AsNumber(Price), FText::AsNumber(Owned)), 13);
-	Name->SetToolTipText(Data.Description);
-	UHorizontalBoxSlot* NameSlot = Row->AddChildToHorizontalBox(Name);
+	UVerticalBox* Info = WidgetTree->ConstructWidget<UVerticalBox>();
+	Info->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Data.DisplayName, 15.0f, true));
+	UHorizontalBox* Details = WidgetTree->ConstructWidget<UHorizontalBox>();
+	Details->AddChildToHorizontalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Shop", "Price", "${0} each"), FText::AsNumber(Price)), 13.0f, true, FarmUI::Colors::Gold));
+	Details->AddChildToHorizontalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Shop", "Owned", "   ·   You have {0}"), FText::AsNumber(Owned)), 13.0f, false, FarmUI::Colors::Muted));
+	Info->AddChildToVerticalBox(Details)->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
+	UHorizontalBoxSlot* NameSlot = Row->AddChildToHorizontalBox(Info);
 	NameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	NameSlot->SetVerticalAlignment(VAlign_Center);
 
@@ -221,7 +251,9 @@ void UShopWidget::AddRow(UItemDataAsset* Item)
 		UShopTradeButton* Button = WidgetTree->ConstructWidget<UShopTradeButton>();
 		Button->Setup(this, Item, Quantity, bShowBuy, Label);
 		Button->SetIsEnabled(bEnabled);
-		Row->AddChildToHorizontalBox(Button)->SetPadding(FMargin(6.0f, 0.0f, 0.0f, 0.0f));
+		UHorizontalBoxSlot* ButtonSlot = Row->AddChildToHorizontalBox(Button);
+		ButtonSlot->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
+		ButtonSlot->SetVerticalAlignment(VAlign_Center);
 	};
 	if (bShowBuy)
 	{
@@ -243,7 +275,7 @@ void UShopWidget::AddRow(UItemDataAsset* Item)
 		}
 	}
 	RowBorder->SetContent(Row);
-	Rows->AddChildToVerticalBox(RowBorder)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 4.0f));
+	Rows->AddChildToVerticalBox(RowBorder)->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 6.0f));
 }
 
 void UShopWidget::RequestTrade(UItemDataAsset* Item, int32 Quantity, bool bBuy)
@@ -259,14 +291,17 @@ void UShopWidget::RequestTrade(UItemDataAsset* Item, int32 Quantity, bool bBuy)
 	}
 	else
 	{
-		SetStatus(ShopWidgetStyle::ResultText(Result));
+		UFarmAudioSubsystem::Play(this, EFarmSound::UIError);
+		SetStatus(ShopWidgetStyle::ResultText(Result), true);
 	}
 	RefreshRows();
 }
 
-void UShopWidget::SetStatus(const FText& Text)
+void UShopWidget::SetStatus(const FText& Text, bool bError)
 {
-	if (StatusLabel) StatusLabel->SetText(Text);
+	if (!StatusLabel) return;
+	StatusLabel->SetText(Text);
+	StatusLabel->SetColorAndOpacity(FSlateColor(bError ? FarmUI::Colors::Danger : FarmUI::Colors::Good));
 }
 
 FText UShopWidget::GetMoneyText() const

@@ -24,15 +24,16 @@ TSharedRef<SWidget> UStorageWidget::RebuildWidget()
 	PlayerPanel->SetInventory(PlayerInventory);
 	PlayerPanel->SetTransferTarget(Storage);
 	PlayerPanel->SetColumns(4);
-	PlayerPanel->SetTitle(NSLOCTEXT("Storage", "PlayerTitle", "Inventory\nClick: store stack · Shift-click: store one"));
+	PlayerPanel->SetTitle(NSLOCTEXT("Storage", "PlayerTitle", "Inventory"));
+	PlayerPanel->SetSubtitle(NSLOCTEXT("Storage", "PlayerHint", "Click to store a stack · Shift-click stores one"));
 	Row->AddChildToHorizontalBox(PlayerPanel)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 	StoragePanel = WidgetTree->ConstructWidget<UInventoryWidget>(UInventoryWidget::StaticClass());
 	StoragePanel->SetInventory(Storage);
 	StoragePanel->SetTransferTarget(PlayerInventory);
 	StoragePanel->SetColumns(4);
-	StoragePanel->SetTitle(FText::Format(NSLOCTEXT("Storage", "StorageTitle", "{0}\nClick: take stack · Shift-click: take one · Esc: close"),
-		Storage ? Storage->StorageName : FText::GetEmpty()));
+	StoragePanel->SetTitle(Storage ? Storage->StorageName : NSLOCTEXT("Storage", "StorageTitle", "Storage"));
+	StoragePanel->SetSubtitle(NSLOCTEXT("Storage", "StorageHint", "Click to take a stack · Shift-click takes one · Esc closes"));
 	UHorizontalBoxSlot* StorageSlot = Row->AddChildToHorizontalBox(StoragePanel);
 	StorageSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	StorageSlot->SetPadding(FMargin(12.0f, 0.0f, 0.0f, 0.0f));

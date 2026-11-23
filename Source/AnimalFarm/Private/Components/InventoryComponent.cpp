@@ -1,5 +1,6 @@
 #include "Components/InventoryComponent.h"
 
+#include "Audio/FarmAudioSubsystem.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/World.h"
 #include "Interactable/ItemPickup.h"
@@ -212,6 +213,7 @@ AItemPickup* UInventoryComponent::DropItem(int32 SlotIndex, int32 Quantity)
 		if (IsValid(Pickup)) Pickup->Destroy();
 		return nullptr;
 	}
+	UFarmAudioSubsystem::PlayAtLocation(this, EFarmSound::Drop, Location);
 	return Pickup;
 }
 

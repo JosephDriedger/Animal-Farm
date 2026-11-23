@@ -3,6 +3,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"
+#include "UI/FarmUIStyle.h"
 
 const FLinearColor UNeedIndicatorWidget::WaterColor(0.12f, 0.45f, 0.95f, 0.9f);
 const FLinearColor UNeedIndicatorWidget::FoodColor(0.95f, 0.55f, 0.1f, 0.9f);
@@ -12,12 +13,14 @@ TSharedRef<SWidget> UNeedIndicatorWidget::RebuildWidget()
 {
 	if (!WidgetTree) WidgetTree = NewObject<UWidgetTree>(this);
 	Badge = WidgetTree->ConstructWidget<UBorder>();
-	Badge->SetPadding(FMargin(8.0f, 3.0f));
+	// White pill tinted by Apply(), with a soft dark rim so it reads against bright ground.
+	Badge->SetBrush(FarmUI::Rounded(FLinearColor::White, 12.0f, FLinearColor(0.0f, 0.0f, 0.0f, 0.45f), 1.5f));
+	Badge->SetPadding(FMargin(10.0f, 3.0f));
 	Badge->SetHorizontalAlignment(HAlign_Center);
 	Label = WidgetTree->ConstructWidget<UTextBlock>();
-	FSlateFontInfo Font = Label->GetFont();
-	Font.Size = 12;
-	Label->SetFont(Font);
+	FarmUI::SetFont(Label, 12.0f, true, FLinearColor::White);
+	Label->SetShadowOffset(FVector2D(1.0f, 1.0f));
+	Label->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.5f));
 	Label->SetJustification(ETextJustify::Center);
 	Badge->SetContent(Label);
 	WidgetTree->RootWidget = Badge;

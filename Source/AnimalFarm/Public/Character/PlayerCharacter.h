@@ -8,6 +8,7 @@
 
 class UBuildModeComponent;
 class UCurrencyComponent;
+class UFirstDayGuideComponent;
 class UInventoryComponent;
 class UShopComponent;
 class UStorageComponent;
@@ -58,6 +59,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Build")
 	void ToggleBuildMode();
 
+	// F1: hides the first-day prompts for the rest of the game.
+	UFUNCTION(BlueprintCallable, Category = "Guide")
+	void SkipGuide();
+
+	// F10: opens or closes the settings menu. The pause and main menus open it too.
+	UFUNCTION(BlueprintCallable, Category = "Settings")
+	void ToggleSettings();
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
 
@@ -66,6 +75,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UBuildModeComponent> BuildModeComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UFirstDayGuideComponent> GuideComponent;
 
 protected:
 	
@@ -106,6 +118,10 @@ private:
 	// The inventory or storage panel currently on screen, if any.
 	UPROPERTY(Transient)
 	TObjectPtr<UUserWidget> OpenPanel;
+
+	// Dims the world behind panels that stop the player moving.
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> PanelBackdrop;
 
 	bool bPanelBlocksMovement = false;
 

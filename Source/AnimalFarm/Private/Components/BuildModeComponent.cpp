@@ -1,5 +1,6 @@
 #include "Components/BuildModeComponent.h"
 
+#include "Audio/FarmAudioSubsystem.h"
 #include "Components/InventoryComponent.h"
 #include "Data/ItemDataAsset.h"
 #include "GameFramework/Actor.h"
@@ -128,6 +129,7 @@ bool UBuildModeComponent::Confirm()
 	const FIntPoint PlacedSize = Size;
 	ClearSelection();
 	SetState(EBuildModeState::Selecting);
+	UFarmAudioSubsystem::Play(this, EFarmSound::PlacePlot);
 	OnConfirmed.Broadcast(Placed, PlacedSize);
 	return true;
 }
