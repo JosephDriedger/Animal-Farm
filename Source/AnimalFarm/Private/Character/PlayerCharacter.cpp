@@ -16,6 +16,8 @@
 #include "Data/ItemDataAsset.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Interactable/Interactable.h"
+#include "Kismet/GameplayStatics.h"
+#include "Tilemap/TileGrid.h"
 #include "UI/BuildModeWidget.h"
 #include "UI/FarmPanelWidget.h"
 #include "UI/InventoryWidget.h"
@@ -73,7 +75,9 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		// Use Item
 		EnhancedInputComponent->BindAction(UseItemAction, ETriggerEvent::Completed, this, &APlayerCharacter::UseItem);
 		
-		
+		// Tile Interactions
+		EnhancedInputComponent->BindAction(PlaceTileAction, ETriggerEvent::Started, this, &APlayerCharacter::PlaceTile);
+		EnhancedInputComponent->BindAction(RemoveTileAction, ETriggerEvent::Started, this, &APlayerCharacter::RemoveTile);
 		
 	}
 }
@@ -82,6 +86,12 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 void APlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(GetWorld(), ATileGrid::StaticClass()));
+	if (!Grid)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("PlayerCharacter: no TileGrid found in the level"));
+	}
 }
 
 void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -326,6 +336,40 @@ void APlayerCharacter::DropHeldItem()
 	InventoryComponent->DropHeldItem();
 }
 
+bool APlayerCharacter::TraceFromView(FHitResult& OutHit, float Distance) const
+{
+	if (!GetController()) return false;
+
+	FVector Start; FRotator Rot;
+	GetController()->GetPlayerViewPoint(Start, Rot);
+	const FVector End = Start + Rot.Vector() * Distance;
+
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	return GetWorld()->LineTraceSingleByChannel(OutHit, Start, End, ECC_Visibility, Params);
+}
+
+void APlayerCharacter::PlaceTile(const FInputActionValue& Value)
+{
+	if (!Grid) return;
+
+	FHitResult Hit;
+	if (!TraceFromView(Hit)) return;
+
+	Grid->PlaceTile(Grid->HitToPlaceCell(Hit));
+}
+
+void APlayerCharacter::RemoveTile(const FInputActionValue& Value)
+{
+	if (!Grid) return;
+
+	FHitResult Hit;
+	if (!TraceFromView(Hit)) return;
+
+	if (Hit.GetActor() != Grid) return;
+
+	Grid->RemoveTile(Grid->HitToRemoveCell(Hit));
+}
 
 
 
