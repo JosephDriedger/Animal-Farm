@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "BaseCharacter.h"
+#include "UI/FarmMenuTypes.h"
 #include "PlayerCharacter.generated.h"
 
 class UBuildModeComponent;
@@ -67,6 +68,32 @@ public:
 	// F10: opens or closes the settings menu. The pause and main menus open it too.
 	UFUNCTION(BlueprintCallable, Category = "Settings")
 	void ToggleSettings();
+
+	// Esc: opens or closes the pause menu.
+	UFUNCTION(BlueprintCallable, Category = "Menus")
+	void TogglePauseMenu();
+
+	// Shows the title screen, with the farm paused behind it.
+	UFUNCTION(BlueprintCallable, Category = "Menus")
+	void ShowMainMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "Menus")
+	void ShowPauseMenu();
+
+	// Closes whatever menu is open and hands control back to the player.
+	UFUNCTION(BlueprintCallable, Category = "Menus")
+	void CloseMenus();
+
+	// Opens the slot list to write (bSaving) or read a save. Origin is the menu that
+	// Back returns to.
+	void OpenSaveSlots(bool bSaving, EFarmMenu Origin);
+
+	// Opens settings so closing it returns to Origin instead of to the farm.
+	void OpenSettingsFrom(EFarmMenu Origin);
+
+	// Off: drop straight into the farm without the title screen, which is easier in PIE.
+	UPROPERTY(EditAnywhere, Category = "Menus")
+	bool bShowMainMenuOnStart = true;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
@@ -140,6 +167,11 @@ private:
 	TObjectPtr<UUserWidget> PanelBackdrop;
 
 	bool bPanelBlocksMovement = false;
+
+	// Which menu a sub-screen should reopen when it closes.
+	EFarmMenu MenuOrigin = EFarmMenu::None;
+
+	void SetFarmPaused(bool bPaused);
 
 	void ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors, const FVector2D& Alignment,
 		const FVector2D& Offset, bool bBlockMovement);
