@@ -2,7 +2,7 @@
 
 Open `Content/_Main/Data/DT_Items` in Unreal's Content Browser. This Data Table uses the native `FItemData` row structure (`ItemData` in the editor), which is also used by the existing `UItemDataAsset` assets. Buy price, sell price, maximum stack size, and icon are editable directly in the table without recompiling C++.
 
-The initial catalog covers seeds, baby animal crates, grown crops/animals, animal products, tools, building materials, and building blueprints from the [game design document](https://docs.google.com/document/d/1-y4kWTthXlSRrRjEApCw7S_EydUUxaAYT0Y1k2gzilo/edit). Wheat and sheep are example content; the document does not prescribe particular species, prices, or stack sizes. All starting values are provisional playtest values. Farm item icons use the engine's default texture as a visible placeholder until item art is available.
+The initial catalog covers seeds, baby animal crates, grown crops/animals, animal products, tools, building materials, and building blueprints from the [game design document](https://docs.google.com/document/d/1-y4kWTthXlSRrRjEApCw7S_EydUUxaAYT0Y1k2gzilo/edit). Wheat and sheep are example content; the document does not prescribe particular species, prices, or stack sizes. All starting values are provisional playtest values. Farm item icons are the `T_Icon_<ItemID>` textures in `/Game/_Main/UI/Icons` (UI texture group, no mipmaps); their SVG and PNG sources are in `Art/Icons`.
 
 ## Editing and importing
 

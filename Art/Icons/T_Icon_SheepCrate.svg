@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><circle cx="128" cy="82" r="34" fill="#2A1D14"/><circle cx="104" cy="90" r="26" fill="#2A1D14"/><circle cx="152" cy="90" r="26" fill="#2A1D14"/><circle cx="128" cy="82" r="26" fill="#EDE3CF"/><circle cx="104" cy="90" r="18" fill="#EDE3CF"/><circle cx="152" cy="90" r="18" fill="#EDE3CF"/><ellipse cx="104" cy="100" rx="8" ry="15" transform="rotate(60 104 100)" fill="#3A2A20" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="152" cy="100" rx="8" ry="15" transform="rotate(-60 152 100)" fill="#3A2A20" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="128" cy="102" rx="19" ry="24" fill="#3A2A20" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="120" cy="98" r="4" fill="#EDE3CF"/><circle cx="136" cy="98" r="4" fill="#EDE3CF"/>
+<rect x="34" y="112" width="188" height="112" rx="4" fill="#8A5A35" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="34" y1="149" x2="222" y2="149" stroke="#2A1D14" stroke-width="6"/>
+<line x1="34" y1="187" x2="222" y2="187" stroke="#2A1D14" stroke-width="6"/>
+<line x1="62" y1="216" x2="194" y2="120" stroke="#2A1D14" stroke-width="22" stroke-linecap="round"/>
+<line x1="62" y1="216" x2="194" y2="120" stroke="#B07A4A" stroke-width="8" stroke-linecap="round"/>
+<rect x="34" y="112" width="26" height="112" rx="4" fill="#6B4426" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="196" y="112" width="26" height="112" rx="4" fill="#6B4426" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<g fill="#2A1D14"><circle cx="47" cy="128" r="4"/><circle cx="47" cy="208" r="4"/><circle cx="209" cy="128" r="4"/><circle cx="209" cy="208" r="4"/></g></svg>
