@@ -1,37 +1,64 @@
 #include "UI/BuildModeWidget.h"
 
+#include "Audio/FarmAudioSubsystem.h"
 #include "Blueprint/WidgetTree.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/Border.h"
+#include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "InputCoreTypes.h"
+#include "UI/FarmUIStyle.h"
 
-void UBuildActionButton::Setup(UBuildModeWidget* InOwner, EBuildAction InAction, const FText& Label, FName InOptionID)
+void UBuildActionButton::Setup(UBuildModeWidget* InOwner, EBuildAction InAction, const FText& Label, FName InOptionID, const FText& Detail)
 {
 	OwnerWidget = InOwner;
 	Action = InAction;
 	OptionID = InOptionID;
 	OnClicked.AddUniqueDynamic(this, &UBuildActionButton::Run);
-	UTextBlock* Text = NewObject<UTextBlock>(this);
-	Text->SetText(Label);
-	SetContent(Text);
+	switch (Action)
+	{
+	case EBuildAction::Select: FarmUI::StyleButton(this, FarmUI::EButtonKind::Option); break;
+	case EBuildAction::Confirm: FarmUI::StyleButton(this, FarmUI::EButtonKind::Primary); break;
+	case EBuildAction::Wider:
+	case EBuildAction::Narrower:
+	case EBuildAction::Longer:
+	case EBuildAction::Shorter: FarmUI::StyleButton(this, FarmUI::EButtonKind::Icon); break;
+	default: FarmUI::StyleButton(this, FarmUI::EButtonKind::Secondary); break;
+	}
+	if (Detail.IsEmpty())
+	{
+		FarmUI::SetButtonLabel(this, Label, Action == EBuildAction::Select ? 15.0f : 14.0f);
+		return;
+	}
+	// List entries: name on the left, size on the right.
+	UHorizontalBox* Row = NewObject<UHorizontalBox>(this);
+	UTextBlock* Name = NewObject<UTextBlock>(this);
+	Name->SetText(Label);
+	FarmUI::SetFont(Name, 15.0f, true);
+	Row->AddChildToHorizontalBox(Name)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UTextBlock* Extra = NewObject<UTextBlock>(this);
+	Extra->SetText(Detail);
+	FarmUI::SetFont(Extra, 12.0f, false, FarmUI::Colors::Muted);
+	Row->AddChildToHorizontalBox(Extra)->SetVerticalAlignment(VAlign_Center);
+	SetContent(Row);
+	if (UButtonSlot* RowSlot = Cast<UButtonSlot>(GetContentSlot())) RowSlot->SetHorizontalAlignment(HAlign_Fill);
 }
 
 void UBuildActionButton::Run()
 {
+	UFarmAudioSubsystem::Play(this, EFarmSound::UIClick);
 	if (OwnerWidget) OwnerWidget->RunAction(Action, OptionID);
 }
 
 TSharedRef<SWidget> UBuildModeWidget::RebuildWidget()
 {
 	if (!WidgetTree) WidgetTree = NewObject<UWidgetTree>(this);
-	UBorder* Background = WidgetTree->ConstructWidget<UBorder>();
-	Background->SetBrushColor(FLinearColor(0.025f, 0.04f, 0.045f, 0.92f));
-	Background->SetPadding(FMargin(16.0f));
+	UBorder* Background = FarmUI::MakePanel(WidgetTree, FMargin(20.0f, 18.0f));
 	Body = WidgetTree->ConstructWidget<UVerticalBox>();
 	Background->SetContent(Body);
 	WidgetTree->RootWidget = Background;
@@ -74,71 +101,124 @@ void UBuildModeWidget::OnPreviewChanged(const FBuildOption& Option, FIntPoint Si
 
 UTextBlock* UBuildModeWidget::AddText(UPanelWidget* Parent, const FText& Text, int32 FontSize)
 {
-	UTextBlock* Block = WidgetTree->ConstructWidget<UTextBlock>();
-	Block->SetText(Text);
+	UTextBlock* Block = FarmUI::MakeText(WidgetTree, Text, FontSize);
 	Block->SetAutoWrapText(true);
-	FSlateFontInfo Font = Block->GetFont();
-	Font.Size = FontSize;
-	Block->SetFont(Font);
 	Parent->AddChild(Block);
 	return Block;
 }
 
-UBuildActionButton* UBuildModeWidget::AddButton(UPanelWidget* Parent, EBuildAction Action, const FText& Label, bool bEnabled, FName OptionID)
+UBuildActionButton* UBuildModeWidget::AddButton(UPanelWidget* Parent, EBuildAction Action, const FText& Label, bool bEnabled, FName OptionID, const FText& Detail)
 {
 	UBuildActionButton* Button = WidgetTree->ConstructWidget<UBuildActionButton>();
-	Button->Setup(this, Action, Label, OptionID);
+	Button->Setup(this, Action, Label, OptionID, Detail);
 	Button->SetIsEnabled(bEnabled);
 	Parent->AddChild(Button);
 	if (UVerticalBoxSlot* VSlot = Cast<UVerticalBoxSlot>(Button->Slot)) VSlot->SetPadding(FMargin(0.0f, 3.0f));
-	if (UHorizontalBoxSlot* HSlot = Cast<UHorizontalBoxSlot>(Button->Slot)) HSlot->SetPadding(FMargin(0.0f, 0.0f, 6.0f, 0.0f));
+	if (UHorizontalBoxSlot* HSlot = Cast<UHorizontalBoxSlot>(Button->Slot)) HSlot->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
 	return Button;
+}
+
+void UBuildModeWidget::AddSizeStepper(const FText& Label, int32 Value, EBuildAction Less, EBuildAction More, bool bCanLess, bool bCanMore)
+{
+	UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+	UHorizontalBoxSlot* NameSlot = Line->AddChildToHorizontalBox(FarmUI::MakeText(WidgetTree, Label, 14.0f));
+	NameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	NameSlot->SetVerticalAlignment(VAlign_Center);
+	auto AddStep = [&](EBuildAction Action, const FText& Glyph, bool bEnabled)
+	{
+		USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>();
+		Size->SetWidthOverride(32.0f);
+		Size->SetHeightOverride(30.0f);
+		UBuildActionButton* Button = WidgetTree->ConstructWidget<UBuildActionButton>();
+		Button->Setup(this, Action, Glyph);
+		Button->SetIsEnabled(bEnabled);
+		Size->SetContent(Button);
+		Line->AddChildToHorizontalBox(Size)->SetVerticalAlignment(VAlign_Center);
+	};
+	AddStep(Less, NSLOCTEXT("Build", "Less", "−"), bCanLess);
+	USizeBox* ValueBox = WidgetTree->ConstructWidget<USizeBox>();
+	ValueBox->SetWidthOverride(44.0f);
+	UTextBlock* ValueText = FarmUI::MakeText(WidgetTree, FText::AsNumber(Value), 16.0f, true);
+	ValueText->SetJustification(ETextJustify::Center);
+	ValueBox->SetContent(ValueText);
+	Line->AddChildToHorizontalBox(ValueBox)->SetVerticalAlignment(VAlign_Center);
+	AddStep(More, NSLOCTEXT("Build", "More", "+"), bCanMore);
+	Body->AddChildToVerticalBox(Line)->SetPadding(FMargin(0.0f, 4.0f));
 }
 
 void UBuildModeWidget::Refresh()
 {
 	if (!Body || !WidgetTree) return;
 	Body->ClearChildren();
-	AddText(Body, NSLOCTEXT("Build", "Title", "Build mode"), 20);
+	const bool bPlacing = BuildMode && BuildMode->GetState() == EBuildModeState::Placing;
+	Body->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Build", "Title", "Build"), 24.0f, true));
+	UTextBlock* Subtitle = FarmUI::MakeText(WidgetTree, bPlacing
+		? NSLOCTEXT("Build", "PlaceHint", "Walk the preview into place, then confirm.")
+		: NSLOCTEXT("Build", "Choose", "Choose something to build. Buy building blueprints at the shop."), 12.0f, false, FarmUI::Colors::Muted);
+	Subtitle->SetAutoWrapText(true);
+	Body->AddChildToVerticalBox(Subtitle);
+	Body->AddChildToVerticalBox(FarmUI::MakeDivider(WidgetTree))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 8.0f));
 	if (!BuildMode) return;
 
-	if (BuildMode->GetState() != EBuildModeState::Placing)
+	if (!bPlacing)
 	{
-		AddText(Body, NSLOCTEXT("Build", "Choose", "Choose something to build. Buy building blueprints at the shop."));
+		Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Options", "Available")))->SetPadding(FMargin(2.0f, 0.0f, 0.0f, 4.0f));
 		for (const FBuildOption& Option : BuildMode->GetAvailableOptions())
 		{
-			const FText Label = FText::Format(Option.bIsPlot ? NSLOCTEXT("Build", "PlotOption", "{0} (resizable)") : NSLOCTEXT("Build", "BuildingOption", "{0} ({1}×{2})"),
-				Option.DisplayName, FText::AsNumber(Option.Size.X), FText::AsNumber(Option.Size.Y));
-			AddButton(Body, EBuildAction::Select, Label, true, Option.ID);
+			const FText Detail = Option.bIsPlot ? NSLOCTEXT("Build", "PlotOption", "Resizable")
+				: FText::Format(NSLOCTEXT("Build", "BuildingOption", "{0} × {1}"), FText::AsNumber(Option.Size.X), FText::AsNumber(Option.Size.Y));
+			AddButton(Body, EBuildAction::Select, Option.DisplayName, true, Option.ID, Detail);
 		}
-		AddButton(Body, EBuildAction::Close, NSLOCTEXT("Build", "Close", "Close (B / Esc)"));
+		Body->AddChildToVerticalBox(WidgetTree->ConstructWidget<USizeBox>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		AddButton(Body, EBuildAction::Close, NSLOCTEXT("Build", "Close", "Close build mode"));
+		Body->AddChildToVerticalBox(FarmUI::MakeHintBar(WidgetTree, {
+			{ NSLOCTEXT("Build", "CloseKey", "B / Esc"), NSLOCTEXT("Build", "CloseAction", "Close") } }))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
 		return;
 	}
 
 	const FBuildOption Option = BuildMode->GetSelectedOption();
 	const FIntPoint Size = BuildMode->GetSize();
-	AddText(Body, FText::Format(NSLOCTEXT("Build", "Placing", "Placing: {0}\nSize: {1} × {2} tiles"),
-		Option.DisplayName, FText::AsNumber(Size.X), FText::AsNumber(Size.Y)), 15);
+	UBorder* Card = FarmUI::MakeCard(WidgetTree, FMargin(14.0f, 10.0f));
+	UVerticalBox* CardBody = WidgetTree->ConstructWidget<UVerticalBox>();
+	CardBody->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Placing", "Placing")));
+	CardBody->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Option.DisplayName, 18.0f, true))->SetPadding(FMargin(0.0f, 2.0f));
+	CardBody->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Build", "Size", "{0} × {1} tiles"),
+		FText::AsNumber(Size.X), FText::AsNumber(Size.Y)), 13.0f, false, FarmUI::Colors::Muted));
+	Card->SetContent(CardBody);
+	Body->AddChildToVerticalBox(Card);
+
 	if (Option.bIsPlot)
 	{
-		UHorizontalBox* WidthRow = WidgetTree->ConstructWidget<UHorizontalBox>();
-		AddButton(WidthRow, EBuildAction::Narrower, NSLOCTEXT("Build", "Narrower", "Width −"), Size.X > BuildMode->MinPlotSize.X);
-		AddButton(WidthRow, EBuildAction::Wider, NSLOCTEXT("Build", "Wider", "Width +"), Size.X < BuildMode->MaxPlotSize.X);
-		Body->AddChildToVerticalBox(WidthRow)->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
-		UHorizontalBox* LengthRow = WidgetTree->ConstructWidget<UHorizontalBox>();
-		AddButton(LengthRow, EBuildAction::Shorter, NSLOCTEXT("Build", "Shorter", "Length −"), Size.Y > BuildMode->MinPlotSize.Y);
-		AddButton(LengthRow, EBuildAction::Longer, NSLOCTEXT("Build", "Longer", "Length +"), Size.Y < BuildMode->MaxPlotSize.Y);
-		Body->AddChildToVerticalBox(LengthRow)->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 6.0f));
+		Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "PlotSize", "Plot size")))->SetPadding(FMargin(2.0f, 12.0f, 0.0f, 2.0f));
+		AddSizeStepper(NSLOCTEXT("Build", "Width", "Width"), Size.X, EBuildAction::Narrower, EBuildAction::Wider,
+			Size.X > BuildMode->MinPlotSize.X, Size.X < BuildMode->MaxPlotSize.X);
+		AddSizeStepper(NSLOCTEXT("Build", "Length", "Length"), Size.Y, EBuildAction::Shorter, EBuildAction::Longer,
+			Size.Y > BuildMode->MinPlotSize.Y, Size.Y < BuildMode->MaxPlotSize.Y);
 	}
+
+	// Placement status as a coloured chip.
 	const bool bValid = BuildMode->IsPlacementValid();
 	const FText Reason = BuildMode->GetInvalidReason();
-	UTextBlock* Status = AddText(Body, bValid ? NSLOCTEXT("Build", "Valid", "This spot is clear.")
-		: (Reason.IsEmpty() ? NSLOCTEXT("Build", "Invalid", "Can't build here.") : Reason));
-	Status->SetColorAndOpacity(FSlateColor(bValid ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.95f, 0.35f, 0.3f)));
+	const FLinearColor StatusColor = bValid ? FarmUI::Colors::Good : FarmUI::Colors::Danger;
+	UBorder* Chip = WidgetTree->ConstructWidget<UBorder>();
+	Chip->SetBrush(FarmUI::Rounded(StatusColor * FLinearColor(1.0f, 1.0f, 1.0f, 0.16f), FarmUI::CardRadius, StatusColor * FLinearColor(1.0f, 1.0f, 1.0f, 0.6f), 1.0f));
+	Chip->SetPadding(FMargin(12.0f, 8.0f));
+	UTextBlock* Status = FarmUI::MakeText(WidgetTree, bValid ? NSLOCTEXT("Build", "Valid", "This spot is clear.")
+		: (Reason.IsEmpty() ? NSLOCTEXT("Build", "Invalid", "Can't build here.") : Reason), 13.0f, true, StatusColor);
+	Status->SetAutoWrapText(true);
+	Chip->SetContent(Status);
+	Body->AddChildToVerticalBox(Chip)->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 0.0f));
+
+	Body->AddChildToVerticalBox(WidgetTree->ConstructWidget<USizeBox>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UHorizontalBox* Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
-	AddButton(Actions, EBuildAction::Confirm, NSLOCTEXT("Build", "Confirm", "Confirm (Enter)"), bValid);
-	AddButton(Actions, EBuildAction::Cancel, NSLOCTEXT("Build", "Cancel", "Cancel (Esc)"));
-	Body->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
+	UBuildActionButton* Confirm = AddButton(Actions, EBuildAction::Confirm, NSLOCTEXT("Build", "Confirm", "Confirm"), bValid);
+	Cast<UHorizontalBoxSlot>(Confirm->Slot)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UBuildActionButton* Cancel = AddButton(Actions, EBuildAction::Cancel, NSLOCTEXT("Build", "Cancel", "Cancel"));
+	Cast<UHorizontalBoxSlot>(Cancel->Slot)->SetPadding(FMargin(0.0f));
+	Body->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 0.0f));
+	Body->AddChildToVerticalBox(FarmUI::MakeHintBar(WidgetTree, {
+		{ NSLOCTEXT("Build", "EnterKey", "Enter"), NSLOCTEXT("Build", "EnterAction", "Confirm") },
+		{ NSLOCTEXT("Build", "EscKey", "Esc"), NSLOCTEXT("Build", "EscAction", "Cancel") } }))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
 }
 
 void UBuildModeWidget::RunAction(EBuildAction Action, FName OptionID)

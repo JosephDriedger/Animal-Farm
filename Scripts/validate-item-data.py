@@ -53,7 +53,6 @@ for actual in rows:
         assert source_text(actual[prop]) == source_text(wanted[prop]), (actual["Name"], prop)
     for prop in ("BuyPrice", "SellPrice", "MaxStackSize"):
         assert actual[prop] == int(wanted[prop]), (actual["Name"], prop)
-    assert actual["RestoreAmount"] == float(wanted["RestoreAmount"])
     assert object_path(wanted["Icon"]) == object_path(actual["Icon"])
     assert isinstance(unreal.load_asset(object_path(wanted["Icon"])), unreal.Texture2D)
 
@@ -94,17 +93,5 @@ for prop, value, message in (
     assert result == unreal.DataValidationResult.INVALID, (prop, result)
     assert any(message in str(error) for error in errors), (prop, errors)
 
-# Loading old assets checks that native row changes preserve their serialized data.
-for name, item_type in (("DA_Relic", unreal.ItemType.RELIC),
-                        ("DA_EnergyPotion", unreal.ItemType.POTION)):
-    asset = unreal.load_asset("/Game/_Main/Data/" + name)
-    assert isinstance(asset, unreal.ItemDataAsset), name
-    data = asset.get_editor_property("item_data")
-    assert data.item_type == item_type, name
-    assert data.buy_price == data.sell_price == 0, name
-    assert data.max_stack_size == 1, name
-    assert str(data.display_name), name
-
 unreal.log("ITEM_DATA_VALIDATED: saved catalog matches CSV; icons resolve; "
-           "CSV round trip preserves data; six invalid imports rejected; "
-           "legacy item assets load")
+           "CSV round trip preserves data; six invalid imports rejected")

@@ -4,25 +4,29 @@
 #include "Character/PlayerCharacter.h"
 
 #include "EnhancedInputComponent.h"
-#include "BaseGizmos/GizmoElementArrowHead.h"
+#include "Audio/FarmAudioSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
 #include "Components/StorageComponent.h"
-#include "Core/AnimalFarmPlayerController.h"
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Data/ItemDataAsset.h"
-#include "Engine/Engine.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
-#include "Interactable/Crate.h"
-#include "Interactable/Safe.h"
-#include "Interactable/Shrine.h"
+#include "Interactable/Interactable.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
+#include "Tilemap/TileGrid.h"
 #include "UI/BuildModeWidget.h"
+#include "UI/FarmPanelWidget.h"
 #include "UI/InventoryWidget.h"
+#include "UI/MainMenuWidget.h"
+#include "UI/PauseMenuWidget.h"
+#include "UI/SaveSlotWidget.h"
 #include "UI/ShopWidget.h"
+#include "UI/SettingsWidget.h"
 #include "UI/StorageWidget.h"
 
 
@@ -44,6 +48,7 @@ APlayerCharacter::APlayerCharacter()
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
+	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
 }
 
 // Called to bind functionality to input
@@ -53,6 +58,10 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	PlayerInputComponent->BindKey(EKeys::I, IE_Pressed, this, &APlayerCharacter::ToggleInventory);
 	PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, this, &APlayerCharacter::DropHeldItem);
 	PlayerInputComponent->BindKey(EKeys::B, IE_Pressed, this, &APlayerCharacter::ToggleBuildMode);
+	PlayerInputComponent->BindKey(EKeys::F1, IE_Pressed, this, &APlayerCharacter::SkipGuide);
+	PlayerInputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APlayerCharacter::ToggleSettings);
+	// Esc also closes an open panel, which each panel handles itself while it has focus.
+	PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &APlayerCharacter::TogglePauseMenu);
 	
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
@@ -66,41 +75,36 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacter::Interact);
 		
 		// Jump
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &APlayerCharacter::OnJumpStart);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Ongoing, this, &APlayerCharacter::OnJumpOngoing);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &APlayerCharacter::OnJumpCompleted);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Canceled, this, &APlayerCharacter::OnJumpCanceled);
-		
-		// Fly
-		EnhancedInputComponent->BindAction(FlyAction, ETriggerEvent::Triggered, this, &APlayerCharacter::Fly);
-		
-		// Land
-		EnhancedInputComponent->BindAction(LandAction, ETriggerEvent::Started, this, &APlayerCharacter::Land);
-		
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+
 		// Use Item
 		EnhancedInputComponent->BindAction(UseItemAction, ETriggerEvent::Completed, this, &APlayerCharacter::UseItem);
 		
-		
+		// Tile Interactions
+		EnhancedInputComponent->BindAction(PlaceTileAction, ETriggerEvent::Started, this, &APlayerCharacter::PlaceTile);
+		EnhancedInputComponent->BindAction(RemoveTileAction, ETriggerEvent::Started, this, &APlayerCharacter::RemoveTile);
 		
 	}
-}
-
-void APlayerCharacter::RestoreEnergy(float Amount)
-{
-	// if (GEngine)
-	// {
-	// 	
-	// 	GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Green, FString::Printf(TEXT("Restoring %f"), Amount));
-	// }
-	
-	Energy = FMath::Clamp(Energy + Amount, 0.0f, MaxEnergy);
-	OnEnergyChanged.Broadcast(Energy, MaxEnergy);
 }
 
 // Called when the game starts or when spawned
 void APlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(GetWorld(), ATileGrid::StaticClass()));
+	if (!Grid)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("PlayerCharacter: no TileGrid found in the level"));
+	}
+
+	// The title screen waits a tick so the controller has finished possessing the pawn
+	// before the menu asks for focus.
+	if (bShowMainMenuOnStart)
+	{
+		GetWorldTimerManager().SetTimerForNextTick(this, &APlayerCharacter::ShowMainMenu);
+	}
 }
 
 void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -197,125 +201,13 @@ void APlayerCharacter::Interact()
 	{
 		Interactable->Interact(this,HitComponent);
 	}
-	
-	// if (AShrine* Shrine = Cast<AShrine>(HitActor))
-	// {
-	// 	Shrine->Activate();
-	// }
-	// else if (ACrate* Crate = Cast<ACrate>(HitActor))
-	// {
-	// 	Crate->Open();
-	// }
-	// else if (ASafe* Safe = Cast<ASafe>(HitActor))
-	// {
-	// 	if (HitComponent == Safe->LootMesh)
-	// 	{
-	// 		Safe->CollectLoot();
-	// 	}
-	// 	else
-	// 	{
-	// 		Safe->Open();
-	// 	}
-	// }
-}
-
-void APlayerCharacter::OnJumpStart()
-{
-	if (!CanJump()) return;
-	
-	bIsPoweringUp = true;
-	Jump();
-}
-
-void APlayerCharacter::OnJumpOngoing()
-{
-	if (!bIsPoweringUp) return;
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 0.1f, FColor::Green, TEXT("Powering up"));
-	}
-}
-
-void APlayerCharacter::OnJumpCanceled()
-{
-	if (!bIsPoweringUp) return;
-	bIsPoweringUp = false;
-	StopJumping();
-}
-
-void APlayerCharacter::OnJumpCompleted()
-{
-	if (!bIsPoweringUp) return;
-	bIsPoweringUp = false;
-	
-	if (Energy == 0.0f) return;
-	
-	//bUseControllerRotationPitch = true;
-	
-	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
-	
-	if (AAnimalFarmPlayerController* PC = Cast<AAnimalFarmPlayerController>(GetController()))
-	{
-		PC->AddInputFlyingContext();
-	}
-	
-}
-
-
-void APlayerCharacter::Fly(const FInputActionValue& Value)
-{
-	if (!GetController()) return;
-	
-	RestoreEnergy(-0.5f);
-	if (Energy == 0.0f)
-	{
-		Land();
-		return;
-	}
-	
-	FVector FlyVector = Value.Get<FVector>();
-	
-	const FRotator ControlRotation = Controller->GetControlRotation();
-	
-	// get the forward direction from the controller rotation
-	const FVector ForwardDirection = FRotationMatrix(ControlRotation).GetUnitAxis(EAxis::X);
-	
-	// keep strafing locked to the horizontal on the yaw plane
-	const FRotator YawRotation(0, ControlRotation.Yaw, 0);
-	const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-	
-	const FVector UpDirection = FVector::UpVector;
-	
-	AddMovementInput(ForwardDirection, FlyVector.X);
-	AddMovementInput(RightDirection, FlyVector.Y);
-	AddMovementInput(UpDirection, FlyVector.Z);
-}
-
-void APlayerCharacter::Land()
-{
-	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	//bUseControllerRotationPitch = false;
-	
-	if (AAnimalFarmPlayerController* PC = Cast<AAnimalFarmPlayerController>(GetController()))
-	{
-		PC->RemoveInputFlyingContext();
-		
-	}
 }
 
 void APlayerCharacter::UseItem(const FInputActionValue& Value)
 {
 	if (UItemDataAsset* Item = InventoryComponent->GetHeldItem())
 	{
-		const FItemData Data = Item->GetItemData();
-		if (Data.ItemType == EItemType::Potion)
-		{
-			if (InventoryComponent->ConsumeHeldItem()) RestoreEnergy(Data.RestoreAmount);
-		}
-		else
-		{
-			OnHeldItemUseRequested.Broadcast(Item);
-		}
+		OnHeldItemUseRequested.Broadcast(Item);
 	}
 }
 
@@ -332,7 +224,7 @@ void APlayerCharacter::ToggleInventory()
 	UInventoryWidget* Widget = CreateWidget<UInventoryWidget>(PC, UInventoryWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetInventory(InventoryComponent);
-	ShowPanel(Widget, FVector2D(800.0f, 560.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	ShowPanel(Widget, FVector2D(720.0f, 600.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
@@ -343,7 +235,7 @@ void APlayerCharacter::OpenStorage(UStorageComponent* Storage)
 	UStorageWidget* Widget = CreateWidget<UStorageWidget>(PC, UStorageWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetInventories(InventoryComponent, Storage);
-	ShowPanel(Widget, FVector2D(1340.0f, 620.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	ShowPanel(Widget, FVector2D(1180.0f, 640.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::OpenShop(UShopComponent* Shop)
@@ -354,7 +246,7 @@ void APlayerCharacter::OpenShop(UShopComponent* Shop)
 	UShopWidget* Widget = CreateWidget<UShopWidget>(PC, UShopWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetShop(Shop, InventoryComponent, CurrencyComponent);
-	ShowPanel(Widget, FVector2D(760.0f, 620.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	ShowPanel(Widget, FVector2D(720.0f, 640.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::ToggleBuildMode()
@@ -372,7 +264,7 @@ void APlayerCharacter::ToggleBuildMode()
 	BuildModeComponent->Enter();
 	Widget->SetBuildMode(BuildModeComponent);
 	// Docked on the right and non-blocking so the player can walk the preview into place.
-	ShowPanel(Widget, FVector2D(360.0f, 520.0f), FAnchors(1.0f, 0.5f), FVector2D(1.0f, 0.5f), FVector2D(-24.0f, 0.0f), false);
+	ShowPanel(Widget, FVector2D(360.0f, 560.0f), FAnchors(1.0f, 0.5f), FVector2D(1.0f, 0.5f), FVector2D(-24.0f, 0.0f), false);
 }
 
 void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors,
@@ -381,15 +273,31 @@ void APlayerCharacter::ShowPanel(UUserWidget* Panel, const FVector2D& Size, cons
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !Panel) return;
 	OpenPanel = Panel;
+	UFarmAudioSubsystem::Play(this, EFarmSound::UIOpen);
 	// Set the whole viewport slot at once. UUserWidget::SetPositionInViewport and
 	// SetDesiredSizeInViewport each reset the anchors to the top-left corner, which
 	// would leave a centred panel hanging off the top-left of the screen.
+	UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get();
+	if (PanelBackdrop) PanelBackdrop->RemoveFromParent();
+	PanelBackdrop = nullptr;
+	if (bBlockMovement && Viewport)
+	{
+		PanelBackdrop = CreateWidget<UFarmBackdropWidget>(PC, UFarmBackdropWidget::StaticClass());
+		if (PanelBackdrop)
+		{
+			FGameViewportWidgetSlot BackdropSlot;
+			BackdropSlot.Anchors = FAnchors(0.0f, 0.0f, 1.0f, 1.0f);
+			BackdropSlot.Offsets = FMargin(0.0f);
+			BackdropSlot.ZOrder = 9;
+			Viewport->AddWidget(PanelBackdrop, BackdropSlot);
+		}
+	}
 	FGameViewportWidgetSlot ViewportSlot;
 	ViewportSlot.Anchors = Anchors;
 	ViewportSlot.Alignment = Alignment;
 	ViewportSlot.Offsets = FMargin(Offset.X, Offset.Y, Size.X, Size.Y);
 	ViewportSlot.ZOrder = 10;
-	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get(GetWorld()))
+	if (Viewport)
 	{
 		Viewport->AddWidget(Panel, ViewportSlot);
 	}
@@ -415,6 +323,12 @@ void APlayerCharacter::ClosePanel()
 	if (!OpenPanel) return;
 	if (Cast<UBuildModeWidget>(OpenPanel) && BuildModeComponent) BuildModeComponent->Exit();
 	OpenPanel->RemoveFromParent();
+	if (PanelBackdrop)
+	{
+		PanelBackdrop->RemoveFromParent();
+		PanelBackdrop = nullptr;
+	}
+	UFarmAudioSubsystem::Play(this, EFarmSound::UIClose);
 	OpenPanel = nullptr;
 	const bool bWasBlocking = bPanelBlocksMovement;
 	bPanelBlocksMovement = false;
@@ -435,7 +349,142 @@ void APlayerCharacter::DropHeldItem()
 	InventoryComponent->DropHeldItem();
 }
 
+bool APlayerCharacter::TraceFromView(FHitResult& OutHit, float Distance) const
+{
+	if (!GetController()) return false;
+
+	FVector Start; FRotator Rot;
+	GetController()->GetPlayerViewPoint(Start, Rot);
+	const FVector End = Start + Rot.Vector() * Distance;
+
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	return GetWorld()->LineTraceSingleByChannel(OutHit, Start, End, ECC_Visibility, Params);
+}
+
+void APlayerCharacter::PlaceTile(const FInputActionValue& Value)
+{
+	if (!Grid) return;
+
+	FHitResult Hit;
+	if (!TraceFromView(Hit)) return;
+
+	Grid->PlaceTile(Grid->HitToPlaceCell(Hit));
+}
+
+void APlayerCharacter::RemoveTile(const FInputActionValue& Value)
+{
+	if (!Grid) return;
+
+	FHitResult Hit;
+	if (!TraceFromView(Hit)) return;
+
+	if (Hit.GetActor() != Grid) return;
+
+	Grid->RemoveTile(Grid->HitToRemoveCell(Hit));
+}
 
 
 
 
+void APlayerCharacter::SkipGuide()
+{
+	if (GuideComponent) GuideComponent->Skip();
+}
+
+void APlayerCharacter::ToggleSettings()
+{
+	if (Cast<USettingsWidget>(OpenPanel))
+	{
+		const EFarmMenu Origin = MenuOrigin;
+		ClosePanel();
+		MenuOrigin = EFarmMenu::None;
+		// Settings reached from a menu goes back to it. F10 during play returns to the farm.
+		switch (Origin)
+		{
+		case EFarmMenu::MainMenu: ShowMainMenu(); break;
+		case EFarmMenu::PauseMenu: ShowPauseMenu(); break;
+		default: SetFarmPaused(false); break;
+		}
+		return;
+	}
+	OpenSettingsFrom(EFarmMenu::None);
+}
+
+void APlayerCharacter::OpenSettingsFrom(EFarmMenu Origin)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return;
+	ClosePanel();
+	MenuOrigin = Origin;
+	USettingsWidget* Widget = CreateWidget<USettingsWidget>(PC, USettingsWidget::StaticClass());
+	if (!Widget) return;
+	ShowPanel(Widget, FVector2D(660.0f, 680.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+}
+
+void APlayerCharacter::ShowMainMenu()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return;
+	ClosePanel();
+	MenuOrigin = EFarmMenu::None;
+	UMainMenuWidget* Widget = CreateWidget<UMainMenuWidget>(PC, UMainMenuWidget::StaticClass());
+	if (!Widget) return;
+	ShowPanel(Widget, FVector2D(460.0f, 580.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	// The farm holds still behind the title screen, as it does for the pause menu.
+	SetFarmPaused(true);
+}
+
+void APlayerCharacter::ShowPauseMenu()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return;
+	ClosePanel();
+	MenuOrigin = EFarmMenu::None;
+	UPauseMenuWidget* Widget = CreateWidget<UPauseMenuWidget>(PC, UPauseMenuWidget::StaticClass());
+	if (!Widget) return;
+	ShowPanel(Widget, FVector2D(420.0f, 520.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	SetFarmPaused(true);
+}
+
+void APlayerCharacter::TogglePauseMenu()
+{
+	if (Cast<UPauseMenuWidget>(OpenPanel))
+	{
+		CloseMenus();
+		return;
+	}
+	// Esc must not dismiss the title screen, and an open inventory, shop or build panel
+	// handles Esc itself while it holds focus.
+	if (OpenPanel) return;
+	ShowPauseMenu();
+}
+
+void APlayerCharacter::CloseMenus()
+{
+	ClosePanel();
+	MenuOrigin = EFarmMenu::None;
+	SetFarmPaused(false);
+}
+
+void APlayerCharacter::OpenSaveSlots(bool bSaving, EFarmMenu Origin)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return;
+	ClosePanel();
+	MenuOrigin = Origin;
+	USaveSlotWidget* Widget = CreateWidget<USaveSlotWidget>(PC, USaveSlotWidget::StaticClass());
+	if (!Widget) return;
+	// Configure before the panel is shown: the slot rows are built when it takes its
+	// Slate widget, and they read the save/load mode.
+	Widget->Configure(bSaving, Origin);
+	ShowPanel(Widget, FVector2D(520.0f, 560.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+}
+
+void APlayerCharacter::SetFarmPaused(bool bPaused)
+{
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetPause(bPaused);
+	}
+}

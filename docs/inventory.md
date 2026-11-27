@@ -1,8 +1,8 @@
 # Player inventory
 
-Press **I** to open the inventory. Click an occupied slot to hold that stack; the selected slot is green and labelled Held. Press **G** to drop one held unit, including while the panel is open. Press **I** or **Esc** to close. The existing use-item action now uses the selected item: potions consume one unit and restore energy. Farm items emit `OnHeldItemUseRequested` for their gameplay handler. The first pickup selects a slot automatically when nothing is held.
+Press **I** to open the inventory. Click an occupied slot to hold that stack; the selected slot is green and labelled Held. Press **G** to drop one held unit, including while the panel is open. Press **I** or **Esc** to close. The use-item action emits `OnHeldItemUseRequested` with the selected item for its gameplay handler. The first pickup selects a slot automatically when nothing is held.
 
-The native panel displays every slot, its icon, name, and quantity, and updates after changes. It needs no new widget Blueprint. Existing two-slot relic/potion HUD widgets still show aggregate quantities. Dropped items use a visible cube with physics as a placeholder; change the component's `PickupClass` to an `AItemPickup` Blueprint to supply final visuals. Interact with a pickup through the existing player interaction action. A full inventory leaves it in the world; a partial pickup leaves the unaccepted quantity there.
+The native panel displays every slot, its icon, name, and quantity, and updates after changes. It needs no new widget Blueprint. Dropped items use a visible cube with physics as a placeholder; change the component's `PickupClass` to an `AItemPickup` Blueprint to supply final visuals. Interact with a pickup through the existing player interaction action. A full inventory leaves it in the world; a partial pickup leaves the unaccepted quantity there.
 
 ## Shared player/tile interface
 
@@ -29,8 +29,6 @@ Slots never compact after removal, so consuming an earlier slot does not move th
 
 For a tile action, obtain `GetHeldItem()`, inspect `GetItemData().ItemID` / `ItemType`, and validate the tile and quantity before changing either system. A successful seed placement can call `ConsumeHeldItem(1)` and then apply its tile change; tools can perform their action without consumption. Listen to the player's `OnHeldItemUseRequested` to route the existing use action to these handlers. Use `OnHeldItemChanged` to attach a held mesh or change an animation. No tile implementation exists in this repository yet; these functions and events provide its integration contract, while growth, tool effects, and animal spawning remain in their own systems.
 
-Crates grant one unit per interaction and decrement `LootCount` only on success. Safes remove their loot mesh only after a successful addition. Both preserve uncollected loot when the inventory is full.
-
 ## Verification
 
 Build `AnimalFarmEditor`, then run:
@@ -39,6 +37,6 @@ Build `AnimalFarmEditor`, then run:
 & '<Engine>/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' '<Project>/AnimalFarm.uproject' '-ExecCmds=Automation RunTests AnimalFarm.Inventory' '-TestExit=Automation Test Queue Empty' '-ReportExportPath=<Project>/Saved/Automation/Inventory' -unattended -nullrhi -nosplash
 ```
 
-The five automation tests cover stack splitting and capacity, partial additions, atomic removals, invalid input, selection stability, drop/pickup conservation, partial world pickups, crate/safe loot preservation, saved catalog stack limits, and clickable inventory slots. For a play check, place an `ItemPickup`, assign a catalog item and quantity, then interact, open the panel, select a stack, drop a unit, and recover it. Repeat with a full inventory. Select an energy potion and use it to check that only its selected stack is consumed.
+The automation tests cover stack splitting and capacity, partial additions, atomic removals, invalid input, selection stability, drop/pickup conservation, partial world pickups, saved catalog stack limits, and clickable inventory slots. For a play check, place an `ItemPickup`, assign a catalog item and quantity, then interact, open the panel, select a stack, drop a unit, and recover it. Repeat with a full inventory.
 
-For a rendered panel image, replace `-nullrhi` with `-RenderOffscreen -InventoryScreenshot`; the catalog/view test exports `Saved/Automation/InventoryWidget.png`. Run `Scripts/validate-inventory-blueprints.py` using the PythonScript commandlet (as in the item-asset documentation) to compile the seven existing player, controller, game-mode, loot, and HUD Blueprints in memory and check that the I/G controls do not conflict with their existing mapping contexts.
+For a rendered panel image, replace `-nullrhi` with `-RenderOffscreen -InventoryScreenshot`; the catalog/view test exports `Saved/Automation/InventoryWidget.png`. Run `Scripts/validate-inventory-blueprints.py` using the PythonScript commandlet (as in the item-asset documentation) to compile the player, controller, game-mode, and HUD Blueprints in memory and check that the I/G controls do not conflict with their existing mapping contexts.

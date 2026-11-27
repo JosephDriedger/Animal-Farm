@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/FarmPanelWidget.h"
 #include "Components/Button.h"
 #include "Components/BuildModeComponent.h"
 #include "BuildModeWidget.generated.h"
@@ -29,7 +29,7 @@ class ANIMALFARM_API UBuildActionButton : public UButton
 	GENERATED_BODY()
 
 public:
-	void Setup(UBuildModeWidget* InOwner, EBuildAction InAction, const FText& Label, FName InOptionID = NAME_None);
+	void Setup(UBuildModeWidget* InOwner, EBuildAction InAction, const FText& Label, FName InOptionID = NAME_None, const FText& Detail = FText::GetEmpty());
 	EBuildAction GetAction() const { return Action; }
 	FName GetOptionID() const { return OptionID; }
 
@@ -46,7 +46,7 @@ private:
 // Side panel for build mode. Lists plots and unlocked buildings, sizes plots, and confirms or
 // cancels the placement shown by the preview. The player can still move while it's open.
 UCLASS()
-class ANIMALFARM_API UBuildModeWidget : public UUserWidget
+class ANIMALFARM_API UBuildModeWidget : public UFarmPanelWidget
 {
 	GENERATED_BODY()
 
@@ -73,6 +73,7 @@ private:
 	UFUNCTION()
 	void OnPreviewChanged(const FBuildOption& Option, FIntPoint Size);
 
-	UBuildActionButton* AddButton(UPanelWidget* Parent, EBuildAction Action, const FText& Label, bool bEnabled = true, FName OptionID = NAME_None);
+	UBuildActionButton* AddButton(UPanelWidget* Parent, EBuildAction Action, const FText& Label, bool bEnabled = true, FName OptionID = NAME_None, const FText& Detail = FText::GetEmpty());
+	void AddSizeStepper(const FText& Label, int32 Value, EBuildAction Less, EBuildAction More, bool bCanLess, bool bCanMore);
 	UTextBlock* AddText(UPanelWidget* Parent, const FText& Text, int32 FontSize = 13);
 };
