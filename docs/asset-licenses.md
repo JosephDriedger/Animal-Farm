@@ -1,0 +1,47 @@
+# Asset sources and licenses (#7)
+
+Every asset that ships with Animal Farm, where it came from, and whether its license lets us use it. Add a row whenever you import something from outside the project, **before** you commit it.
+
+Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`, plus every engine and plugin asset those reference (found with the asset registry).
+
+## Summary
+
+- **No FAB/Marketplace packs are in the project yet.** Issue #8 (marketplace packs and placeholder art) has not landed anything. When it does, each pack needs a row below.
+- All other content is ours, Epic engine content, or Mixamo. All of it passes.
+- The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
+
+## Rules we check against
+
+| Source | License | What it allows | What to watch |
+| --- | --- | --- | --- |
+| [FAB](https://www.fab.com/eula) (Standard License) | FAB Standard License | Use in any Unreal Engine project, including commercial | Don't redistribute the source files on their own: keep the repo private, and don't put pack files in a public download. Read each listing in case it uses a different license (some are CC-BY and need credit). |
+| Unreal Engine content (`/Engine`, engine plugins) | [Unreal Engine EULA](https://www.unrealengine.com/eula) | Use in products made with Unreal Engine | Same as FAB: don't ship it outside an Unreal build. |
+| [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | Adobe General Terms (Mixamo FAQ) | Royalty-free use of characters and animations in games, personal and commercial | Don't redistribute the raw characters or animations on their own. |
+| Made by the team | Project license ([LICENSE](../LICENSE)) | Anything | Keep the source file (SVG, PNG, CSV) in the repo. |
+
+## Assets
+
+| Asset(s) | Path | Source | License | Status |
+| --- | --- | --- | --- | --- |
+| Item icons (12): Barn/FeedTrough/Sprinkler blueprints, Hoe, Sheep, SheepCrate, Stone, WateringCan, Wheat, WheatSeed, Wood, Wool | `Content/_Main/UI/Icons/T_Icon_*`, sources in `Art/Icons/*.svg`, `*.png` | Drawn for this project (JosephDriedger) | Ours | Pass |
+| Hero meshes `SK_XBot`, `SK_YBot`, skeleton `SKL_Bot`, physics `PHYS_Bot`, materials `MI_Alpha_*`, `MI_Beta_*` | `Content/_Main/Character/Hero/` | Mixamo X Bot and Y Bot, brought in with the lecture tutorial | Mixamo | Pass |
+| Hero animations `Anim_Idle`, `Anim_Walking`, `Anim_WalkBack`, `Anim_StrafeLeft`, `Anim_StrafeRight`, `Anim_Floating`, blend space `BS_GroundLocomotion`, `ABP_Bot` | `Content/_Main/Character/Hero/Animations/` | Mixamo animations, assembled in the lecture tutorial | Mixamo | Pass. `Anim_Floating` is from the removed flying mechanic and can go when #21 adds the farm animations. |
+| Item data `DT_Items`, `DA_*` item assets | `Content/_Main/Data/` | Made for this project | Ours | Pass |
+| Blueprints `BP_PlayerCharacter`, `BP_AnimalFarmGameMode`, `BP_AnimalFarmPlayerController`, `BP_TileGrid`, `WBP_MainHUD` | `Content/_Main/` | Made for this project | Ours | Pass |
+| Input actions and mapping contexts | `Content/_Main/Input/` | Made for this project | Ours | Pass |
+| Level `Lvl_Main` | `Content/Lvl_Main.umap` | Made for this project | Ours | Pass |
+| Basic shapes (`Cube`, `Sphere`, `BasicShapeMaterial`), `WorldGridMaterial`, `DefaultTexture`, `BasicTemplateMaterial`, `m_SimpleVolumetricCloud_Inst`, `TutorialAnimationBlueprint` | `/Engine/...` | Unreal Engine 5.8 | UE EULA | Pass |
+| ACL compression settings, `FBXLegacyPhongSurfaceMaterial` | `/ACLPlugin`, `/InterchangeAssets` (engine plugins) | Unreal Engine 5.8 | UE EULA | Pass |
+| Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
+
+## Removed
+
+These came from the Lecture8552 tutorial. They had no recorded source, nothing in the project referenced them, and their C++ classes had already been deleted (#77), so they were removed rather than checked:
+
+`BP_Cat`, `BP_Crate`, `BP_EnergyPond`, `BP_Safe`, `BP_Shrine`, `BP_ThermalDraft1`, `BP_ThermalDraft2`, `T_Potion_128`, `T_Trophy_128`.
+
+## Adding an asset
+
+1. Check the license on the listing page before downloading.
+2. Add a row above: asset, path, source (a link to the listing), license, status.
+3. If it needs credit (CC-BY and similar), also credit it in the README.
