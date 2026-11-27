@@ -1,67 +1,57 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/FarmPanelWidget.h"
-#include "UI/FarmMenuTypes.h"
-#include "Components/Button.h"
+#include "UI/FarmMenuWidget.h"
 #include "SaveSlotWidget.generated.h"
 
-class USaveSlotWidget;
 class UVerticalBox;
 
+// Slot selection, used for both saving and loading. Each row shows what is in the slot, so
+// overwriting is a deliberate choice; empty slots cannot be loaded, and anything that would
+// throw a farm away asks first.
 UCLASS()
-class ANIMALFARM_API USaveSlotButton : public UButton
+class ANIMALFARM_API USaveSlotWidget : public UFarmMenuWidget
 {
 	GENERATED_BODY()
 
 public:
-	// SlotIndex of INDEX_NONE is the Back entry.
-	void Setup(USaveSlotWidget* InOwner, int32 InSlotIndex, const FText& Label, bool bPrimary);
+	virtual EFarmMenu MenuId() const override
+	{
+		return bSaving ? EFarmMenu::SaveSlots : EFarmMenu::LoadSlots;
+	}
 
-private:
-	UPROPERTY()
-	TObjectPtr<USaveSlotWidget> OwnerWidget;
-	int32 SlotIndex = INDEX_NONE;
-
-	UFUNCTION()
-	void Run();
-};
-
-// Slot selection, used for both saving and loading. Each row shows what is in the slot so
-// overwriting is a deliberate choice; empty slots cannot be loaded.
-UCLASS()
-class ANIMALFARM_API USaveSlotWidget : public UFarmPanelWidget
-{
-	GENERATED_BODY()
-
-public:
-	// True to write a slot, false to read one. Set before the widget is built.
-	void Configure(bool bInSaving, EFarmMenu InOrigin) { bSaving = bInSaving; Origin = InOrigin; }
+	// True to write a slot, false to read one. Set before the widget is built: the rows are
+	// made when it takes its Slate widget.
+	void Configure(bool bInSaving) { bSaving = bInSaving; }
 
 	bool IsSaving() const { return bSaving; }
 
-	// Writes or reads the slot. INDEX_NONE goes back to the menu this was opened from.
+	// Writes or reads the slot, asking first where that costs the player a farm.
+	// INDEX_NONE is the Back entry.
 	void PickSlot(int32 SlotIndex);
 
-	// Row text for a slot, e.g. "Slot 1  -  Day 1  -  $320" or "Slot 2  -  Empty".
+	// Clears a slot, after asking.
+	void DeleteSlotAt(int32 SlotIndex);
+
+	// Row text for a slot, e.g. "Slot 1  -  Day 4  -  $320" or "Slot 2  -  Empty".
 	FText GetSlotText(int32 SlotIndex) const;
 
-	// Off: record the choice without touching the world or disk.
-	bool bLiveMenu = true;
+	virtual void OnEntryClicked(int32 Command) override;
 
+	// The last rows acted on, for tests.
 	int32 LastPickedSlot = INDEX_NONE;
+	int32 LastDeletedSlot = INDEX_NONE;
 	bool bPicked = false;
+
+	// Commands: a slot index picks that slot, DeleteBase + index clears it, BackCommand leaves.
+	static constexpr int32 DeleteCommandBase = 10;
+	static constexpr int32 BackCommand = 100;
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
-	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
 private:
 	bool bSaving = false;
-	EFarmMenu Origin = EFarmMenu::MainMenu;
 
-	UPROPERTY()
-	TObjectPtr<UVerticalBox> Body;
-
-	void GoBack();
+	void AddSlotRow(UVerticalBox* Body, int32 SlotIndex);
 };

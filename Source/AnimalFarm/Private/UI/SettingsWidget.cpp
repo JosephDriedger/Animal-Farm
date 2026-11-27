@@ -2,7 +2,6 @@
 
 #include "Audio/FarmAudioSubsystem.h"
 #include "Blueprint/WidgetTree.h"
-#include "Character/PlayerCharacter.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -367,12 +366,9 @@ void USettingsWidget::Refresh()
 
 void USettingsWidget::Close()
 {
-	if (APlayerCharacter* Player = Cast<APlayerCharacter>(GetOwningPlayerPawn()))
-	{
-		Player->ToggleSettings();
-		return;
-	}
-	RemoveFromParent();
+	// One step back up the menu stack: to the pause or title screen when settings was opened
+	// from one of them, and out to the farm when F10 opened it during play.
+	GoBack();
 }
 
 FReply USettingsWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)

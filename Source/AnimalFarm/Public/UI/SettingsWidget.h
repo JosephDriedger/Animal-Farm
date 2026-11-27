@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/FarmPanelWidget.h"
+#include "UI/FarmMenuWidget.h"
 #include "Components/Button.h"
 #include "SettingsWidget.generated.h"
 
@@ -49,11 +49,13 @@ private:
 // Settings menu: audio channel volumes, graphics (quality, window mode, resolution, frame
 // cap, VSync) and a controls reference. Changes apply immediately and are saved on close.
 UCLASS()
-class ANIMALFARM_API USettingsWidget : public UFarmPanelWidget
+class ANIMALFARM_API USettingsWidget : public UFarmMenuWidget
 {
 	GENERATED_BODY()
 
 public:
+	virtual EFarmMenu MenuId() const override { return EFarmMenu::Settings; }
+
 	// Defaults to the engine's settings object. Tests pass their own.
 	void SetSettings(UFarmGameUserSettings* InSettings) { Settings = InSettings; }
 

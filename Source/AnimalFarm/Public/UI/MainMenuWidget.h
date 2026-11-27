@@ -1,12 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/FarmPanelWidget.h"
-#include "Components/Button.h"
+#include "UI/FarmMenuWidget.h"
 #include "MainMenuWidget.generated.h"
 
-class UMainMenuWidget;
-class UTextBlock;
 class UVerticalBox;
 
 UENUM()
@@ -18,39 +15,29 @@ enum class EMainMenuAction : uint8
 	Quit
 };
 
+// Title screen: New Game, Load Game, Settings and Quit. The game has a single level, so this
+// opens over it with the farm paused and the menu backdrop turned up almost opaque, rather
+// than on a separate menu map.
 UCLASS()
-class ANIMALFARM_API UMainMenuButton : public UButton
+class ANIMALFARM_API UMainMenuWidget : public UFarmMenuWidget
 {
 	GENERATED_BODY()
 
 public:
-	void Setup(UMainMenuWidget* InOwner, EMainMenuAction InAction, const FText& Label, bool bPrimary);
+	virtual EFarmMenu MenuId() const override { return EFarmMenu::MainMenu; }
 
-private:
-	UPROPERTY()
-	TObjectPtr<UMainMenuWidget> OwnerWidget;
-	EMainMenuAction Action = EMainMenuAction::NewGame;
-
-	UFUNCTION()
-	void Run();
-};
-
-// Title screen: New Game, Load Game, Settings and Quit. The game has a single level, so
-// this opens over it with the farm paused behind the backdrop rather than on a menu map.
-UCLASS()
-class ANIMALFARM_API UMainMenuWidget : public UFarmPanelWidget
-{
-	GENERATED_BODY()
-
-public:
 	// Runs a menu entry. Public so tests can drive the menu without clicking Slate.
 	void Activate(EMainMenuAction Action);
 
+	virtual void OnEntryClicked(int32 Command) override;
+
+	// The title screen is the bottom of the stack, so Esc stays put: letting it fall through
+	// would drop the player into the farm behind the menu, which is New Game without having
+	// chosen it.
+	virtual void GoBack() override {}
+
 	// False when no slot has been written yet, which greys out Load Game.
 	bool HasAnySave() const;
-
-	// Off: pick the entry and record it without touching the world, pause state or disk.
-	bool bLiveMenu = true;
 
 	// The last entry run, for tests.
 	EMainMenuAction LastAction = EMainMenuAction::NewGame;
@@ -58,14 +45,4 @@ public:
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
-
-private:
-	UPROPERTY()
-	TObjectPtr<UVerticalBox> Body;
-
-	void AddEntry(EMainMenuAction Action, const FText& Label, const FText& Note, bool bPrimary, bool bEnabled);
-	void StartNewGame();
-	void OpenSlots(bool bSaving);
-	void OpenSettings();
-	void QuitGame();
 };
