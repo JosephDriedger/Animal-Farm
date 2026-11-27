@@ -4,6 +4,16 @@
 #include "Character/PlayerCharacter.h"
 
 #include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputActionValue.h"
+#include "Character/FarmTargeting.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Input/FarmInputConfig.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Audio/FarmAudioSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
@@ -33,16 +43,53 @@ APlayerCharacter::APlayerCharacter()
 {
 	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
-	
+
+	// Top-down movement (#9): the character turns to face where it walks, not where the
+	// camera looks, and the camera never turns with the mouse.
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->bOrientRotationToMovement = true;
+		Movement->RotationRate = FRotator(0.0f, 720.0f, 0.0f);
+	}
+
+	// Follow camera (#13). The arm holds a fixed angle in world space and sits at the
+	// (optionally clamped) focus point each tick, so it neither spins with the character nor
+	// leaves the farm bounds.
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 300.0f;
-	CameraBoom->bUsePawnControlRotation = true;
-	
+	CameraBoom->SetUsingAbsoluteRotation(true);
+	CameraBoom->bUsePawnControlRotation = false;
+	CameraBoom->bInheritPitch = false;
+	CameraBoom->bInheritYaw = false;
+	CameraBoom->bInheritRoll = false;
+	// Walls and buildings between the camera and the player should not yank it in close.
+	CameraBoom->bDoCollisionTest = false;
+	CameraBoom->bEnableCameraLag = true;
+	CameraBoom->CameraLagSpeed = 8.0f;
+	CameraBoom->TargetArmLength = DefaultZoom;
+	CameraBoom->SetRelativeRotation(FRotator(-CameraPitch, CameraYaw, 0.0f));
+
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
-	
+
+	// The interaction highlight: a flat square laid under the target.
+	TargetMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TargetMarker"));
+	TargetMarker->SetupAttachment(RootComponent);
+	TargetMarker->SetUsingAbsoluteLocation(true);
+	TargetMarker->SetUsingAbsoluteRotation(true);
+	TargetMarker->SetUsingAbsoluteScale(true);
+	TargetMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TargetMarker->SetCastShadow(false);
+	TargetMarker->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MarkerMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (MarkerMesh.Succeeded()) TargetMarker->SetStaticMesh(MarkerMesh.Object);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MarkerMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (MarkerMaterial.Succeeded()) TargetMarker->SetMaterial(0, MarkerMaterial.Object);
+
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
@@ -53,40 +100,35 @@ APlayerCharacter::APlayerCharacter()
 void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
-	PlayerInputComponent->BindKey(EKeys::I, IE_Pressed, this, &APlayerCharacter::ToggleInventory);
-	PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, this, &APlayerCharacter::DropHeldItem);
-	PlayerInputComponent->BindKey(EKeys::B, IE_Pressed, this, &APlayerCharacter::ToggleBuildMode);
+	// F1 and F10 stay plain key bindings: they are keyboard-only skip and settings keys.
 	PlayerInputComponent->BindKey(EKeys::F1, IE_Pressed, this, &APlayerCharacter::SkipGuide);
 	PlayerInputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APlayerCharacter::ToggleSettings);
-	// Esc also closes an open panel, which each panel handles itself while it has focus.
-	PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &APlayerCharacter::TogglePauseMenu);
-	// P as well as Esc: the editor swallows Esc to stop Play In Editor, so with Esc alone the
-	// pause menu is unreachable while testing in the editor.
-	PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &APlayerCharacter::TogglePauseMenu);
-	
-	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
-	{
-		// Default Actions
-		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &APlayerCharacter::Look);
-		
-		// Move
-		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &APlayerCharacter::Move);
-		
-		// Interact
-		EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Completed, this, &APlayerCharacter::Interact);
-		
-		// Jump
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 
-		// Use Item
-		EnhancedInputComponent->BindAction(UseItemAction, ETriggerEvent::Completed, this, &APlayerCharacter::UseItem);
-		
-		// Tile Interactions
-		EnhancedInputComponent->BindAction(PlaceTileAction, ETriggerEvent::Started, this, &APlayerCharacter::PlaceTile);
-		EnhancedInputComponent->BindAction(RemoveTileAction, ETriggerEvent::Started, this, &APlayerCharacter::RemoveTile);
-		
+	if (!FarmInput) FarmInput = UFarmInputConfig::Create(this);
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem =
+			ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			Subsystem->RemoveMappingContext(FarmInput->Context);
+			Subsystem->AddMappingContext(FarmInput->Context, UFarmInputConfig::Priority);
+		}
 	}
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!Input) return;
+
+	Input->BindAction(FarmInput->Move, ETriggerEvent::Triggered, this, &APlayerCharacter::Move);
+	Input->BindAction(FarmInput->Zoom, ETriggerEvent::Triggered, this, &APlayerCharacter::Zoom);
+	Input->BindAction(FarmInput->Interact, ETriggerEvent::Started, this, &APlayerCharacter::Interact);
+	Input->BindAction(FarmInput->UseTool, ETriggerEvent::Started, this, &APlayerCharacter::OnUseTool);
+	Input->BindAction(FarmInput->PlaceTile, ETriggerEvent::Started, this, &APlayerCharacter::PlaceTile);
+	Input->BindAction(FarmInput->Inventory, ETriggerEvent::Started, this, &APlayerCharacter::ToggleInventory);
+	Input->BindAction(FarmInput->DropItem, ETriggerEvent::Started, this, &APlayerCharacter::DropHeldItem);
+	Input->BindAction(FarmInput->BuildMode, ETriggerEvent::Started, this, &APlayerCharacter::ToggleBuildMode);
+	// An open panel handles Esc itself while it has focus.
+	Input->BindAction(FarmInput->Pause, ETriggerEvent::Started, this, &APlayerCharacter::TogglePauseMenu);
 }
 
 // Called when the game starts or when spawned
@@ -94,11 +136,16 @@ void APlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(GetWorld(), ATileGrid::StaticClass()));
+	if (!Grid)
+	{
+		Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(GetWorld(), ATileGrid::StaticClass()));
+	}
 	if (!Grid)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("PlayerCharacter: no TileGrid found in the level"));
 	}
+
+	ApplyCameraSettings();
 
 	// The title screen waits a tick so the controller has finished possessing the pawn
 	// before the menu asks for focus.
@@ -111,6 +158,7 @@ void APlayerCharacter::BeginPlay()
 void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClosePanel();
+	SetHighlight(nullptr);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -118,98 +166,241 @@ void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void APlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+
+	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetZoom, DeltaTime, 10.0f);
+	CameraBoom->SetWorldLocation(CameraFocusFor(GetActorLocation()));
+
+	if (IsLocallyControlled()) RefreshInteractTarget();
 }
 
-void APlayerCharacter::Look(const FInputActionValue& Value)
+// --- Camera -------------------------------------------------------------------------------
+
+void APlayerCharacter::ApplyCameraSettings()
 {
-	if (!GetController()) return;
-	
-	FVector2D LookAxisVector = Value.Get<FVector2D>();
-	AddControllerYawInput(LookAxisVector.X);
-	AddControllerPitchInput(LookAxisVector.Y);
+	// Set from the properties at runtime as well as in the constructor, so tuning them on
+	// BP_PlayerCharacter or a placed player takes effect.
+	MaxZoom = FMath::Max(MaxZoom, MinZoom);
+	TargetZoom = FMath::Clamp(DefaultZoom, MinZoom, MaxZoom);
+	CameraBoom->TargetArmLength = TargetZoom;
+	CameraBoom->SetUsingAbsoluteLocation(true);
+	CameraBoom->SetWorldRotation(FRotator(-CameraPitch, CameraYaw, 0.0f));
+	CameraBoom->SetWorldLocation(CameraFocusFor(GetActorLocation()));
 }
+
+void APlayerCharacter::ZoomCamera(float Notches)
+{
+	TargetZoom = FMath::Clamp(TargetZoom - Notches * ZoomStep, MinZoom, FMath::Max(MaxZoom, MinZoom));
+}
+
+void APlayerCharacter::Zoom(const FInputActionValue& Value)
+{
+	// The wheel sends whole notches; the stick sends a held value every frame, so scale it
+	// down to a steady rate.
+	const float Amount = Value.Get<float>();
+	ZoomCamera(FMath::Abs(Amount) >= 1.0f ? Amount : Amount * 0.1f);
+}
+
+FVector APlayerCharacter::CameraFocusFor(const FVector& PlayerLocation) const
+{
+	if (!bClampCameraToBounds || !CameraBounds.bIsValid) return PlayerLocation;
+	return FVector(
+		FMath::Clamp(PlayerLocation.X, CameraBounds.Min.X, CameraBounds.Max.X),
+		FMath::Clamp(PlayerLocation.Y, CameraBounds.Min.Y, CameraBounds.Max.Y),
+		PlayerLocation.Z);
+}
+
+// --- Movement -----------------------------------------------------------------------------
 
 void APlayerCharacter::Move(const FInputActionValue& Value)
 {
 	if (!GetController()) return;
-	
-	FVector2D MovementVector = Value.Get<FVector2D>();
-	AddMovementInput(GetActorForwardVector(), MovementVector.X);
-	AddMovementInput(GetActorRightVector(), MovementVector.Y);
+	const FVector Direction = FarmTargeting::MoveDirection(Value.Get<FVector2D>(), CameraYaw);
+	AddMovementInput(Direction, Direction.Size());
+}
+
+// --- Interaction --------------------------------------------------------------------------
+
+void APlayerCharacter::RefreshInteractTarget()
+{
+	UWorld* World = GetWorld();
+	if (!World) return;
+
+	const FVector Origin = GetActorLocation();
+	const FVector Forward = GetActorForwardVector();
+
+	// Everything near the spot just in front of the player that can be interacted with or
+	// takes a tool.
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Objects.AddObjectTypesToQuery(ECC_Pawn);
+	Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(FarmInteractTarget), false, this);
+	TArray<FOverlapResult> Overlaps;
+	World->OverlapMultiByObjectType(Overlaps, Origin + Forward * (InteractReach * 0.5f), FQuat::Identity, Objects,
+		FCollisionShape::MakeSphere(InteractReach * 0.6f), Params);
+
+	TArray<AActor*> Actors;
+	TArray<FVector> Points;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Actor = Overlap.GetActor();
+		if (!Actor || Actor == this || Actor == Grid || Actors.Contains(Actor)) continue;
+		if (!Actor->Implements<UInteractable>() && !Actor->Implements<UFarmToolTarget>()) continue;
+		Actors.Add(Actor);
+		// Score against the nearest point of the thing rather than its middle, so a long
+		// counter in front of the player is in reach anywhere along it.
+		FVector Closest = Actor->GetActorLocation();
+		if (const UPrimitiveComponent* Component = Overlap.GetComponent())
+		{
+			FVector Point;
+			if (Component->GetClosestPointOnCollision(Origin, Point) > 0.0f) Closest = Point;
+		}
+		Points.Add(Closest);
+	}
+
+	const int32 Pick = FarmTargeting::PickTarget(Origin, Forward, Points, InteractReach);
+	SetHighlight(Actors.IsValidIndex(Pick) ? Actors[Pick] : nullptr);
+	UpdateTargetMarker();
+}
+
+void APlayerCharacter::SetHighlight(AActor* NewTarget)
+{
+	if (InteractTarget.Get() == NewTarget) return;
+
+	for (const TWeakObjectPtr<UPrimitiveComponent>& Primitive : HighlightedPrimitives)
+	{
+		if (Primitive.IsValid()) Primitive->SetRenderCustomDepth(false);
+	}
+	HighlightedPrimitives.Reset();
+
+	InteractTarget = NewTarget;
+	if (!NewTarget) return;
+
+	// Custom depth is what an outline post-process reads, for when the level gets one.
+	TArray<UPrimitiveComponent*> Primitives;
+	NewTarget->GetComponents<UPrimitiveComponent>(Primitives);
+	for (UPrimitiveComponent* Primitive : Primitives)
+	{
+		if (!Primitive->IsVisible()) continue;
+		Primitive->SetRenderCustomDepth(true);
+		HighlightedPrimitives.Add(Primitive);
+	}
+}
+
+void APlayerCharacter::UpdateTargetMarker()
+{
+	if (!TargetMarker) return;
+
+	// The plane mesh is 100 units square.
+	if (AActor* Target = InteractTarget.Get())
+	{
+		FVector Center, Extent;
+		Target->GetActorBounds(true, Center, Extent);
+		const float Size = FMath::Max(Extent.X, Extent.Y) * 2.0f * 1.2f / 100.0f;
+		TargetMarker->SetWorldLocationAndRotation(FVector(Center.X, Center.Y, Center.Z - Extent.Z + 2.0f),
+			FRotator::ZeroRotator);
+		TargetMarker->SetWorldScale3D(FVector(Size, Size, 1.0f));
+		TargetMarker->SetVisibility(true);
+		return;
+	}
+
+	if (Grid)
+	{
+		const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
+		FIntVector Cell;
+		// On top of the tile in front, or on the ground where one would go.
+		const bool bHasTile = FarmTargeting::TopTile(*Grid, Column, Cell);
+		if (!bHasTile) Cell = Column;
+		const FVector Local = Grid->CellToLocalPos(Cell)
+			+ FVector(0.0f, 0.0f, (bHasTile ? 0.5f : -0.5f) * Grid->CellSize + 2.0f);
+		const float Size = Grid->CellSize * 0.9f / 100.0f;
+		TargetMarker->SetWorldLocationAndRotation(Grid->GetActorTransform().TransformPosition(Local),
+			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
+		TargetMarker->SetWorldScale3D(FVector(Size, Size, 1.0f));
+		TargetMarker->SetVisibility(true);
+		return;
+	}
+
+	TargetMarker->SetVisibility(false);
 }
 
 void APlayerCharacter::Interact()
 {
-	FVector StartLocation;
-	FRotator ViewRotation;
-	
-	GetActorEyesViewPoint(StartLocation, ViewRotation);
-	
-	FVector ForwardVector = ViewRotation.Vector();
-	
-	FVector EndLocation = StartLocation + (ForwardVector * 200);
-	
-	FHitResult HitResult;
-	FCollisionQueryParams TraceParams;
-	TraceParams.AddIgnoredActor(this);
-	
-	// bool bHit = GetWorld()->LineTraceSingleByChannel(
-	// 	HitResult,
-	// 	StartLocation,
-	// 	EndLocation, 
-	// 	ECC_Visibility,
-	// 	TraceParams);
-	//
-	// FColor LineColor = bHit ? FColor::Green : FColor::Red;
-	//
-	// DrawDebugLine(
-	// 	GetWorld(), 
-	// 	StartLocation, 
-	// 	EndLocation, LineColor, 
-	// 	false, 
-	// 	2.0f, 
-	// 	0, 
-	// 	1.5f);
-	
-	FCollisionShape Sphere = FCollisionShape::MakeSphere(130.0f);
-	
-	bool bHit = GetWorld()->SweepSingleByChannel(
-		HitResult, 
-		StartLocation, 
-		EndLocation,
-		FQuat::Identity,
-		ECC_Visibility,
-		Sphere,
-		TraceParams);
-	
-	DrawDebugSphere(
-		GetWorld(),
-		HitResult.Location,
-		130.0f,
-		12,
-		FColor::Yellow,
-		false,
-		2.0f);
-	
-	if (!bHit) return;
-	
-	AActor* HitActor = HitResult.GetActor();
-	UPrimitiveComponent* HitComponent = HitResult.GetComponent();
-	
-	if (!HitActor) return;
-	
-	if (IInteractable* Interactable = Cast<IInteractable>(HitActor))
+	AActor* Target = InteractTarget.Get();
+	if (!Target) return;
+
+	if (IInteractable* Interactable = Cast<IInteractable>(Target))
 	{
-		Interactable->Interact(this,HitComponent);
+		Interactable->Interact(this, Cast<UPrimitiveComponent>(Target->GetRootComponent()));
+		return;
+	}
+	if (Target->Implements<UFarmToolTarget>())
+	{
+		ApplyTool(EFarmToolAction::Harvest, nullptr, Target);
 	}
 }
 
-void APlayerCharacter::UseItem(const FInputActionValue& Value)
+void APlayerCharacter::OnUseTool()
 {
-	if (UItemDataAsset* Item = InventoryComponent->GetHeldItem())
+	UseTool();
+}
+
+bool APlayerCharacter::UseTool()
+{
+	UItemDataAsset* Held = InventoryComponent ? InventoryComponent->GetHeldItem() : nullptr;
+	const EFarmToolAction Action = FarmTools::ActionForItem(Held);
+	if (Action != EFarmToolAction::None && ApplyTool(Action, Held, InteractTarget.Get()))
 	{
-		OnHeldItemUseRequested.Broadcast(Item);
+		return true;
 	}
+	// Nothing in the tool system took it: let anything else listening for the held item
+	// have a go (Blueprints built before the tool system).
+	if (Held) OnHeldItemUseRequested.Broadcast(Held);
+	return false;
+}
+
+bool APlayerCharacter::ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, AActor* Target)
+{
+	if (Action == EFarmToolAction::None) return false;
+
+	bool bDone = false;
+	if (Target && Target->Implements<UFarmToolTarget>())
+	{
+		bDone = IFarmToolTarget::Execute_ApplyFarmTool(Target, Action, this, Item);
+	}
+	// The hoe clears the tile in front when there is nothing else to use it on.
+	if (!bDone && Action == EFarmToolAction::Clear)
+	{
+		bDone = ClearFacingTile();
+	}
+
+	if (!bDone)
+	{
+		// Only a real tool gets the error buzz: an empty hand finding nothing to harvest is
+		// just a press of the button.
+		if (Item) UFarmAudioSubsystem::Play(this, EFarmSound::UIError);
+		return false;
+	}
+
+	if (Item && FarmTools::ConsumesItem(Action) && InventoryComponent)
+	{
+		InventoryComponent->ConsumeHeldItem(1);
+	}
+
+	EFarmSound Sound = EFarmSound::UIClick;
+	switch (Action)
+	{
+	case EFarmToolAction::Clear: Sound = EFarmSound::ClearTile; break;
+	case EFarmToolAction::Water: Sound = EFarmSound::Water; break;
+	case EFarmToolAction::Feed: Sound = EFarmSound::Feed; break;
+	case EFarmToolAction::Harvest: Sound = EFarmSound::Harvest; break;
+	case EFarmToolAction::Plant: Sound = EFarmSound::Plant; break;
+	case EFarmToolAction::PlaceAnimal: Sound = EFarmSound::Drop; break;
+	default: break;
+	}
+	UFarmAudioSubsystem::PlayAtLocation(this, Sound, Target ? Target->GetActorLocation() : GetActorLocation());
+	return true;
 }
 
 void APlayerCharacter::ToggleInventory()
@@ -350,43 +541,22 @@ void APlayerCharacter::DropHeldItem()
 	InventoryComponent->DropHeldItem();
 }
 
-bool APlayerCharacter::TraceFromView(FHitResult& OutHit, float Distance) const
+bool APlayerCharacter::ClearFacingTile()
 {
-	if (!GetController()) return false;
-
-	FVector Start; FRotator Rot;
-	GetController()->GetPlayerViewPoint(Start, Rot);
-	const FVector End = Start + Rot.Vector() * Distance;
-
-	FCollisionQueryParams Params;
-	Params.AddIgnoredActor(this);
-	return GetWorld()->LineTraceSingleByChannel(OutHit, Start, End, ECC_Visibility, Params);
+	if (!Grid) return false;
+	FIntVector Cell;
+	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
+	if (!FarmTargeting::TopTile(*Grid, Column, Cell)) return false;
+	return Grid->RemoveTile(Cell);
 }
 
-void APlayerCharacter::PlaceTile(const FInputActionValue& Value)
+void APlayerCharacter::PlaceTile()
 {
 	if (!Grid) return;
-
-	FHitResult Hit;
-	if (!TraceFromView(Hit)) return;
-
-	Grid->PlaceTile(Grid->HitToPlaceCell(Hit));
+	FIntVector Cell;
+	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
+	if (FarmTargeting::FirstFreeCell(*Grid, Column, Cell)) Grid->PlaceTile(Cell);
 }
-
-void APlayerCharacter::RemoveTile(const FInputActionValue& Value)
-{
-	if (!Grid) return;
-
-	FHitResult Hit;
-	if (!TraceFromView(Hit)) return;
-
-	if (Hit.GetActor() != Grid) return;
-
-	Grid->RemoveTile(Grid->HitToRemoveCell(Hit));
-}
-
-
-
 
 void APlayerCharacter::SkipGuide()
 {
