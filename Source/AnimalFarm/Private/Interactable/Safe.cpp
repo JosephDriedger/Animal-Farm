@@ -42,14 +42,12 @@ void ASafe::CollectLoot()
 
 void ASafe::Interact(AActor* Interactor, UPrimitiveComponent* HitComponent)
 {
-	if (HitComponent == LootMesh)
+	if (!IsValid(Interactor)) return;
+	if (LootMesh && HitComponent == LootMesh)
 	{
-		CollectLoot();
-		
 		if (UInventoryComponent* PlayerInv = Interactor->FindComponentByClass<UInventoryComponent>())
 		{
-			UE_LOG(LogTemp, Warning, TEXT("Add item from safe"));
-			PlayerInv->AddItem(LootItem);
+			if (PlayerInv->AddItem(LootItem)) CollectLoot();
 		}
 	}
 	else
