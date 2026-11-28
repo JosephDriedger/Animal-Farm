@@ -88,7 +88,7 @@ namespace FarmUI
 	ANIMALFARM_API UBorder* MakePanel(UWidgetTree* Tree, const FMargin& Padding = FMargin(24.0f, 20.0f));
 	// Puts a red ribbon with Title across the top of Panel and returns the new root to use in
 	// place of Panel. Panel keeps its content; it moves down to make room for the ribbon.
-	ANIMALFARM_API UWidget* AddTitleRibbon(UWidgetTree* Tree, UBorder* Panel, const FText& Title, float Size = 22.0f);
+	ANIMALFARM_API UWidget* AddTitleRibbon(UWidgetTree* Tree, UBorder* Panel, const FText& Title, float Size = 20.0f);
 	ANIMALFARM_API UBorder* MakeCard(UWidgetTree* Tree, const FMargin& Padding = FMargin(12.0f, 10.0f), const FLinearColor& Fill = Colors::Card);
 	ANIMALFARM_API UWidget* MakeDivider(UWidgetTree* Tree);
 	// Round gold coin next to an amount. Returns the pill; OutAmount is the number label.

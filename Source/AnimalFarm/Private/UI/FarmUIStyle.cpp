@@ -165,8 +165,8 @@ namespace FarmUI
 	UWidget* AddTitleRibbon(UWidgetTree* Tree, UBorder* Panel, const FText& Title, float Size)
 	{
 		UOverlay* Root = Tree->ConstructWidget<UOverlay>();
-		// The ribbon is 64 tall; the panel starts halfway down it.
-		constexpr float RibbonHeight = 64.0f;
+		// The ribbon is 76 tall; the panel starts halfway down it.
+		constexpr float RibbonHeight = 76.0f;
 		UOverlaySlot* PanelSlot = Root->AddChildToOverlay(Panel);
 		PanelSlot->SetPadding(FMargin(0.0f, RibbonHeight * 0.5f, 0.0f, 0.0f));
 		PanelSlot->SetHorizontalAlignment(HAlign_Fill);
@@ -180,8 +180,9 @@ namespace FarmUI
 		UBorder* Ribbon = Tree->ConstructWidget<UBorder>();
 		// Only the middle stretches, so the folded ends keep their shape.
 		Ribbon->SetBrush(Sliced(TEXT("banner_classic_curtain"), FVector2D(256.0f, RibbonHeight), FMargin(0.16f, 0.0f), Colors::Danger));
-		// The band is the top three quarters; the folds hang below it.
-		Ribbon->SetPadding(FMargin(56.0f, 4.0f, 56.0f, 16.0f));
+		// Keep the title inside the band's cream inner border (rows 29-92 of the 128px art), so
+		// the lines frame the text instead of cutting through it. The folds hang below.
+		Ribbon->SetPadding(FMargin(60.0f, 18.0f, 60.0f, 22.0f));
 		Ribbon->SetHorizontalAlignment(HAlign_Center);
 		Ribbon->SetVerticalAlignment(VAlign_Center);
 		UTextBlock* TitleText = MakeText(Tree, Title, Size, true, Colors::OnDark);
