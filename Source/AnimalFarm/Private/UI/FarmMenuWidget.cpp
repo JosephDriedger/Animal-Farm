@@ -66,7 +66,7 @@ UVerticalBox* UFarmMenuWidget::BuildMenuFrame(const FText& Title, const FText& S
 	FrameLayout = WidgetTree->ConstructWidget<UVerticalBox>();
 	Background->SetContent(FrameLayout);
 	// The title rides on the ribbon. Large titles (the game's name) get a little more room.
-	WidgetTree->RootWidget = FarmUI::AddTitleRibbon(WidgetTree, Background, Title, FMath::Clamp(TitleSize * 0.85f, 20.0f, 28.0f));
+	WidgetTree->RootWidget = FarmUI::AddTitleRibbon(WidgetTree, Background, Title, FMath::Clamp(TitleSize * 0.6f, 20.0f, 24.0f));
 
 	if (!Subtitle.IsEmpty())
 	{
