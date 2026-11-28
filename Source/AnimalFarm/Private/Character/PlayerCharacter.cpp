@@ -15,6 +15,9 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Animals/AnimalPen.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequenceBase.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Audio/FarmAudioSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
@@ -95,6 +98,31 @@ APlayerCharacter::APlayerCharacter()
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> SwingAnim(TEXT("/Game/_Main/Character/Hero/Animations/Anim_ToolSwing.Anim_ToolSwing"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> ReachAnim(TEXT("/Game/_Main/Character/Hero/Animations/Anim_Reach.Anim_Reach"));
+	if (SwingAnim.Succeeded())
+	{
+		for (const EFarmToolAction Action : {EFarmToolAction::Clear, EFarmToolAction::Water, EFarmToolAction::Plant})
+		{
+			ActionAnimations.Add(Action, SwingAnim.Object);
+		}
+	}
+	if (ReachAnim.Succeeded())
+	{
+		for (const EFarmToolAction Action : {EFarmToolAction::Feed, EFarmToolAction::Harvest, EFarmToolAction::PlaceAnimal})
+		{
+			ActionAnimations.Add(Action, ReachAnim.Object);
+		}
+		InteractAnimation = ReachAnim.Object;
+	}
+}
+
+bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)
+{
+	UAnimInstance* Anim = Animation && GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim) return false;
+	return Anim->PlaySlotAnimationAsDynamicMontage(Animation, ActionSlot, 0.1f, 0.15f) != nullptr;
 }
 
 // Called to bind functionality to input
@@ -334,6 +362,7 @@ void APlayerCharacter::Interact()
 	if (IInteractable* Interactable = Cast<IInteractable>(Target))
 	{
 		Interactable->Interact(this, Cast<UPrimitiveComponent>(Target->GetRootComponent()));
+		PlayActionAnimation(InteractAnimation);
 		return;
 	}
 	if (Target->Implements<UFarmToolTarget>())
@@ -413,6 +442,7 @@ bool APlayerCharacter::ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, A
 	default: break;
 	}
 	UFarmAudioSubsystem::PlayAtLocation(this, Sound, Target ? Target->GetActorLocation() : GetActorLocation());
+	if (const TObjectPtr<UAnimSequenceBase>* Animation = ActionAnimations.Find(Action)) PlayActionAnimation(*Animation);
 	return true;
 }
 

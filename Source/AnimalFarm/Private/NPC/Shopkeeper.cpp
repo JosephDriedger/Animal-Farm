@@ -7,7 +7,9 @@
 #include "Components/ShopComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Data/ItemCatalog.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -60,6 +62,23 @@ AShopkeeper::AShopkeeper()
 		FVector(0.0f, 0.0f, -25.0f), FVector(0.7f, 0.7f, 1.3f));
 	PlaceholderHead = MakePart(this, GetCapsuleComponent(), TEXT("PlaceholderHead"), Sphere.Object,
 		FVector(0.0f, 0.0f, 65.0f), FVector(0.5f));
+
+	// Stand-in character (#22): the hero's Y Bot looping its idle. The placeholder shapes hide
+	// when this mesh is set; swap both for the real shopkeeper later.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> BotMesh(TEXT("/Game/_Main/Character/Hero/Skeletal/SK_YBot.SK_YBot"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/Hero/Animations/Anim_Idle.Anim_Idle"));
+	if (BotMesh.Succeeded())
+	{
+		GetMesh()->SetSkeletalMeshAsset(BotMesh.Object);
+		GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -90.0f), FRotator(0.0f, -90.0f, 0.0f));
+	}
+	if (IdleAnim.Succeeded())
+	{
+		GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		GetMesh()->AnimationData.AnimToPlay = IdleAnim.Object;
+		GetMesh()->AnimationData.bSavedLooping = true;
+		GetMesh()->AnimationData.bSavedPlaying = true;
+	}
 
 	ShopkeeperName = LOCTEXT("Name", "General Store");
 

@@ -9,6 +9,7 @@ class AAnimalPen;
 class UInventoryComponent;
 class UItemDataAsset;
 class UNeedIndicatorComponent;
+class UProceduralMotionComponent;
 class UStaticMeshComponent;
 class USkeletalMesh;
 
@@ -146,6 +147,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UNeedIndicatorComponent> NeedIndicator;
+
+	// Idle breathing and a hop while walking, on whichever body is showing (#22).
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMotionComponent> Motion;
 
 	// A plain shape so the animal shows up before it has a mesh. Hidden once it has one.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")

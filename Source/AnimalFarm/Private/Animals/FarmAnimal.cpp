@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/NeedIndicatorComponent.h"
+#include "Components/ProceduralMotionComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/ItemDataAsset.h"
@@ -72,6 +73,7 @@ AFarmAnimal::AFarmAnimal()
 	Movement->bRunPhysicsWithNoController = true;
 
 	NeedIndicator = CreateDefaultSubobject<UNeedIndicatorComponent>(TEXT("NeedIndicator"));
+	Motion = CreateDefaultSubobject<UProceduralMotionComponent>(TEXT("Motion"));
 	NeedIndicator->SetupAttachment(GetCapsuleComponent());
 	NeedIndicator->SetRelativeLocation(FVector(0.0f, 0.0f, 90.0f));
 	NeedIndicator->bTracksWater = false;
@@ -249,6 +251,15 @@ void AFarmAnimal::ApplyStageLook()
 	}
 	const bool bHasMesh = Body && Body->GetSkeletalMeshAsset() != nullptr;
 	if (PlaceholderBody) PlaceholderBody->SetVisibility(!bHasMesh);
+
+	// The placeholder and a mesh with no animations of its own get the procedural motion. A
+	// mesh with an animation Blueprint or animation asset animates itself.
+	if (Motion)
+	{
+		const bool bMeshAnimates = bHasMesh && (Body->AnimClass != nullptr
+			|| (Body->GetAnimationMode() == EAnimationMode::AnimationSingleNode && Body->AnimationData.AnimToPlay != nullptr));
+		Motion->SetTarget(!bHasMesh ? static_cast<USceneComponent*>(PlaceholderBody) : bMeshAnimates ? nullptr : Body);
+	}
 }
 
 void AFarmAnimal::RefreshNeeds()

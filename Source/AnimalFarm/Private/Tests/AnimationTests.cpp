@@ -1,0 +1,125 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Animals/FarmAnimal.h"
+#include "Animation/AnimSequenceBase.h"
+#include "Character/PlayerCharacter.h"
+#include "Components/ProceduralMotionComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "NPC/Shopkeeper.h"
+
+// Player action animations (#21) and animal and shopkeeper motion (#22).
+
+namespace AnimationTests
+{
+	struct FWorldScope
+	{
+		UWorld* World;
+		FWorldScope()
+		{
+			UWorld::InitializationValues Values;
+			Values.AllowAudioPlayback(false).CreatePhysicsScene(true).CreateNavigation(false).CreateAISystem(false);
+			World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
+			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+		}
+		~FWorldScope()
+		{
+			World->DestroyWorld(false);
+			GEngine->DestroyWorldContext(World);
+		}
+	};
+
+	template <typename T>
+	T* Spawn(UWorld* World)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		return World->SpawnActor<T>(T::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProceduralMotionTest, "AnimalFarm.Animation.ProceduralMotion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProceduralMotionTest::RunTest(const FString& Parameters)
+{
+	UProceduralMotionComponent* Motion = NewObject<UProceduralMotionComponent>();
+	USceneComponent* Body = NewObject<USceneComponent>();
+	Body->SetRelativeLocation(FVector(0.0f, 0.0f, 10.0f));
+	Motion->SetTarget(Body);
+
+	// Standing still: a small breathing bob and no waddle.
+	float MaxRise = 0.0f;
+	for (int32 Step = 0; Step < 300; ++Step)
+	{
+		Motion->StepMotion(1.0f / 60.0f, 0.0f);
+		MaxRise = FMath::Max(MaxRise, static_cast<float>(Body->GetRelativeLocation().Z) - 10.0f);
+		if (FMath::Abs(Body->GetRelativeRotation().Roll) > KINDA_SMALL_NUMBER) { AddError(TEXT("Idle should not roll")); break; }
+	}
+	TestTrue(TEXT("Idle breathing rises a little"), MaxRise > 0.1f && MaxRise <= Motion->BreathHeight + 0.01f);
+	TestEqual(TEXT("Idle has no move blend"), Motion->GetMoveBlend(), 0.0f);
+
+	// Walking: blends into hops as high as HopHeight, with a waddle.
+	float MaxHop = 0.0f;
+	float MaxRoll = 0.0f;
+	for (int32 Step = 0; Step < 120; ++Step)
+	{
+		Motion->StepMotion(1.0f / 60.0f, 150.0f);
+		MaxHop = FMath::Max(MaxHop, static_cast<float>(Body->GetRelativeLocation().Z) - 10.0f);
+		MaxRoll = FMath::Max(MaxRoll, static_cast<float>(FMath::Abs(Body->GetRelativeRotation().Roll)));
+	}
+	TestEqual(TEXT("Fully blended into walking"), Motion->GetMoveBlend(), 1.0f);
+	TestTrue(TEXT("Hops nearly as high as HopHeight"), MaxHop > Motion->HopHeight * 0.8f && MaxHop <= Motion->HopHeight + 0.01f);
+	TestTrue(TEXT("Waddles side to side"), MaxRoll > 1.0f && MaxRoll <= Motion->WaddleDegrees + 0.01f);
+
+	// Turned off: back to rest.
+	Motion->bAnimate = false;
+	Motion->StepMotion(1.0f / 60.0f, 150.0f);
+	TestEqual(TEXT("Turned off returns to rest"), Body->GetRelativeLocation(), FVector(0.0f, 0.0f, 10.0f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCharacterAnimationTest, "AnimalFarm.Animation.Characters",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCharacterAnimationTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimationTests;
+	FWorldScope Scope;
+
+	// The player has an animation for every tool action, and E plays the reach.
+	APlayerCharacter* Player = Spawn<APlayerCharacter>(Scope.World);
+	if (!TestNotNull(TEXT("The player spawns"), Player)) return false;
+	for (const EFarmToolAction Action : {EFarmToolAction::Clear, EFarmToolAction::Water, EFarmToolAction::Plant,
+		EFarmToolAction::Feed, EFarmToolAction::Harvest, EFarmToolAction::PlaceAnimal})
+	{
+		const TObjectPtr<UAnimSequenceBase>* Animation = Player->ActionAnimations.Find(Action);
+		TestTrue(FString::Printf(TEXT("Action %d has an animation"), static_cast<int32>(Action)), Animation && *Animation);
+	}
+	TestNotNull(TEXT("Interacting has an animation"), Player->InteractAnimation.Get());
+	TestFalse(TEXT("Nothing to play is a no-op"), Player->PlayActionAnimation(nullptr));
+
+	// The animal's placeholder body gets the procedural motion.
+	AFarmAnimal* Sheep = Spawn<AFarmAnimal>(Scope.World);
+	if (!TestNotNull(TEXT("The animal spawns"), Sheep)) return false;
+	Sheep->SetStage(EAnimalStage::Adult);
+	const UProceduralMotionComponent* Motion = Sheep->FindComponentByClass<UProceduralMotionComponent>();
+	TestTrue(TEXT("The animal moves its placeholder body"), Motion && Motion->GetTarget()
+		&& Motion->GetTarget()->GetFName() == TEXT("PlaceholderBody"));
+
+	// The shopkeeper stands in as the Y Bot, looping its idle.
+	AShopkeeper* Keeper = Spawn<AShopkeeper>(Scope.World);
+	if (!TestNotNull(TEXT("The shopkeeper spawns"), Keeper)) return false;
+	TestNotNull(TEXT("The shopkeeper has a mesh"), Keeper->GetMesh()->GetSkeletalMeshAsset());
+	TestTrue(TEXT("The shopkeeper loops an idle"), Keeper->GetMesh()->AnimationData.AnimToPlay != nullptr
+		&& Keeper->GetMesh()->AnimationData.bSavedLooping);
+
+	for (AActor* Actor : TArray<AActor*>{Keeper, Sheep, Player}) Actor->Destroy();
+	return true;
+}
+
+#endif

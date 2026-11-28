@@ -196,6 +196,25 @@ public:
 	// Lets a test or a level hand the player its grid instead of the first one in the level.
 	void SetTileGrid(ATileGrid* InGrid) { Grid = InGrid; }
 
+	// Animation for each tool action (#21), played once on ActionSlot over the walk and idle
+	// after the action succeeds. Swing for the hoe, watering can and seeds; reach for feeding,
+	// harvesting and placing animals.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TMap<EFarmToolAction, TObjectPtr<UAnimSequenceBase>> ActionAnimations;
+
+	// Played when pressing E on something: storage, the shop, the shopkeeper, a pickup.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> InteractAnimation;
+
+	// The slot in the animation Blueprint that action animations play on.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	FName ActionSlot = TEXT("DefaultSlot");
+
+	// Plays Animation on ActionSlot. Returns false if there is nothing to play or the mesh has
+	// no animation Blueprint running.
+	UFUNCTION(BlueprintCallable, Category = "Animation")
+	bool PlayActionAnimation(UAnimSequenceBase* Animation);
+
 protected:
 	void Move(const FInputActionValue& Value);
 

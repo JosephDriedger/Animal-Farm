@@ -13,6 +13,7 @@ paths = [
     '/Game/_Main/Blueprints/Animals/BP_Sheep',
     '/Game/_Main/Blueprints/Animals/BP_AnimalPen',
     '/Game/_Main/Blueprints/NPC/BP_Shopkeeper',
+    '/Game/_Main/Character/Hero/Animations/ABP_Bot',
 ]
 for path in paths:
     blueprint = unreal.load_asset(path)
