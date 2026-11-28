@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/BaseCharacter.h"
+#include "Interactable/FarmHarvestable.h"
 #include "Interactable/FarmToolTarget.h"
 #include "FarmAnimal.generated.h"
 
@@ -31,7 +32,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAnimalStageChanged, AFarmAnimal*
 // Make one Blueprint per kind of animal (BP_Sheep) and set its food, product and meshes there.
 // The day/night and growth systems (#36, #37) drive it through AdvanceDay and the delegates.
 UCLASS()
-class ANIMALFARM_API AFarmAnimal : public ABaseCharacter, public IFarmToolTarget
+class ANIMALFARM_API AFarmAnimal : public ABaseCharacter, public IFarmToolTarget, public IFarmHarvestable
 {
 	GENERATED_BODY()
 
@@ -157,6 +158,11 @@ public:
 	// IFarmToolTarget: Feed eats the food, Harvest collects the product, and a crate used on an
 	// animal goes to its pen.
 	virtual bool ApplyFarmTool_Implementation(EFarmToolAction Action, APlayerCharacter* User, UItemDataAsset* Item) override;
+
+	// IFarmHarvestable (#20): farmhands collect the product, the same as the player's Harvest.
+	virtual bool IsReadyToHarvest_Implementation() const override { return HasProductReady(); }
+	virtual bool HarvestInto_Implementation(UInventoryComponent* Inventory) override { return CollectProduct(Inventory); }
+	virtual AActor* GetHarvestPlot_Implementation() const override;
 
 protected:
 	virtual void BeginPlay() override;

@@ -23,6 +23,6 @@ Press **B** to open the build panel on the right of the screen. The player can s
 Defaults you can edit on the component:
 - `PlotOptions`: Farmland starts at 3×3, AnimalPen at 4×4.
 - `MinPlotSize` / `MaxPlotSize`: 1×1 to 12×12.
-- `BuildingFootprints`: Barn 4×3, Feed trough 2×1, Sprinkler 1×1. These are provisional until the placement rules (#32) are agreed.
+- `BuildingFootprints`: Barn 4×3, Feed trough 2×1, Sprinkler 1×1, Farmhand workstation 2×1 (#20). These are provisional until the placement rules (#32) are agreed.
 
 Blueprints are unlocks: confirming doesn't consume the item. Progression gating for blueprints is #50.

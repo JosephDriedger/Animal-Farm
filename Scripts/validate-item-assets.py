@@ -7,7 +7,7 @@ catalog = unreal.load_asset('/Game/_Main/Data/Items/DA_ItemCatalog')
 assert isinstance(catalog, unreal.ItemCatalog)
 rows = json.loads(unreal.DataTableFunctionLibrary.export_data_table_to_json_string(table))
 items = catalog.get_editor_property('items')
-assert len(items) == len(rows) == 12
+assert len(items) == len(rows) == 13
 validator = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem)
 
 
@@ -45,5 +45,5 @@ duplicate = unreal.new_object(unreal.ItemCatalog)
 duplicate.set_editor_property('items', [items[0], items[0]])
 assert valid(duplicate) == unreal.DataValidationResult.INVALID
 
-unreal.log('ITEM_ASSETS_VALIDATED: 12 saved definitions; categories; table-backed values; '
+unreal.log('ITEM_ASSETS_VALIDATED: 13 saved definitions; categories; table-backed values; '
            'invalid references and duplicate IDs rejected')
