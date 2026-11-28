@@ -24,7 +24,7 @@ FVector2D UFarmMenuSubsystem::MenuSize(EFarmMenu Menu)
 	case EFarmMenu::Settings: return FVector2D(660.0f, 680.0f);
 	case EFarmMenu::SaveSlots:
 	case EFarmMenu::LoadSlots: return FVector2D(560.0f, 620.0f);
-	case EFarmMenu::Confirm: return FVector2D(470.0f, 290.0f);
+	case EFarmMenu::Confirm: return FVector2D(470.0f, 340.0f);
 	default: return FVector2D(470.0f, 560.0f);
 	}
 }

@@ -61,7 +61,7 @@ TSharedRef<SWidget> UBuildModeWidget::RebuildWidget()
 	UBorder* Background = FarmUI::MakePanel(WidgetTree, FMargin(20.0f, 18.0f));
 	Body = WidgetTree->ConstructWidget<UVerticalBox>();
 	Background->SetContent(Body);
-	WidgetTree->RootWidget = Background;
+	WidgetTree->RootWidget = FarmUI::AddTitleRibbon(WidgetTree, Background, NSLOCTEXT("Build", "Title", "Build"), 20.0f);
 	TSharedRef<SWidget> Result = Super::RebuildWidget();
 	Refresh();
 	return Result;
@@ -151,10 +151,9 @@ void UBuildModeWidget::Refresh()
 	if (!Body || !WidgetTree) return;
 	Body->ClearChildren();
 	const bool bPlacing = BuildMode && BuildMode->GetState() == EBuildModeState::Placing;
-	Body->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Build", "Title", "Build"), 24.0f, true));
 	UTextBlock* Subtitle = FarmUI::MakeText(WidgetTree, bPlacing
 		? NSLOCTEXT("Build", "PlaceHint", "Walk the preview into place, then confirm.")
-		: NSLOCTEXT("Build", "Choose", "Choose something to build. Buy building blueprints at the shop."), 12.0f, false, FarmUI::Colors::Muted);
+		: NSLOCTEXT("Build", "Choose", "Choose something to build. Buy building blueprints at the shop."), 13.0f, false, FarmUI::Colors::Muted);
 	Subtitle->SetAutoWrapText(true);
 	Body->AddChildToVerticalBox(Subtitle);
 	Body->AddChildToVerticalBox(FarmUI::MakeDivider(WidgetTree))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 8.0f));
