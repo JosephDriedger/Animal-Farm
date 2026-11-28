@@ -15,6 +15,9 @@
 #include "Engine/FontFace.h"
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateTypes.h"
 
@@ -164,32 +167,84 @@ namespace FarmUI
 
 	UWidget* AddTitleRibbon(UWidgetTree* Tree, UBorder* Panel, const FText& Title, float Size)
 	{
+		// The ribbon art is 512x128 and bows up at both ends like a smile. Measured from the art,
+		// the middle of its band sits at row 58.5 in the centre and rises by about 14.3 * u^2
+		// rows, with u running from -1 at the left end to 1 at the right. The ribbon is drawn
+		// whole (scaled, not stretched) so the bow keeps that shape, and the title's letters
+		// follow it.
+		constexpr float ArtWidth = 512.0f;
+		constexpr float ArtHeight = 128.0f;
+		constexpr float ArtBandMiddle = 58.5f;
+		constexpr float ArtBow = 14.3f;
+
+		const FSlateFontInfo TitleFont = Font(Size, true);
+		const FString Letters = Title.ToString();
+		TSharedPtr<FSlateFontMeasure> Measure;
+		if (FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+		{
+			Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		}
+		TArray<float> Widths;
+		float TextWidth = 0.0f;
+		for (const TCHAR Letter : Letters)
+		{
+			const float Width = Measure ? Measure->Measure(FString(1, &Letter), TitleFont).X : Size * 0.6f;
+			Widths.Add(Width);
+			TextWidth += Width;
+		}
+		const float LineHeight = Measure ? Measure->Measure(Letters, TitleFont).Y : Size * 1.3f;
+
+		// Wide enough for the title plus the folded ends.
+		const float RibbonWidth = FMath::Max(300.0f, TextWidth + 140.0f);
+		const float Scale = RibbonWidth / ArtWidth;
+		const float RibbonHeight = ArtHeight * Scale;
+		const float Bow = ArtBow * Scale;
+		const float HalfWidth = RibbonWidth * 0.5f;
+
 		UOverlay* Root = Tree->ConstructWidget<UOverlay>();
-		// The ribbon is 76 tall; the panel starts halfway down it.
-		constexpr float RibbonHeight = 76.0f;
+		// The panel starts halfway down the ribbon.
 		UOverlaySlot* PanelSlot = Root->AddChildToOverlay(Panel);
 		PanelSlot->SetPadding(FMargin(0.0f, RibbonHeight * 0.5f, 0.0f, 0.0f));
 		PanelSlot->SetHorizontalAlignment(HAlign_Fill);
 		PanelSlot->SetVerticalAlignment(VAlign_Fill);
-		// Room under the ribbon's folds before the panel's own content starts.
-		Panel->SetPadding(Panel->GetPadding() + FMargin(0.0f, 18.0f, 0.0f, 0.0f));
+		// Room under the ribbon's folds (they hang to 84% of its height) before the content.
+		Panel->SetPadding(Panel->GetPadding() + FMargin(0.0f, FMath::Max(0.0f, RibbonHeight * 0.34f - 8.0f), 0.0f, 0.0f));
 
 		USizeBox* RibbonSize = Tree->ConstructWidget<USizeBox>();
+		RibbonSize->SetWidthOverride(RibbonWidth);
 		RibbonSize->SetHeightOverride(RibbonHeight);
-		RibbonSize->SetMinDesiredWidth(300.0f);
+		UOverlay* RibbonLayers = Tree->ConstructWidget<UOverlay>();
 		UBorder* Ribbon = Tree->ConstructWidget<UBorder>();
-		// Only the middle stretches, so the folded ends keep their shape.
-		Ribbon->SetBrush(Sliced(TEXT("banner_classic_curtain"), FVector2D(256.0f, RibbonHeight), FMargin(0.16f, 0.0f), Colors::Danger));
-		// Keep the title inside the band's cream inner border (rows 29-92 of the 128px art), so
-		// the lines frame the text instead of cutting through it. The folds hang below.
-		Ribbon->SetPadding(FMargin(60.0f, 18.0f, 60.0f, 22.0f));
-		Ribbon->SetHorizontalAlignment(HAlign_Center);
-		Ribbon->SetVerticalAlignment(VAlign_Center);
-		UTextBlock* TitleText = MakeText(Tree, Title, Size, true, Colors::OnDark);
-		TitleText->SetShadowOffset(FVector2D(0.0f, 2.0f));
-		TitleText->SetShadowColorAndOpacity(FLinearColor(FColor(142, 63, 56)));
-		Ribbon->SetContent(TitleText);
-		RibbonSize->SetContent(Ribbon);
+		Ribbon->SetBrush(Sliced(TEXT("banner_classic_curtain"), FVector2D(RibbonWidth, RibbonHeight), FMargin(0.0f), Colors::Danger));
+		UOverlaySlot* ArtSlot = RibbonLayers->AddChildToOverlay(Ribbon);
+		ArtSlot->SetHorizontalAlignment(HAlign_Fill);
+		ArtSlot->SetVerticalAlignment(VAlign_Fill);
+
+		// One text block per letter, lifted and tilted to sit along the band's middle.
+		UHorizontalBox* Line = Tree->ConstructWidget<UHorizontalBox>();
+		float Cursor = -TextWidth * 0.5f;
+		for (int32 Index = 0; Index < Letters.Len(); ++Index)
+		{
+			const float Centre = Cursor + Widths[Index] * 0.5f;
+			Cursor += Widths[Index];
+			const float U = Centre / HalfWidth;
+			UTextBlock* Letter = MakeText(Tree, FText::FromString(Letters.Mid(Index, 1)), Size, true, Colors::OnDark);
+			Letter->SetShadowOffset(FVector2D(0.0f, 2.0f));
+			Letter->SetShadowColorAndOpacity(FLinearColor(FColor(142, 63, 56)));
+			// Height on the curve, and its slope for the tilt (Slate's y points down).
+			const float Lift = -Bow * U * U;
+			const float Slope = -2.0f * Bow * Centre / (HalfWidth * HalfWidth);
+			Letter->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+			Letter->SetRenderTransform(FWidgetTransform(FVector2D(0.0f, Lift), FVector2D(1.0f), FVector2D::ZeroVector,
+				FMath::RadiansToDegrees(FMath::Atan(Slope))));
+			Line->AddChildToHorizontalBox(Letter);
+		}
+		UOverlaySlot* LineSlot = RibbonLayers->AddChildToOverlay(Line);
+		LineSlot->SetHorizontalAlignment(HAlign_Center);
+		LineSlot->SetVerticalAlignment(VAlign_Top);
+		LineSlot->SetPadding(FMargin(0.0f, ArtBandMiddle * Scale - LineHeight * 0.5f, 0.0f, 0.0f));
+
+		RibbonSize->SetContent(RibbonLayers);
 		UOverlaySlot* RibbonSlot = Root->AddChildToOverlay(RibbonSize);
 		RibbonSlot->SetHorizontalAlignment(HAlign_Center);
 		RibbonSlot->SetVerticalAlignment(VAlign_Top);
