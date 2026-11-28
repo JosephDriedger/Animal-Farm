@@ -6,6 +6,7 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 
 ## Summary
 
+- **Free CC0 packs from Quaternius** (sheep, farming animations) arrive with #86 and are listed below.
 - **No FAB/Marketplace packs are in the project yet.** Issue #8 (marketplace packs and placeholder art) has not landed anything. When it does, each pack needs a row below.
 - All other content is ours, Epic engine content, or Mixamo. All of it passes.
 - The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
@@ -17,6 +18,7 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 | [FAB](https://www.fab.com/eula) (Standard License) | FAB Standard License | Use in any Unreal Engine project, including commercial | Don't redistribute the source files on their own: keep the repo private, and don't put pack files in a public download. Read each listing in case it uses a different license (some are CC-BY and need credit). |
 | Unreal Engine content (`/Engine`, engine plugins) | [Unreal Engine EULA](https://www.unrealengine.com/eula) | Use in products made with Unreal Engine | Same as FAB: don't ship it outside an Unreal build. |
 | [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | Adobe General Terms (Mixamo FAQ) | Royalty-free use of characters and animations in games, personal and commercial | Don't redistribute the raw characters or animations on their own. |
+| [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (e.g. Quaternius, Kenney) | Public domain dedication | Anything, including redistribution. No credit needed | Keep the pack's `License.txt` next to the raw files in `Art/ThirdParty/`. Credit is welcome but optional. |
 | Made by the team | Project license ([LICENSE](../LICENSE)) | Anything | Keep the source file (SVG, PNG, CSV) in the repo. |
 
 ## Assets
@@ -32,6 +34,8 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 | Level `Lvl_Main` | `Content/Lvl_Main.umap` | Made for this project | Ours | Pass |
 | Basic shapes (`Cube`, `Sphere`, `BasicShapeMaterial`), `WorldGridMaterial`, `DefaultTexture`, `BasicTemplateMaterial`, `m_SimpleVolumetricCloud_Inst`, `TutorialAnimationBlueprint` | `/Engine/...` | Unreal Engine 5.8 | UE EULA | Pass |
 | ACL compression settings, `FBXLegacyPhongSurfaceMaterial` | `/ACLPlugin`, `/InterchangeAssets` (engine plugins) | Unreal Engine 5.8 | UE EULA | Pass |
+| Sheep model `Sheep` with its skeleton, materials and clips `SheepArmature_Idle`, `SheepArmature_Jump` (#86) | `Content/_Main/Character/Animals/Sheep/`, raw file `Art/ThirdParty/Quaternius/FarmAnimals/Sheep.fbx` | [Farm Animals pack by Quaternius](https://opengameart.org/content/lowpoly-animated-farm-animal-pack) | CC0 1.0 (`License.txt` kept) | Pass |
+| Farming and NPC clips (chop, watering, plant, harvest, chest open, folded-arms idle, nod), the library mesh and skeleton, IK rigs and retargeter (#86) | `Content/_Main/Character/UAL2/`, `Content/_Main/Character/Hero/Animations/Farm/`, `Content/_Main/Character/Retarget/`, raw file `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` | [Universal Animation Library 2 (Standard) by Quaternius](https://quaternius.itch.io/universal-animation-library-2) | CC0 1.0 (`License.txt` kept) | Pass |
 | Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
 
 ## Removed
