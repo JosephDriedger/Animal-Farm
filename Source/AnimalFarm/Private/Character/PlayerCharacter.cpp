@@ -99,30 +99,45 @@ APlayerCharacter::APlayerCharacter()
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> SwingAnim(TEXT("/Game/_Main/Character/Hero/Animations/Anim_ToolSwing.Anim_ToolSwing"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> ReachAnim(TEXT("/Game/_Main/Character/Hero/Animations/Anim_Reach.Anim_Reach"));
-	if (SwingAnim.Succeeded())
+	// Quaternius' Universal Animation Library 2 (CC0), retargeted onto the bot (docs/animations.md).
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> ChopAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_TreeChopping_Loop.Anim_TreeChopping_Loop"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> WaterAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Farm_Watering.Anim_Farm_Watering"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> PlantAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Farm_PlantSeed.Anim_Farm_PlantSeed"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> HarvestAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Farm_Harvest.Anim_Farm_Harvest"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> OpenAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Chest_Open.Anim_Chest_Open"));
+	if (ChopAnim.Succeeded()) ActionAnimations.Add(EFarmToolAction::Clear, ChopAnim.Object);
+	if (WaterAnim.Succeeded()) ActionAnimations.Add(EFarmToolAction::Water, WaterAnim.Object);
+	if (PlantAnim.Succeeded())
 	{
-		for (const EFarmToolAction Action : {EFarmToolAction::Clear, EFarmToolAction::Water, EFarmToolAction::Plant})
+		// Planting, feeding and setting a crate down are all "kneel and put something down".
+		for (const EFarmToolAction Action : {EFarmToolAction::Plant, EFarmToolAction::Feed, EFarmToolAction::PlaceAnimal})
 		{
-			ActionAnimations.Add(Action, SwingAnim.Object);
+			ActionAnimations.Add(Action, PlantAnim.Object);
 		}
 	}
-	if (ReachAnim.Succeeded())
-	{
-		for (const EFarmToolAction Action : {EFarmToolAction::Feed, EFarmToolAction::Harvest, EFarmToolAction::PlaceAnimal})
-		{
-			ActionAnimations.Add(Action, ReachAnim.Object);
-		}
-		InteractAnimation = ReachAnim.Object;
-	}
+	if (HarvestAnim.Succeeded()) ActionAnimations.Add(EFarmToolAction::Harvest, HarvestAnim.Object);
+	if (OpenAnim.Succeeded()) InteractAnimation = OpenAnim.Object;
 }
 
 bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)
 {
 	UAnimInstance* Anim = Animation && GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
 	if (!Anim) return false;
-	return Anim->PlaySlotAnimationAsDynamicMontage(Animation, ActionSlot, 0.1f, 0.15f) != nullptr;
+	const float Rate = FMath::Max(ActionAnimationRate, 0.1f);
+	if (!Anim->PlaySlotAnimationAsDynamicMontage(Animation, ActionSlot, 0.1f, 0.15f, Rate)) return false;
+
+	// Stand still for the action so the feet don't slide under a full-body animation.
+	if (bHoldStillDuringAction && GetCharacterMovement() && GetWorld())
+	{
+		GetCharacterMovement()->StopMovementImmediately();
+		bActionInProgress = true;
+		const float Duration = FMath::Max(Animation->GetPlayLength() / Rate - 0.15f, 0.05f);
+		GetWorld()->GetTimerManager().SetTimer(ActionTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			bActionInProgress = false;
+		}), Duration, false);
+	}
+	return true;
 }
 
 // Called to bind functionality to input
@@ -242,7 +257,7 @@ FVector APlayerCharacter::CameraFocusFor(const FVector& PlayerLocation) const
 
 void APlayerCharacter::Move(const FInputActionValue& Value)
 {
-	if (!GetController()) return;
+	if (!GetController() || bActionInProgress) return;
 	const FVector Direction = FarmTargeting::MoveDirection(Value.Get<FVector2D>(), CameraYaw);
 	AddMovementInput(Direction, Direction.Size());
 }

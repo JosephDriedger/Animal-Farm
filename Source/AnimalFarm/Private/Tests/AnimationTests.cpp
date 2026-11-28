@@ -117,6 +117,34 @@ bool FCharacterAnimationTest::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("The shopkeeper has a mesh"), Keeper->GetMesh()->GetSkeletalMeshAsset());
 	TestTrue(TEXT("The shopkeeper loops an idle"), Keeper->GetMesh()->AnimationData.AnimToPlay != nullptr
 		&& Keeper->GetMesh()->AnimationData.bSavedLooping);
+	TestNotNull(TEXT("The shopkeeper nods when greeted"), Keeper->GreetAnimation.Get());
+
+	// An animal with a mesh and its own clips plays them instead of the procedural motion.
+	USkeletalMesh* SheepMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/_Main/Character/Animals/Sheep/Sheep.Sheep"));
+	UAnimSequenceBase* SheepIdle = LoadObject<UAnimSequenceBase>(nullptr, TEXT("/Game/_Main/Character/Animals/Sheep/SheepArmature_Idle.SheepArmature_Idle"));
+	UAnimSequenceBase* SheepHop = LoadObject<UAnimSequenceBase>(nullptr, TEXT("/Game/_Main/Character/Animals/Sheep/SheepArmature_Jump.SheepArmature_Jump"));
+	if (TestNotNull(TEXT("The sheep model is imported"), SheepMesh) && SheepIdle && SheepHop)
+	{
+		AFarmAnimal* Ewe = Spawn<AFarmAnimal>(Scope.World);
+		Ewe->AdultMesh = SheepMesh;
+		Ewe->IdleAnimation = SheepIdle;
+		Ewe->MoveAnimation = SheepHop;
+		Ewe->SetStage(EAnimalStage::Adult);
+		TestTrue(TEXT("Standing still plays the idle"), Ewe->GetCurrentAnimation() == SheepIdle);
+		Ewe->UpdateAnimation(100.0f);
+		TestTrue(TEXT("Walking plays the hop"), Ewe->GetCurrentAnimation() == SheepHop);
+		Ewe->UpdateAnimation(0.0f);
+		TestTrue(TEXT("Stopping goes back to the idle"), Ewe->GetCurrentAnimation() == SheepIdle);
+		const UProceduralMotionComponent* EweMotion = Ewe->FindComponentByClass<UProceduralMotionComponent>();
+		TestTrue(TEXT("No procedural motion on an animated mesh"), EweMotion && !EweMotion->GetTarget());
+		Ewe->Destroy();
+	}
+
+	// The sheep Blueprint uses the imported model and clips.
+	UClass* SheepClass = LoadClass<AFarmAnimal>(nullptr, TEXT("/Game/_Main/Blueprints/Animals/BP_Sheep.BP_Sheep_C"));
+	const AFarmAnimal* SheepDefaults = SheepClass ? GetDefault<AFarmAnimal>(SheepClass) : nullptr;
+	TestTrue(TEXT("BP_Sheep has the sheep model and clips"), SheepDefaults && SheepDefaults->AdultMesh == SheepMesh
+		&& SheepDefaults->IdleAnimation == SheepIdle && SheepDefaults->MoveAnimation == SheepHop);
 
 	for (AActor* Actor : TArray<AActor*>{Keeper, Sheep, Player}) Actor->Destroy();
 	return true;

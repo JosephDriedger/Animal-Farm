@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "BaseCharacter.h"
+#include "Engine/TimerHandle.h"
 #include "Interactable/FarmToolTarget.h"
 #include "PlayerCharacter.generated.h"
 
@@ -210,6 +211,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	FName ActionSlot = TEXT("DefaultSlot");
 
+	// Speed-up for action animations. The library clips are paced for cutscenes (watering
+	// runs almost 4 s), so they play faster in game.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.1"))
+	float ActionAnimationRate = 1.6f;
+
+	// Ignore movement input while an action animation plays.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	bool bHoldStillDuringAction = true;
+
+	UFUNCTION(BlueprintPure, Category = "Animation")
+	bool IsActionInProgress() const { return bActionInProgress; }
+
 	// Plays Animation on ActionSlot. Returns false if there is nothing to play or the mesh has
 	// no animation Blueprint running.
 	UFUNCTION(BlueprintCallable, Category = "Animation")
@@ -238,6 +251,9 @@ private:
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> HighlightedPrimitives;
 
 	float TargetZoom = 1100.0f;
+
+	bool bActionInProgress = false;
+	FTimerHandle ActionTimer;
 
 	void ApplyCameraSettings();
 	void SetHighlight(AActor* NewTarget);

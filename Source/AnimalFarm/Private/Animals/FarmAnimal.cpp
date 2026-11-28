@@ -1,6 +1,7 @@
 #include "Animals/FarmAnimal.h"
 
 #include "Animals/AnimalPen.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InventoryComponent.h"
@@ -103,6 +104,17 @@ void AFarmAnimal::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	TickWander(DeltaTime);
+	UpdateAnimation(GetVelocity().Size2D());
+}
+
+void AFarmAnimal::UpdateAnimation(float Speed)
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	if (!Body || !Body->GetSkeletalMeshAsset()) return;
+	UAnimSequenceBase* Wanted = Speed > 5.0f && MoveAnimation ? MoveAnimation.Get() : IdleAnimation.Get();
+	if (!Wanted || Wanted == CurrentAnimation) return;
+	CurrentAnimation = Wanted;
+	Body->PlayAnimation(Wanted, true);
 }
 
 void AFarmAnimal::SetStage(EAnimalStage NewStage)
@@ -254,9 +266,14 @@ void AFarmAnimal::ApplyStageLook()
 
 	// The placeholder and a mesh with no animations of its own get the procedural motion. A
 	// mesh with an animation Blueprint or animation asset animates itself.
+	if (bHasMesh && IdleAnimation)
+	{
+		CurrentAnimation = nullptr;
+		UpdateAnimation(GetVelocity().Size2D());
+	}
 	if (Motion)
 	{
-		const bool bMeshAnimates = bHasMesh && (Body->AnimClass != nullptr
+		const bool bMeshAnimates = bHasMesh && (IdleAnimation != nullptr || Body->AnimClass != nullptr
 			|| (Body->GetAnimationMode() == EAnimationMode::AnimationSingleNode && Body->AnimationData.AnimToPlay != nullptr));
 		Motion->SetTarget(!bHasMesh ? static_cast<USceneComponent*>(PlaceholderBody) : bMeshAnimates ? nullptr : Body);
 	}

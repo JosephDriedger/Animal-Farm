@@ -13,6 +13,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 #define LOCTEXT_NAMESPACE "Shopkeeper"
@@ -63,10 +64,12 @@ AShopkeeper::AShopkeeper()
 	PlaceholderHead = MakePart(this, GetCapsuleComponent(), TEXT("PlaceholderHead"), Sphere.Object,
 		FVector(0.0f, 0.0f, 65.0f), FVector(0.5f));
 
-	// Stand-in character (#22): the hero's Y Bot looping its idle. The placeholder shapes hide
-	// when this mesh is set; swap both for the real shopkeeper later.
+	// Stand-in character (#22): the hero's Y Bot with arms folded behind the counter, nodding when
+	// greeted (both clips from Quaternius' Universal Animation Library 2, CC0). The placeholder
+	// shapes hide when this mesh is set; swap the mesh for the real shopkeeper later.
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> BotMesh(TEXT("/Game/_Main/Character/Hero/Skeletal/SK_YBot.SK_YBot"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/Hero/Animations/Anim_Idle.Anim_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Idle_FoldArms_Loop.Anim_Idle_FoldArms_Loop"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> NodAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Yes.Anim_Yes"));
 	if (BotMesh.Succeeded())
 	{
 		GetMesh()->SetSkeletalMeshAsset(BotMesh.Object);
@@ -74,11 +77,13 @@ AShopkeeper::AShopkeeper()
 	}
 	if (IdleAnim.Succeeded())
 	{
+		IdleAnimation = IdleAnim.Object;
 		GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		GetMesh()->AnimationData.AnimToPlay = IdleAnim.Object;
 		GetMesh()->AnimationData.bSavedLooping = true;
 		GetMesh()->AnimationData.bSavedPlaying = true;
 	}
+	if (NodAnim.Succeeded()) GreetAnimation = NodAnim.Object;
 
 	ShopkeeperName = LOCTEXT("Name", "General Store");
 
@@ -176,7 +181,23 @@ void AShopkeeper::Greet(APlayerCharacter* Player)
 
 	Shop->ShopTitle = ShopkeeperName;
 	Shop->Greeting = PickLine(TakeSnapshot(Player));
+	PlayGreeting();
 	Player->OpenShop(Shop);
+}
+
+void AShopkeeper::PlayGreeting()
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	if (!Body || !GreetAnimation || !Body->GetSkeletalMeshAsset()) return;
+	Body->PlayAnimation(GreetAnimation, false);
+	if (UWorld* World = GetWorld())
+	{
+		// Back to the idle once the nod is done.
+		World->GetTimerManager().SetTimer(GreetTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (IdleAnimation && GetMesh()) GetMesh()->PlayAnimation(IdleAnimation, true);
+		}), FMath::Max(GreetAnimation->GetPlayLength(), 0.1f), false);
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

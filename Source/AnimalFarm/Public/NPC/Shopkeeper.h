@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Character/BaseCharacter.h"
+#include "Engine/TimerHandle.h"
 #include "Interactable/Interactable.h"
 #include "Shopkeeper.generated.h"
 
 class APlayerCharacter;
+class UAnimSequenceBase;
 class UShopComponent;
 class UStaticMeshComponent;
 
@@ -111,6 +113,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Shopkeeper")
 	int32 LineSeed = 0;
 
+	// Looped while waiting behind the counter (#22).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shopkeeper|Animation")
+	TObjectPtr<UAnimSequenceBase> IdleAnimation;
+
+	// Played once when the player talks to them, then back to IdleAnimation.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shopkeeper|Animation")
+	TObjectPtr<UAnimSequenceBase> GreetAnimation;
+
+	UFUNCTION(BlueprintCallable, Category = "Shopkeeper|Animation")
+	void PlayGreeting();
+
 protected:
 	// Plain shapes so the shopkeeper shows up before they have a mesh (#22). Hidden once the
 	// skeletal mesh is set.
@@ -124,6 +137,7 @@ protected:
 
 private:
 	FText LastLine;
+	FTimerHandle GreetTimer;
 	FRandomStream LineStream;
 	bool bStreamSeeded = false;
 };
