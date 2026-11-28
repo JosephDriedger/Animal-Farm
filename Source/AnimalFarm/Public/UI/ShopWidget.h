@@ -6,6 +6,7 @@
 #include "ShopWidget.generated.h"
 
 class UCurrencyComponent;
+class UFarmProgressComponent;
 class UInventoryComponent;
 class UItemDataAsset;
 class UShopComponent;
@@ -90,6 +91,9 @@ private:
 	TObjectPtr<UInventoryComponent> Inventory;
 	UPROPERTY()
 	TObjectPtr<UCurrencyComponent> Wallet;
+	// The buyer's progress, for locked rows. Null when the buyer has none.
+	UPROPERTY()
+	TObjectPtr<UFarmProgressComponent> Progress;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> MoneyLabel;

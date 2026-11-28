@@ -22,6 +22,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmProgressComponent.h"
 #include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
@@ -98,6 +99,7 @@ APlayerCharacter::APlayerCharacter()
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
+	ProgressComponent = CreateDefaultSubobject<UFarmProgressComponent>(TEXT("ProgressComponent"));
 
 	// The player is the Animated Farmer (Fab, Ursa.Animation). His own clips cover the hoe and
 	// picking things up; watering and planting come from Quaternius' Universal Animation
@@ -620,7 +622,9 @@ bool APlayerCharacter::ClearFacingTile()
 	FIntVector Cell;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
 	if (!FarmTargeting::TopTile(*Grid, Column, Cell)) return false;
-	return Grid->RemoveTile(Cell);
+	if (!Grid->RemoveTile(Cell)) return false;
+	if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
+	return true;
 }
 
 void APlayerCharacter::PlaceTile()
