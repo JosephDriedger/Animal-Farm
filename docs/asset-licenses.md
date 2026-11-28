@@ -7,7 +7,7 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 ## Summary
 
 - **Free CC0 packs from Quaternius** (sheep, farming animations) arrive with #86 and are listed below.
-- **No FAB/Marketplace packs are in the project yet.** Issue #8 (marketplace packs and placeholder art) has not landed anything. When it does, each pack needs a row below.
+- **Two free Fab listings arrive with #86:** the Animated Farmer (Fab Standard License) for the shopkeeper, and Stylized farm objects (CC-BY, credited in the README) for the pen fences. Both were suggested by Quinn and added to Joseph's Fab library. The repo is private, as the Standard License requires.
 - All other content is ours, Epic engine content, or Mixamo. All of it passes.
 - The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
 
@@ -36,6 +36,8 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 | ACL compression settings, `FBXLegacyPhongSurfaceMaterial` | `/ACLPlugin`, `/InterchangeAssets` (engine plugins) | Unreal Engine 5.8 | UE EULA | Pass |
 | Sheep model `Sheep` with its skeleton, materials and clips `SheepArmature_Idle`, `SheepArmature_Jump` (#86) | `Content/_Main/Character/Animals/Sheep/`, raw file `Art/ThirdParty/Quaternius/FarmAnimals/Sheep.fbx` | [Farm Animals pack by Quaternius](https://opengameart.org/content/lowpoly-animated-farm-animal-pack) | CC0 1.0 (`License.txt` kept) | Pass |
 | Farming and NPC clips (chop, watering, plant, harvest, chest open, folded-arms idle, nod), the library mesh and skeleton, IK rigs and retargeter (#86) | `Content/_Main/Character/UAL2/`, `Content/_Main/Character/Hero/Animations/Farm/`, `Content/_Main/Character/Retarget/`, raw file `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` | [Universal Animation Library 2 (Standard) by Quaternius](https://quaternius.itch.io/universal-animation-library-2) | CC0 1.0 (`License.txt` kept) | Pass |
+| Shopkeeper: `SKM_Farmer_male` with skeleton and materials, `SM_Hat`, `T_Animalstextures`, 10 clips (idle, wave, hoe, rake, shovel, grab, walk, run) (#86) | `Content/_Main/Character/Farmer/`, raw files `Art/ThirdParty/Fab/AnimatedFarmer/` | [Animated Farmer - 3D LOW POLY Cubic by Ursa.Animation](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (free) | Fab Standard License | Pass. Keep the repo private; don't share the raw FBX files. |
+| Pen fences and props: `Fence_spaces`, `Fence_post` (used), plus the pack's other fences, crate, tools, stones and grass, `Farm_objects_material` and textures (#86) | `Content/_Main/Environment/FarmProps/`, raw files `Art/ThirdParty/Fab/StylizedFarmObjects/` | [Stylized farm objects (mobile game-ready) by LOLIPOP](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01) (free) | CC-BY 4.0 | Pass. Credited in the README. |
 | Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
 
 ## Removed
