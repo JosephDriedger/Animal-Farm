@@ -19,6 +19,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmProgressComponent.h"
 #include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
@@ -95,6 +96,7 @@ APlayerCharacter::APlayerCharacter()
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
+	ProgressComponent = CreateDefaultSubobject<UFarmProgressComponent>(TEXT("ProgressComponent"));
 }
 
 // Called to bind functionality to input
@@ -560,7 +562,9 @@ bool APlayerCharacter::ClearFacingTile()
 	FIntVector Cell;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
 	if (!FarmTargeting::TopTile(*Grid, Column, Cell)) return false;
-	return Grid->RemoveTile(Cell);
+	if (!Grid->RemoveTile(Cell)) return false;
+	if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
+	return true;
 }
 
 void APlayerCharacter::PlaceTile()

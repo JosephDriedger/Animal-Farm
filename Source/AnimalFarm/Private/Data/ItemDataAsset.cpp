@@ -49,6 +49,11 @@ EDataValidationResult FItemData::IsDataValid(FDataValidationContext& Context) co
 		Context.AddError(NSLOCTEXT("ItemData", "InvalidStackSize", "Max stack size must be at least one."));
 		bValid = false;
 	}
+	if (UnlockTilesCleared < 0 || UnlockMoneyEarned < 0)
+	{
+		Context.AddError(NSLOCTEXT("ItemData", "NegativeUnlock", "Unlock requirements must be non-negative."));
+		bValid = false;
+	}
 	if (DisplayName.IsEmpty())
 	{
 		Context.AddError(NSLOCTEXT("ItemData", "MissingName", "Display name must not be empty."));

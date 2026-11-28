@@ -69,6 +69,13 @@ public:
 	UPROPERTY()
 	int32 Day = 1;
 
+	// Progression (#50): what unlocks blueprints in the shop. Older saves load these as zero.
+	UPROPERTY()
+	int32 TilesCleared = 0;
+
+	UPROPERTY()
+	int32 MoneyEarned = 0;
+
 	UPROPERTY()
 	float PlayTimeSeconds = 0.0f;
 

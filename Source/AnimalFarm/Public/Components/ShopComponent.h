@@ -19,7 +19,8 @@ enum class EShopResult : uint8
 	InsufficientFunds,
 	InsufficientSpace,
 	InsufficientItems,
-	WalletFull UMETA(ToolTip = "The sale would push money past the maximum total.")
+	WalletFull UMETA(ToolTip = "The sale would push money past the maximum total."),
+	Locked UMETA(ToolTip = "The buyer has not cleared enough land or earned enough yet (#50).")
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnShopTransaction, UItemDataAsset*, Item, int32, Quantity, int64, Total, bool, bBought);
@@ -66,6 +67,11 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Shop")
 	bool WillBuy(const UItemDataAsset* Item) const;
+
+	// False while Item's unlock requirements are not met by the progress on Buyer. A buyer with
+	// no UFarmProgressComponent is never locked out.
+	UFUNCTION(BlueprintPure, Category = "Shop")
+	static bool IsUnlockedFor(const AActor* Buyer, const UItemDataAsset* Item);
 
 	// Optional explicit list of items for sale. Leave empty to sell from Catalog by type.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")

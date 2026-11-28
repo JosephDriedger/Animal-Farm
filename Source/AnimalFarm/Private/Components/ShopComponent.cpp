@@ -2,6 +2,7 @@
 
 #include "Audio/FarmAudioSubsystem.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmProgressComponent.h"
 #include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Data/ItemCatalog.h"
@@ -59,10 +60,18 @@ bool UShopComponent::WillBuy(const UItemDataAsset* Item) const
 	return IsValid(Item) && SellableTypes.Contains(Item->GetItemData().ItemType);
 }
 
+bool UShopComponent::IsUnlockedFor(const AActor* Buyer, const UItemDataAsset* Item)
+{
+	if (!IsValid(Item)) return false;
+	const UFarmProgressComponent* Progress = UFarmProgressComponent::Find(Buyer);
+	return !Progress || Progress->IsUnlocked(Item->GetItemData());
+}
+
 EShopResult UShopComponent::CanBuy(const UInventoryComponent* Inventory, const UCurrencyComponent* Wallet, UItemDataAsset* Item, int32 Quantity) const
 {
 	if (!Inventory || !Wallet || !IsValid(Item) || Quantity <= 0) return EShopResult::InvalidRequest;
 	if (!IsForSale(Item)) return EShopResult::NotForSale;
+	if (!IsUnlockedFor(Inventory->GetOwner(), Item)) return EShopResult::Locked;
 	if (!Wallet->CanAfford(GetBuyTotal(Item, Quantity))) return EShopResult::InsufficientFunds;
 	if (Inventory->GetAddableQuantity(Item) < Quantity) return EShopResult::InsufficientSpace;
 	return EShopResult::Success;
@@ -105,6 +114,7 @@ EShopResult UShopComponent::Sell(UInventoryComponent* Inventory, UCurrencyCompon
 	if (!Inventory->RemoveItems(Item, Quantity)) return EShopResult::InsufficientItems;
 	const int64 Total = GetSellTotal(Item, Quantity);
 	if (Total > 0) Wallet->AddMoney(Total);
+	UFarmProgressComponent::ReportMoneyEarned(Inventory->GetOwner(), Total);
 	UFarmAudioSubsystem::Play(this, EFarmSound::Sell);
 	UFirstDayGuideComponent::Report(Inventory->GetOwner(), EGuideStep::Sell);
 	OnTransaction.Broadcast(Item, Quantity, Total, false);

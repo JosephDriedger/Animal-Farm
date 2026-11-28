@@ -2,6 +2,7 @@
 
 #include "Character/PlayerCharacter.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmProgressComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Data/ItemDataAsset.h"
 #include "Kismet/GameplayStatics.h"
@@ -39,6 +40,11 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 	// There is no day counter in the game yet, so Day stays at its default of 1 and the
 	// slot list reads "Day 1" until one exists.
 	if (const UCurrencyComponent* Wallet = Player->CurrencyComponent) Save->Money = Wallet->GetMoney();
+	if (const UFarmProgressComponent* Progress = Player->ProgressComponent)
+	{
+		Save->TilesCleared = Progress->GetTilesCleared();
+		Save->MoneyEarned = Progress->GetMoneyEarned();
+	}
 	if (const UInventoryComponent* Bags = Player->InventoryComponent)
 	{
 		Save->SelectedSlotIndex = Bags->GetSelectedSlot();
@@ -73,6 +79,7 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 	const int64 Difference = static_cast<int64>(Money) - static_cast<int64>(Wallet->GetMoney());
 	if (Difference > 0) Wallet->AddMoney(Difference);
 	else if (Difference < 0) Wallet->TrySpend(-Difference);
+	if (UFarmProgressComponent* Progress = Player->ProgressComponent) Progress->SetProgress(TilesCleared, MoneyEarned);
 
 	// Empty the bags before refilling them, so loading twice cannot stack up duplicates.
 	const TArray<FInventoryStack> Existing = Bags->GetSlots();
