@@ -117,7 +117,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shopkeeper|Animation")
 	TObjectPtr<UAnimSequenceBase> IdleAnimation;
 
-	// Played once when the player talks to them, then back to IdleAnimation.
+	// Played once when the player talks to them (a wave), then back to IdleAnimation.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shopkeeper|Animation")
 	TObjectPtr<UAnimSequenceBase> GreetAnimation;
 
@@ -132,6 +132,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> PlaceholderHead;
+
+	// Worn on the Farmer's hat bone.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Hat;
 
 	virtual void BeginPlay() override;
 

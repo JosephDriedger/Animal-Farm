@@ -1,6 +1,6 @@
 # Animations (#21, #22)
 
-All action animations and the sheep come from free CC0 packs (listed in `docs/asset-licenses.md`, added by #81). Nothing here was hand-keyed.
+All action animations, the sheep, the shopkeeper and the pen fences come from free packs: CC0 from Quaternius, plus two Fab listings (see `docs/asset-licenses.md`, added by #81). Nothing here was hand-keyed.
 
 ## Player (#21)
 
@@ -50,8 +50,11 @@ An animal with no mesh, or a mesh with no clips, still gets `UProceduralMotionCo
 
 ## Shopkeeper (#22)
 
-Until there's a shopkeeper model, the shopkeeper uses the hero's Y Bot (`SK_YBot`):
-- It loops `Anim_Idle_FoldArms_Loop` behind the counter.
-- It plays `Anim_Yes` (a nod) when the player talks to them.
+The shopkeeper is the cubic low-poly **Animated Farmer** from Fab (Ursa.Animation, free, Fab Standard License), in `/Game/_Main/Character/Farmer`:
+- `SKM_Farmer_male` with `SM_Hat` on the `unrealhat_m` bone (turned -90 pitch, because that bone points up along X).
+- It loops `anim_Farmer_idle_basic_01` behind the counter.
+- It plays `anim_Farmer_waving_R_hand` once when the player talks to them, then goes back to the idle.
 
-Both are set on `BP_Shopkeeper` under **Shopkeeper → Animation**. Setting the mesh hides the cylinder-and-sphere placeholder.
+Both clips are set on `BP_Shopkeeper` under **Shopkeeper → Animation**. Setting the mesh hides the cylinder-and-sphere placeholder.
+
+The pack has 32 clips. Only these were imported: idle (2), wave, hoe, rake, shovel, grab (low, medium), walk and run. The rest are in the Fab download if needed. The Farmer uses Unreal's standard mannequin bone names, so clips from other mannequin-based packs play on it directly.

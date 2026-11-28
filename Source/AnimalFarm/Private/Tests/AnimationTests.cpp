@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Character/PlayerCharacter.h"
@@ -117,7 +118,16 @@ bool FCharacterAnimationTest::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("The shopkeeper has a mesh"), Keeper->GetMesh()->GetSkeletalMeshAsset());
 	TestTrue(TEXT("The shopkeeper loops an idle"), Keeper->GetMesh()->AnimationData.AnimToPlay != nullptr
 		&& Keeper->GetMesh()->AnimationData.bSavedLooping);
-	TestNotNull(TEXT("The shopkeeper nods when greeted"), Keeper->GreetAnimation.Get());
+	TestNotNull(TEXT("The shopkeeper waves when greeted"), Keeper->GreetAnimation.Get());
+	TestTrue(TEXT("The shopkeeper is the Farmer"), Keeper->GetMesh()->GetSkeletalMeshAsset() && Keeper->GetMesh()->GetSkeletalMeshAsset()->GetName() == TEXT("SKM_Farmer_male"));
+
+	// Pens tile whole fence panels along each side, plus four corner posts.
+	AAnimalPen* Pen = Spawn<AAnimalPen>(Scope.World);
+	Pen->SetHalfSize(FVector2D(300.0, 300.0));
+	TestEqual(TEXT("A 6 m pen has one panel a side"), Pen->GetFencePanelCount(), 4);
+	Pen->SetHalfSize(FVector2D(600.0, 300.0));
+	TestEqual(TEXT("A 12 m side takes two panels"), Pen->GetFencePanelCount(), 6);
+	Pen->Destroy();
 
 	// An animal with a mesh and its own clips plays them instead of the procedural motion.
 	USkeletalMesh* SheepMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/_Main/Character/Animals/Sheep/Sheep.Sheep"));
