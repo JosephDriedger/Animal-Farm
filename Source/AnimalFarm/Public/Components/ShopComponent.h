@@ -81,4 +81,13 @@ public:
 	// Types the shop buys back: grown crops, grown animals and their products.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
 	TSet<EItemType> SellableTypes;
+
+	// Heading on the shop screen. Empty: "Shop".
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
+	FText ShopTitle;
+
+	// Line under the heading. The shopkeeper sets it each time the shop opens (#19). Empty:
+	// the usual tagline.
+	UPROPERTY(Transient, BlueprintReadWrite, Category = "Shop")
+	FText Greeting;
 };

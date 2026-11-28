@@ -4,6 +4,7 @@
 #include "Components/ShopComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/ItemCatalog.h"
+#include "NPC/Shopkeeper.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -23,5 +24,8 @@ AShopStall::AShopStall()
 
 void AShopStall::Interact(AActor* Interactor, UPrimitiveComponent* HitComponent)
 {
-	if (APlayerCharacter* Player = Cast<APlayerCharacter>(Interactor)) Player->OpenShop(Shop);
+	APlayerCharacter* Player = Cast<APlayerCharacter>(Interactor);
+	if (!Player) return;
+	if (Shopkeeper) Shopkeeper->Greet(Player);
+	else Player->OpenShop(Shop);
 }

@@ -5,11 +5,12 @@
 #include "Interactable/Interactable.h"
 #include "ShopStall.generated.h"
 
+class AShopkeeper;
 class UShopComponent;
 class UStaticMeshComponent;
 
-// Placeholder shop counter: interacting opens the shop screen. The shopkeeper NPC (#18)
-// can replace this by adding a UShopComponent and calling APlayerCharacter::OpenShop.
+// Shop counter: interacting opens the shop screen, through the shopkeeper behind it if one
+// is set (AShopkeeper, #18).
 UCLASS()
 class ANIMALFARM_API AShopStall : public AActor, public IInteractable
 {
@@ -24,4 +25,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UShopComponent> Shop;
+
+	// The shopkeeper behind this counter. Set: using the counter talks to them, so they greet
+	// the player and their shop opens (#18). Unset: the counter opens its own shop.
+	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Shop")
+	TObjectPtr<AShopkeeper> Shopkeeper;
 };
