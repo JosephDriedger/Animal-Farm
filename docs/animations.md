@@ -1,6 +1,6 @@
 # Animations (#21, #22)
 
-All action animations and the sheep come from free CC0 packs (see [third-party-assets.md](third-party-assets.md)). Nothing here was hand-keyed.
+All action animations and the sheep come from free CC0 packs (listed in `docs/asset-licenses.md`, added by #81). Nothing here was hand-keyed.
 
 ## Player (#21)
 
