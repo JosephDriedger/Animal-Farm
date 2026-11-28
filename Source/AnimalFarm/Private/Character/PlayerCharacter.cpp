@@ -99,24 +99,39 @@ APlayerCharacter::APlayerCharacter()
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
 
-	// Quaternius' Universal Animation Library 2 (CC0), retargeted onto the bot (docs/animations.md).
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> ChopAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_TreeChopping_Loop.Anim_TreeChopping_Loop"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> WaterAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Farm_Watering.Anim_Farm_Watering"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> PlantAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Farm_PlantSeed.Anim_Farm_PlantSeed"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> HarvestAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Farm_Harvest.Anim_Farm_Harvest"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> OpenAnim(TEXT("/Game/_Main/Character/Hero/Animations/Farm/Anim_Chest_Open.Anim_Chest_Open"));
-	if (ChopAnim.Succeeded()) ActionAnimations.Add(EFarmToolAction::Clear, ChopAnim.Object);
-	if (WaterAnim.Succeeded()) ActionAnimations.Add(EFarmToolAction::Water, WaterAnim.Object);
-	if (PlantAnim.Succeeded())
+	// The player is the Animated Farmer (Fab, Ursa.Animation). His own clips cover the hoe and
+	// picking things up; watering and planting come from Quaternius' Universal Animation
+	// Library 2 (CC0), retargeted onto him (docs/animations.md).
+	const TCHAR* FarmerClips = TEXT("/Game/_Main/Character/Farmer/Animations/");
+	auto Clip = [FarmerClips](const TCHAR* Name) -> UAnimSequenceBase*
 	{
-		// Planting, feeding and setting a crate down are all "kneel and put something down".
-		for (const EFarmToolAction Action : {EFarmToolAction::Plant, EFarmToolAction::Feed, EFarmToolAction::PlaceAnimal})
-		{
-			ActionAnimations.Add(Action, PlantAnim.Object);
-		}
+		const FString Path = FString::Printf(TEXT("%s%s.%s"), FarmerClips, Name, Name);
+		return LoadObject<UAnimSequenceBase>(nullptr, *Path);
+	};
+	if (UAnimSequenceBase* Hoe = Clip(TEXT("anim_Farmer_work_Hoe"))) ActionAnimations.Add(EFarmToolAction::Clear, Hoe);
+	if (UAnimSequenceBase* Water = Clip(TEXT("anim_Farmer_Farm_Watering"))) ActionAnimations.Add(EFarmToolAction::Water, Water);
+	if (UAnimSequenceBase* Plant = Clip(TEXT("anim_Farmer_Farm_PlantSeed"))) ActionAnimations.Add(EFarmToolAction::Plant, Plant);
+	if (UAnimSequenceBase* GrabLow = Clip(TEXT("anim_Farmer_grab_low")))
+	{
+		// Picking a crop and setting a crate down both reach to the ground.
+		ActionAnimations.Add(EFarmToolAction::Harvest, GrabLow);
+		ActionAnimations.Add(EFarmToolAction::PlaceAnimal, GrabLow);
 	}
-	if (HarvestAnim.Succeeded()) ActionAnimations.Add(EFarmToolAction::Harvest, HarvestAnim.Object);
-	if (OpenAnim.Succeeded()) InteractAnimation = OpenAnim.Object;
+	if (UAnimSequenceBase* GrabMedium = Clip(TEXT("anim_Farmer_grab_medium")))
+	{
+		// Feeding and using things (storage, the shop) reach to about waist height.
+		ActionAnimations.Add(EFarmToolAction::Feed, GrabMedium);
+		InteractAnimation = GrabMedium;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatMesh(TEXT("/Game/_Main/Character/Farmer/SM_Hat.SM_Hat"));
+	Hat = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hat"));
+	Hat->SetupAttachment(GetMesh(), TEXT("unrealhat_m"));
+	// The hat bone's X axis points up out of the head; the hat mesh is modelled Z-up.
+	Hat->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
+	Hat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Hat->SetGenerateOverlapEvents(false);
+	if (HatMesh.Succeeded()) Hat->SetStaticMesh(HatMesh.Object);
 }
 
 bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)

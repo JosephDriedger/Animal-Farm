@@ -207,6 +207,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<UAnimSequenceBase> InteractAnimation;
 
+	// The Farmer's hat, on the hat bone of his skeleton.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Hat;
+
 	// The slot in the animation Blueprint that action animations play on.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	FName ActionSlot = TEXT("DefaultSlot");

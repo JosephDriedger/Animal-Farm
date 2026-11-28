@@ -1,42 +1,47 @@
 # Animations (#21, #22)
 
-All action animations, the sheep, the shopkeeper and the pen fences come from free packs: CC0 from Quaternius, plus two Fab listings (see `docs/asset-licenses.md`, added by #81). Nothing here was hand-keyed.
+All action animations, the player and shopkeeper (the Fab Animated Farmer), the sheep and the pen fences come from free packs: CC0 from Quaternius, plus two Fab listings (see `docs/asset-licenses.md`, added by #81). Nothing here was hand-keyed.
 
 ## Player (#21)
 
-The player uses the hero's X Bot (`SK_XBot`) with the animation Blueprint `ABP_Bot`, both in `Content/_Main/Character/Hero`.
+The player is the cubic low-poly **Animated Farmer** from Fab (the same model as the shopkeeper), with his hat on the `unrealhat_m` bone. `BP_PlayerCharacter` uses `SKM_Farmer_male` with the animation Blueprint `ABP_Farmer`, in `Content/_Main/Character/Farmer`.
 
-- **Idle and walk:** `ABP_Bot`'s locomotion state machine (from the lecture tutorial) uses the `BS_GroundLocomotion` blend space and `Anim_Floating`.
+- **Idle and walk:** `ABP_Farmer` is the tutorial's `ABP_Bot` retargeted onto the Farmer's skeleton (`RTG_Bot_To_Farmer`). It runs the same locomotion state machine, with the `BS_GroundLocomotion` blend space and clips in `Farmer/Animations/Locomotion`.
 - **Actions:** a `DefaultSlot` node sits between the state machine and the output pose. After a tool action succeeds, `APlayerCharacter::PlayActionAnimation` plays that action's clip on the slot. Nothing plays when an action fails.
 
-| Action | Clip (in `Hero/Animations/Farm`) |
-| --- | --- |
-| Clear (hoe) | `Anim_TreeChopping_Loop`: one overhead chop |
-| Water | `Anim_Farm_Watering` |
-| Plant, Feed, Place animal | `Anim_Farm_PlantSeed`: kneel and put something down |
-| Harvest | `Anim_Farm_Harvest` |
-| Pressing E on storage, the shop, the shopkeeper or a pickup | `Anim_Chest_Open` |
+| Action | Clip (in `Farmer/Animations`) | From |
+| --- | --- | --- |
+| Clear (hoe) | `anim_Farmer_work_Hoe` | The Farmer pack |
+| Water | `anim_Farmer_Farm_Watering` | Universal Animation Library 2, retargeted (`RTG_UAL2_To_Farmer`) |
+| Plant | `anim_Farmer_Farm_PlantSeed` | Universal Animation Library 2, retargeted |
+| Harvest, Place animal | `anim_Farmer_grab_low` | The Farmer pack |
+| Feed, and pressing E on storage, the shop, the shopkeeper or a pickup | `anim_Farmer_grab_medium` | The Farmer pack |
 
 Change these on `BP_PlayerCharacter` under **Animation**:
 - `ActionAnimations` and `InteractAnimation` pick the clips.
-- `ActionAnimationRate` (1.6 by default) speeds them up, because the library clips are slow for gameplay (watering is almost 4 s).
+- `ActionAnimationRate` (1.6 by default) speeds them up, because some clips are slow for gameplay (watering is almost 4 s).
 - `bHoldStillDuringAction` stops movement input while an action plays, so the feet don't slide under a full-body clip.
 
-### Where the clips come from
+The Farmer pack also has rake and shovel clips (`anim_Farmer_work_Rake`, `anim_Farmer_work_Shovel`) ready for future tools.
 
-The clips are from Quaternius' **Universal Animation Library 2** (free Standard version). They are retargeted from its skeleton onto the bot's:
+### Retargeting
+
+The Farmer uses Unreal's standard mannequin bone names, so most library clips retarget onto him directly.
 
 | Asset | Path |
 | --- | --- |
-| Source file | `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` |
-| Imported library (only the clips the game uses are kept) | `/Game/_Main/Character/UAL2` |
-| IK rigs `IK_UAL2` and `IK_Bot`, retargeter `RTG_UAL2_To_Bot` | `/Game/_Main/Character/Retarget` |
+| Universal Animation Library 2 source file | `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` |
+| Imported library (only the clips in use are kept) | `/Game/_Main/Character/UAL2` |
+| IK rigs `IK_UAL2`, `IK_Bot`, `IK_Farmer` | `/Game/_Main/Character/Retarget` |
+| Retargeters `RTG_UAL2_To_Farmer`, `RTG_Bot_To_Farmer` (and `RTG_UAL2_To_Bot` from the X Bot days) | `/Game/_Main/Character/Retarget` |
 
-The retargeter's **Root Motion** op is turned off. The bot has no root bone above `Hips`, so with that op on, the hips are pinned to the floor and the pelvis mesh is left on the ground.
+Each retargeter's **Root Motion** op is turned off. With it on, a skeleton with no root bone above the hips (the bot's) gets its hips pinned to the floor.
 
 To add another clip:
 1. Reimport it from the `.glb`.
-2. Open `RTG_UAL2_To_Bot` and use **Export Selected Animations** into `Hero/Animations/Farm`.
+2. Open `RTG_UAL2_To_Farmer` and use **Export Selected Animations** into `Farmer/Animations`.
+
+The X Bot clips in `Hero/Animations/Farm` and `ABP_Bot` are no longer used by the game. They are kept for reference and can be deleted.
 
 ## Animals (#22)
 

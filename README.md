@@ -54,7 +54,7 @@ Status: active | handed back (link merged PR or replacement handoff)
 ## Credits
 
 - "Stylized farm objects (mobile game-ready)" by LOLIPOP, from [Fab](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Used for the animal pen fences.
-- "Animated Farmer - 3D LOW POLY Cubic" by Ursa.Animation, from [Fab](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (Fab Standard License). Used for the shopkeeper.
+- "Animated Farmer - 3D LOW POLY Cubic" by Ursa.Animation, from [Fab](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (Fab Standard License). Used for the player and the shopkeeper.
 - Sheep and farming animations by [Quaternius](https://quaternius.com) (CC0).
 
 Full source and licence list: `docs/asset-licenses.md`.
