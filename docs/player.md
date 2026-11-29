@@ -48,6 +48,6 @@ The held item decides the action (`FarmTools::ActionForItem`):
 | Animal crate | PlaceAnimal | Yes |
 | Crop | Feed | Yes |
 
-The player calls `ApplyFarmTool(Action, Player, Item)` on the target. Implement `IFarmToolTarget` (C++ or Blueprint) on crops, plots, animals and pens, and return `true` only when the action happened. The player handles the item and the sound. Clearing land needs no target: with the hoe, the player removes the top tile one cell in front.
+The player calls `ApplyFarmTool(Action, Player, Item)` on the target. Implement `IFarmToolTarget` (C++ or Blueprint) on crops, plots, animals and pens, and return `true` only when the action happened. The player handles the item and the sound. Clearing land needs no target: with the hoe, the player removes the top tile one cell in front. An animal crate needs no target either: it goes into the pen the player is facing or standing in (see [animals.md](animals.md)).
 
 If no tool target takes the action, `OnHeldItemUseRequested` is broadcast as before, so Blueprints built against that still work.

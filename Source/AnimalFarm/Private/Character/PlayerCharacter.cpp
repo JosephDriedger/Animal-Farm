@@ -14,6 +14,7 @@
 #include "Input/FarmInputConfig.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Animals/AnimalPen.h"
 #include "Audio/FarmAudioSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
@@ -373,6 +374,18 @@ bool APlayerCharacter::ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, A
 	if (!bDone && Action == EFarmToolAction::Clear)
 	{
 		bDone = ClearFacingTile();
+	}
+	// A crate goes into the pen the player is facing or standing in, even with no animal in
+	// it yet to aim at. Anywhere else it fails and the crate is kept (#15).
+	if (!bDone && Action == EFarmToolAction::PlaceAnimal)
+	{
+		AAnimalPen* Pen = AAnimalPen::FindPenAt(GetWorld(), GetActorLocation() + GetActorForwardVector() * (InteractReach * 0.5f));
+		if (!Pen) Pen = AAnimalPen::FindPenAt(GetWorld(), GetActorLocation());
+		if (Pen && Pen != Target)
+		{
+			bDone = IFarmToolTarget::Execute_ApplyFarmTool(Pen, Action, this, Item);
+			Target = Pen;
+		}
 	}
 
 	if (!bDone)

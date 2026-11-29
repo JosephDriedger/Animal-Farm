@@ -1,0 +1,245 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Animals/AnimalPen.h"
+#include "Animals/FarmAnimal.h"
+#include "Character/PlayerCharacter.h"
+#include "Components/InventoryComponent.h"
+#include "Components/NeedIndicatorComponent.h"
+#include "Data/ItemDataAsset.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "UObject/Script.h"
+
+// Animals (#14), crates into pens (#15), feeding (#16) and wandering (#17). Run in a bare game
+// world that never begins play, so nothing moves by itself; the tests step it by hand.
+
+namespace AnimalTests
+{
+	struct FWorldScope
+	{
+		UWorld* World;
+		// The world never begins play, and actors ignore Blueprint-callable events (the
+		// IFarmToolTarget calls) until it does, unless this is on.
+		FEditorScriptExecutionGuard AllowEvents;
+		FWorldScope()
+		{
+			UWorld::InitializationValues Values;
+			Values.AllowAudioPlayback(false).CreatePhysicsScene(true).CreateNavigation(false).CreateAISystem(false);
+			World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
+			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+		}
+		~FWorldScope()
+		{
+			World->DestroyWorld(false);
+			GEngine->DestroyWorldContext(World);
+		}
+	};
+
+	UItemDataAsset* MakeItem(FName ID, EItemType Type)
+	{
+		UItemDataAsset* Item = NewObject<UItemDataAsset>();
+		Item->ItemData.ItemID = ID;
+		Item->ItemData.ItemType = Type;
+		Item->ItemData.MaxStackSize = 10;
+		return Item;
+	}
+
+	template <typename T>
+	T* Spawn(UWorld* World, const FVector& Location)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		return World->SpawnActor<T>(T::StaticClass(), Location, FRotator::ZeroRotator, Params);
+	}
+
+	bool Inside(const FBox2D& Area, float Margin, const FVector2D& Point)
+	{
+		return Point.X >= Area.Min.X + Margin - KINDA_SMALL_NUMBER && Point.X <= Area.Max.X - Margin + KINDA_SMALL_NUMBER
+			&& Point.Y >= Area.Min.Y + Margin - KINDA_SMALL_NUMBER && Point.Y <= Area.Max.Y - Margin + KINDA_SMALL_NUMBER;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAnimalWanderMathTest, "AnimalFarm.Animals.WanderMath",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmAnimalWanderMathTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	const FBox2D Area(FVector2D(-300.0f, -200.0f), FVector2D(300.0f, 200.0f));
+	FRandomStream Stream(1234);
+	bool bAllInside = true;
+	for (int32 Pick = 0; Pick < 500; ++Pick)
+	{
+		bAllInside &= Inside(Area, 50.0f, FarmAnimals::RandomPointInPen(Area, 50.0f, Stream));
+	}
+	TestTrue(TEXT("Every wander point keeps clear of the fence"), bAllInside);
+
+	TestEqual(TEXT("A point outside is pulled back in"), FarmAnimals::ClampToPen(FVector(900.0f, -900.0f, 30.0f), Area, 50.0f),
+		FVector(250.0f, -150.0f, 30.0f));
+	TestEqual(TEXT("A point inside stays put"), FarmAnimals::ClampToPen(FVector(10.0f, 20.0f, 0.0f), Area, 50.0f),
+		FVector(10.0f, 20.0f, 0.0f));
+
+	const FBox2D Tiny(FVector2D(0.0f, 0.0f), FVector2D(40.0f, 40.0f));
+	TestEqual(TEXT("A pen smaller than the margin keeps animals in its middle"),
+		FarmAnimals::ClampToPen(FVector(-100.0f, 100.0f, 0.0f), Tiny, 50.0f), FVector(20.0f, 20.0f, 0.0f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAnimalGrowthTest, "AnimalFarm.Animals.Growth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmAnimalGrowthTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	FWorldScope Scope;
+	AFarmAnimal* Sheep = Spawn<AFarmAnimal>(Scope.World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("The animal spawns"), Sheep)) return false;
+	UNeedIndicatorComponent* Needs = Sheep->FindComponentByClass<UNeedIndicatorComponent>();
+	if (!TestNotNull(TEXT("It has a need indicator"), Needs)) return false;
+
+	UItemDataAsset* Wheat = MakeItem(TEXT("Wheat"), EItemType::Crop);
+	UItemDataAsset* Carrot = MakeItem(TEXT("Carrot"), EItemType::Crop);
+	UItemDataAsset* Seeds = MakeItem(TEXT("WheatSeed"), EItemType::Seed);
+	UItemDataAsset* Wool = MakeItem(TEXT("Wool"), EItemType::AnimalProduct);
+	Sheep->DaysToGrow = 2;
+	Sheep->ProductItem = Wool;
+
+	// Baby and adult versions.
+	Sheep->SetStage(EAnimalStage::Baby);
+	TestEqual(TEXT("It starts as a baby"), Sheep->GetStage(), EAnimalStage::Baby);
+	TestEqual(TEXT("A baby is smaller"), (float)Sheep->GetActorScale3D().X, Sheep->BabyScale);
+	TestTrue(TEXT("The indicator tracks food only"), Needs->bTracksFood && !Needs->bTracksWater);
+	TestTrue(TEXT("A new animal is hungry"), Needs->NeedsFood());
+
+	// Food.
+	TestTrue(TEXT("With no food list it eats any crop"), Sheep->CanEat(Carrot));
+	TestFalse(TEXT("It does not eat seeds"), Sheep->CanEat(Seeds));
+	Sheep->AcceptedFood.Add(Wheat);
+	TestFalse(TEXT("With a food list it eats only that"), Sheep->CanEat(Carrot));
+	TestTrue(TEXT("Food matches by item ID too"), Sheep->CanEat(MakeItem(TEXT("Wheat"), EItemType::Crop)));
+
+	// Feeding (#16).
+	TestFalse(TEXT("The wrong food is refused"), Sheep->Feed(Carrot));
+	TestTrue(TEXT("The right food is eaten"), Sheep->Feed(Wheat));
+	TestFalse(TEXT("The indicator shows it fed"), Needs->NeedsFood());
+	TestFalse(TEXT("It eats once a day"), Sheep->Feed(Wheat));
+
+	// Growth.
+	Sheep->AdvanceDay();
+	TestEqual(TEXT("A fed day counts"), Sheep->GetDaysFed(), 1);
+	TestTrue(TEXT("It is hungry again the next day"), Needs->NeedsFood());
+	Sheep->AdvanceDay();
+	TestEqual(TEXT("A hungry day does not count"), Sheep->GetDaysFed(), 1);
+	TestEqual(TEXT("It is still a baby"), Sheep->GetStage(), EAnimalStage::Baby);
+	Sheep->Feed(Wheat);
+	Sheep->AdvanceDay();
+	TestEqual(TEXT("Enough fed days grow it up"), Sheep->GetStage(), EAnimalStage::Adult);
+	TestEqual(TEXT("An adult is full size"), (float)Sheep->GetActorScale3D().X, 1.0f);
+	TestFalse(TEXT("Growing up gives no product that day"), Sheep->HasProductReady());
+
+	// Adult product, collected through the player's empty hand (Harvest).
+	APlayerCharacter* Player = Spawn<APlayerCharacter>(Scope.World, FVector(0.0f, 500.0f, 0.0f));
+	if (!TestNotNull(TEXT("The player spawns"), Player)) return false;
+	TestFalse(TEXT("Nothing to collect yet"), Player->ApplyTool(EFarmToolAction::Harvest, nullptr, Sheep));
+	Sheep->Feed(Wheat);
+	Sheep->AdvanceDay();
+	TestTrue(TEXT("A fed adult has its product the next day"), Sheep->HasProductReady());
+	TestTrue(TEXT("Harvest collects it"), Player->ApplyTool(EFarmToolAction::Harvest, nullptr, Sheep));
+	TestEqual(TEXT("It lands in the inventory"), Player->InventoryComponent->GetQuantity(Wool), 1);
+	TestFalse(TEXT("And only once"), Sheep->HasProductReady());
+
+	// Feeding through the player uses up the food.
+	Player->InventoryComponent->AddItems(Wheat, 2);
+	Player->InventoryComponent->SelectSlot(1); // The wool is in slot 0.
+	TestTrue(TEXT("The player feeds it"), Player->ApplyTool(EFarmToolAction::Feed, Wheat, Sheep));
+	TestEqual(TEXT("One wheat is used"), Player->InventoryComponent->GetQuantity(Wheat), 1);
+	TestFalse(TEXT("A fed animal turns more away"), Player->ApplyTool(EFarmToolAction::Feed, Wheat, Sheep));
+	TestEqual(TEXT("And the food is kept"), Player->InventoryComponent->GetQuantity(Wheat), 1);
+
+	// The day command reaches every animal.
+	AFarmAnimal::AdvanceDayForAll(Scope.World);
+	TestFalse(TEXT("Farm.NextDay starts a new day"), Sheep->IsFedToday());
+
+	Player->Destroy();
+	Sheep->Destroy();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAnimalPenTest, "AnimalFarm.Animals.Pen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmAnimalPenTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	FWorldScope Scope;
+	AAnimalPen* Pen = Spawn<AAnimalPen>(Scope.World, FVector(1000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("The pen spawns"), Pen)) return false;
+	Pen->SetHalfSize(FVector2D(300.0f, 200.0f));
+	Pen->Capacity = 2;
+	TestTrue(TEXT("The pen contains its middle"), Pen->ContainsPoint(FVector(1000.0f, 0.0f, 0.0f)));
+	TestFalse(TEXT("And not past its fence"), Pen->ContainsPoint(FVector(1350.0f, 0.0f, 0.0f)));
+	TestEqual(TEXT("It is found by position"), AAnimalPen::FindPenAt(Scope.World, FVector(1100.0f, 50.0f, 0.0f)), Pen);
+
+	UItemDataAsset* Crate = MakeItem(TEXT("SheepCrate"), EItemType::AnimalCrate);
+	UItemDataAsset* Seeds = MakeItem(TEXT("WheatSeed"), EItemType::Seed);
+	TestFalse(TEXT("Only crates go in a pen"), Pen->CanTakeCrate(Seeds));
+
+	// A crate used away from any pen does nothing and is kept (#15).
+	APlayerCharacter* Player = Spawn<APlayerCharacter>(Scope.World, FVector(-2000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("The player spawns"), Player)) return false;
+	Player->InventoryComponent->AddItems(Crate, 3);
+	Player->InventoryComponent->SelectSlot(0);
+	TestFalse(TEXT("A crate outside a pen fails"), Player->UseTool());
+	TestEqual(TEXT("The crate is kept"), Player->InventoryComponent->GetQuantity(Crate), 3);
+
+	// Facing into the pen, the crate becomes a baby animal inside it.
+	Player->SetActorLocation(FVector(650.0f, 0.0f, 0.0f));
+	TestTrue(TEXT("A crate used facing the pen places an animal"), Player->UseTool());
+	TestEqual(TEXT("The crate is used up"), Player->InventoryComponent->GetQuantity(Crate), 2);
+	TArray<AFarmAnimal*> Animals = Pen->GetAnimals();
+	if (!TestEqual(TEXT("The pen has one animal"), Animals.Num(), 1)) return false;
+	AFarmAnimal* Sheep = Animals[0];
+	TestEqual(TEXT("It arrives as a baby"), Sheep->GetStage(), EAnimalStage::Baby);
+	TestEqual(TEXT("It knows its pen"), Sheep->GetPen(), Pen);
+	TestTrue(TEXT("It is inside the fence"), Pen->ContainsPoint(Sheep->GetActorLocation()));
+
+	// Standing in the pen works too; then it is full.
+	Player->SetActorLocation(FVector(1000.0f, 0.0f, 0.0f));
+	TestTrue(TEXT("A crate used inside the pen places an animal"), Player->UseTool());
+	TestTrue(TEXT("Two animals fill it"), Pen->IsFull());
+	TestFalse(TEXT("A full pen takes no more"), Player->UseTool());
+	TestEqual(TEXT("And keeps the crate"), Player->InventoryComponent->GetQuantity(Crate), 1);
+
+	// Wandering stays inside the fence (#17).
+	Sheep->WanderSeed = 7;
+	bool bGoalsInside = true;
+	for (int32 Step = 0; Step < 200; ++Step)
+	{
+		Sheep->TickWander(0.5f);
+		if (Sheep->HasWanderGoal()) bGoalsInside &= Pen->ContainsPoint(Sheep->GetWanderGoal());
+	}
+	TestTrue(TEXT("Every wander goal is in the pen"), bGoalsInside);
+	Sheep->SetActorLocation(FVector(3000.0f, 3000.0f, Sheep->GetActorLocation().Z));
+	Sheep->TickWander(0.1f);
+	TestTrue(TEXT("An animal pushed out is pulled back in"), Pen->ContainsPoint(Sheep->GetActorLocation()));
+
+	// Shrinking the pen pulls its animals in with it.
+	Pen->SetHalfSize(FVector2D(100.0f, 100.0f));
+	bool bAllInside = true;
+	for (AFarmAnimal* Animal : Pen->GetAnimals()) bAllInside &= Pen->ContainsPoint(Animal->GetActorLocation());
+	TestTrue(TEXT("After resizing every animal is inside"), bAllInside);
+
+	// Feeding the pen feeds a hungry animal.
+	UItemDataAsset* Wheat = MakeItem(TEXT("Wheat"), EItemType::Crop);
+	TestTrue(TEXT("Feeding the pen feeds one animal"), IFarmToolTarget::Execute_ApplyFarmTool(Pen, EFarmToolAction::Feed, Player, Wheat));
+	TestTrue(TEXT("And again for the other"), IFarmToolTarget::Execute_ApplyFarmTool(Pen, EFarmToolAction::Feed, Player, Wheat));
+	TestFalse(TEXT("Then everyone has eaten"), IFarmToolTarget::Execute_ApplyFarmTool(Pen, EFarmToolAction::Feed, Player, Wheat));
+
+	for (AFarmAnimal* Animal : Pen->GetAnimals()) Animal->Destroy();
+	Player->Destroy();
+	Pen->Destroy();
+	return true;
+}
+
+#endif

@@ -1,4 +1,4 @@
-"""Compile existing player, input-controller, game-mode and HUD Blueprints in memory.
+"""Compile existing player, input-controller, game-mode, HUD and animal Blueprints in memory.
 
 Use the PythonScript commandlet with PythonScriptPlugin and
 EditorScriptingUtilities enabled. This script does not save assets.
@@ -10,6 +10,8 @@ paths = [
     '/Game/_Main/Blueprints/BP_AnimalFarmPlayerController',
     '/Game/_Main/Blueprints/BP_AnimalFarmGameMode',
     '/Game/_Main/UI/WBP_MainHUD',
+    '/Game/_Main/Blueprints/Animals/BP_Sheep',
+    '/Game/_Main/Blueprints/Animals/BP_AnimalPen',
 ]
 for path in paths:
     blueprint = unreal.load_asset(path)
@@ -17,7 +19,7 @@ for path in paths:
     unreal.BlueprintEditorLibrary.compile_blueprint(blueprint)
     # Compile errors also fail the commandlet through the engine error count.
     unreal.log('INVENTORY_BLUEPRINT_COMPILED: ' + path)
-unreal.log('INVENTORY_BLUEPRINTS_VALIDATED: four existing Blueprints compiled in memory')
+unreal.log('INVENTORY_BLUEPRINTS_VALIDATED: %d existing Blueprints compiled in memory' % len(paths))
 
 # Guard the native inventory keys against existing Enhanced Input bindings.
 for name in ('IMC_DefaultActions', 'IMC_GroundMovement'):
