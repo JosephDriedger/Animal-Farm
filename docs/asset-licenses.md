@@ -19,13 +19,14 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 | Unreal Engine content (`/Engine`, engine plugins) | [Unreal Engine EULA](https://www.unrealengine.com/eula) | Use in products made with Unreal Engine | Same as FAB: don't ship it outside an Unreal build. |
 | [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | Adobe General Terms (Mixamo FAQ) | Royalty-free use of characters and animations in games, personal and commercial | Don't redistribute the raw characters or animations on their own. |
 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (e.g. Quaternius, Kenney) | Public domain dedication | Anything, including redistribution. No credit needed | Keep the pack's `License.txt` next to the raw files in `Art/ThirdParty/`. Credit is welcome but optional. |
+| [SIL Open Font License 1.1](https://openfontlicense.org) (e.g. Google Fonts) | OFL 1.1 | Use, embed and ship fonts in a game, including commercial | Keep `OFL.txt` next to the font files. A font with a Reserved Font Name must be renamed if modified. Don't sell the font on its own. |
 | Made by the team | Project license ([LICENSE](../LICENSE)) | Anything | Keep the source file (SVG, PNG, CSV) in the repo. |
 
 ## Assets
 
 | Asset(s) | Path | Source | License | Status |
 | --- | --- | --- | --- | --- |
-| Item icons (12): Barn/FeedTrough/Sprinkler blueprints, Hoe, Sheep, SheepCrate, Stone, WateringCan, Wheat, WheatSeed, Wood, Wool | `Content/_Main/UI/Icons/T_Icon_*`, sources in `Art/Icons/*.svg`, `*.png` | Drawn for this project (JosephDriedger) | Ours | Pass |
+| Item icons (13): Barn/FeedTrough/Sprinkler/FarmhandWorkstation blueprints, Hoe, Sheep, SheepCrate, Stone, WateringCan, Wheat, WheatSeed, Wood, Wool | `Content/_Main/UI/Icons/T_Icon_*`, sources in `Art/Icons/*.svg`, `*.png` | Drawn for this project (JosephDriedger) | Ours | Pass |
 | Hero meshes `SK_XBot`, `SK_YBot`, skeleton `SKL_Bot`, physics `PHYS_Bot`, materials `MI_Alpha_*`, `MI_Beta_*` | `Content/_Main/Character/Hero/` | Mixamo X Bot and Y Bot, brought in with the lecture tutorial | Mixamo | Pass |
 | Hero animations `Anim_Idle`, `Anim_Walking`, `Anim_WalkBack`, `Anim_StrafeLeft`, `Anim_StrafeRight`, `Anim_Floating`, blend space `BS_GroundLocomotion`, `ABP_Bot` | `Content/_Main/Character/Hero/Animations/` | Mixamo animations, assembled in the lecture tutorial | Mixamo | Pass. `Anim_Floating` is from the removed flying mechanic and can go when #21 adds the farm animations. |
 | Item data `DT_Items`, `DA_*` item assets | `Content/_Main/Data/` | Made for this project | Ours | Pass |
@@ -38,6 +39,8 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 | Farming and NPC clips (chop, watering, plant, harvest, chest open, folded-arms idle, nod), the library mesh and skeleton, IK rigs and retargeter (#86) | `Content/_Main/Character/UAL2/`, `Content/_Main/Character/Hero/Animations/Farm/`, `Content/_Main/Character/Retarget/`, raw file `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` | [Universal Animation Library 2 (Standard) by Quaternius](https://quaternius.itch.io/universal-animation-library-2) | CC0 1.0 (`License.txt` kept) | Pass |
 | Shopkeeper: `SKM_Farmer_male` with skeleton and materials, `SM_Hat`, `T_Animalstextures`, 10 clips (idle, wave, hoe, rake, shovel, grab, walk, run) (#86) | `Content/_Main/Character/Farmer/`, raw files `Art/ThirdParty/Fab/AnimatedFarmer/` | [Animated Farmer - 3D LOW POLY Cubic by Ursa.Animation](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (free) | Fab Standard License | Pass. Keep the repo private; don't share the raw FBX files. |
 | Pen fences and props: `Fence_spaces`, `Fence_post` (used), plus the pack's other fences, crate, tools, stones and grass, `Farm_objects_material` and textures (#86) | `Content/_Main/Environment/FarmProps/`, raw files `Art/ThirdParty/Fab/StylizedFarmObjects/` | [Stylized farm objects (mobile game-ready) by LOLIPOP](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01) (free) | CC-BY 4.0 | Pass. Credited in the README. |
+| UI kit: `T_UI_panel_brown`, `T_UI_panel_brown_dark`, `T_UI_button_brown`, `T_UI_banner_classic_curtain`, `T_UI_round_brown`, `T_UI_scrollbar_brown`, `T_UI_progress_green` (#89) | `Content/_Main/UI/Kit/`, raw files `Art/ThirdParty/Kenney/UIPackAdventure/` | [UI Pack - Adventure by Kenney](https://kenney.nl/assets/ui-pack-adventure) | CC0 1.0 (`License.txt` kept) | Pass |
+| Font faces `Fredoka_Regular`, `Fredoka_SemiBold` (#89) | `Content/_Main/UI/Fonts/`, raw files `Art/ThirdParty/Fonts/Fredoka/` | [Fredoka on Google Fonts](https://github.com/google/fonts/tree/main/ofl/fredoka), fixed weights made from the variable font | SIL OFL 1.1 (`OFL.txt` kept; credited in the README) | Pass |
 | Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
 
 ## Removed
