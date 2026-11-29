@@ -39,7 +39,7 @@ Build `AnimalFarmEditor`, then run the automation tests as in `docs/inventory.md
 
 ## Shop screen (#49)
 
-Interacting with an `AShopStall` (placeholder counter; uses `DA_ItemCatalog` by default) opens the shop screen. Any other actor with a `UShopComponent`, such as the shopkeeper NPC (#18), can open it with `APlayerCharacter::OpenShop(Shop)`.
+Interacting with an `AShopStall` (a counter that uses `DA_ItemCatalog` by default) opens the shop screen. If the stall's `Shopkeeper` is set, it goes through the shopkeeper instead (see [shopkeeper.md](shopkeeper.md)). Any other actor with a `UShopComponent` can open it with `APlayerCharacter::OpenShop(Shop)`.
 
 - **Buy** tab: everything the shop sells, with price each and how many you own. "Buy 1" and "Buy 10" (or up to the stack size) are disabled when you can't afford them or don't have room.
 - **Sell** tab: crops, grown animals and animal products you're carrying, with "Sell 1" and "Sell all".

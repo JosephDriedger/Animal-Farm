@@ -85,8 +85,13 @@ TSharedRef<SWidget> UShopWidget::RebuildWidget()
 	// Header: title and tagline on the left, the player's money on the right.
 	UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
 	UVerticalBox* TitleBlock = WidgetTree->ConstructWidget<UVerticalBox>();
-	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "Title", "Shop"), 26.0f, true));
-	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "Tagline", "Seeds, supplies and building blueprints"), 12.0f, false, FarmUI::Colors::Muted));
+	// A shopkeeper names the shop and says a line (#19); a bare stall shows the defaults.
+	const FText Title = Shop && !Shop->ShopTitle.IsEmpty() ? Shop->ShopTitle : NSLOCTEXT("Shop", "Title", "Shop");
+	const FText Tagline = Shop && !Shop->Greeting.IsEmpty()
+		? FText::Format(NSLOCTEXT("Shop", "Greeting", "\"{0}\""), Shop->Greeting)
+		: NSLOCTEXT("Shop", "Tagline", "Seeds, supplies and building blueprints");
+	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Title, 26.0f, true));
+	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Tagline, 12.0f, false, FarmUI::Colors::Muted));
 	Header->AddChildToHorizontalBox(TitleBlock)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UTextBlock* Amount = nullptr;
 	UWidget* Pill = FarmUI::MakeMoneyPill(WidgetTree, Amount, 18.0f);
