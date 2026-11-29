@@ -1,0 +1,53 @@
+# Asset sources and licenses (#7)
+
+Every asset that ships with Animal Farm, where it came from, and whether its license lets us use it. Add a row whenever you import something from outside the project, **before** you commit it.
+
+Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`, plus every engine and plugin asset those reference (found with the asset registry).
+
+## Summary
+
+- **Free CC0 packs from Quaternius** (sheep, farming animations) arrive with #86 and are listed below.
+- **Two free Fab listings arrive with #86:** the Animated Farmer (Fab Standard License) for the shopkeeper, and Stylized farm objects (CC-BY, credited in the README) for the pen fences. Both were suggested by Quinn and added to Joseph's Fab library. The repo is private, as the Standard License requires.
+- All other content is ours, Epic engine content, or Mixamo. All of it passes.
+- The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
+
+## Rules we check against
+
+| Source | License | What it allows | What to watch |
+| --- | --- | --- | --- |
+| [FAB](https://www.fab.com/eula) (Standard License) | FAB Standard License | Use in any Unreal Engine project, including commercial | Don't redistribute the source files on their own: keep the repo private, and don't put pack files in a public download. Read each listing in case it uses a different license (some are CC-BY and need credit). |
+| Unreal Engine content (`/Engine`, engine plugins) | [Unreal Engine EULA](https://www.unrealengine.com/eula) | Use in products made with Unreal Engine | Same as FAB: don't ship it outside an Unreal build. |
+| [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | Adobe General Terms (Mixamo FAQ) | Royalty-free use of characters and animations in games, personal and commercial | Don't redistribute the raw characters or animations on their own. |
+| [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (e.g. Quaternius, Kenney) | Public domain dedication | Anything, including redistribution. No credit needed | Keep the pack's `License.txt` next to the raw files in `Art/ThirdParty/`. Credit is welcome but optional. |
+| Made by the team | Project license ([LICENSE](../LICENSE)) | Anything | Keep the source file (SVG, PNG, CSV) in the repo. |
+
+## Assets
+
+| Asset(s) | Path | Source | License | Status |
+| --- | --- | --- | --- | --- |
+| Item icons (12): Barn/FeedTrough/Sprinkler blueprints, Hoe, Sheep, SheepCrate, Stone, WateringCan, Wheat, WheatSeed, Wood, Wool | `Content/_Main/UI/Icons/T_Icon_*`, sources in `Art/Icons/*.svg`, `*.png` | Drawn for this project (JosephDriedger) | Ours | Pass |
+| Hero meshes `SK_XBot`, `SK_YBot`, skeleton `SKL_Bot`, physics `PHYS_Bot`, materials `MI_Alpha_*`, `MI_Beta_*` | `Content/_Main/Character/Hero/` | Mixamo X Bot and Y Bot, brought in with the lecture tutorial | Mixamo | Pass |
+| Hero animations `Anim_Idle`, `Anim_Walking`, `Anim_WalkBack`, `Anim_StrafeLeft`, `Anim_StrafeRight`, `Anim_Floating`, blend space `BS_GroundLocomotion`, `ABP_Bot` | `Content/_Main/Character/Hero/Animations/` | Mixamo animations, assembled in the lecture tutorial | Mixamo | Pass. `Anim_Floating` is from the removed flying mechanic and can go when #21 adds the farm animations. |
+| Item data `DT_Items`, `DA_*` item assets | `Content/_Main/Data/` | Made for this project | Ours | Pass |
+| Blueprints `BP_PlayerCharacter`, `BP_AnimalFarmGameMode`, `BP_AnimalFarmPlayerController`, `BP_TileGrid`, `WBP_MainHUD` | `Content/_Main/` | Made for this project | Ours | Pass |
+| Input actions and mapping contexts | `Content/_Main/Input/` | Made for this project | Ours | Pass |
+| Level `Lvl_Main` | `Content/Lvl_Main.umap` | Made for this project | Ours | Pass |
+| Basic shapes (`Cube`, `Sphere`, `BasicShapeMaterial`), `WorldGridMaterial`, `DefaultTexture`, `BasicTemplateMaterial`, `m_SimpleVolumetricCloud_Inst`, `TutorialAnimationBlueprint` | `/Engine/...` | Unreal Engine 5.8 | UE EULA | Pass |
+| ACL compression settings, `FBXLegacyPhongSurfaceMaterial` | `/ACLPlugin`, `/InterchangeAssets` (engine plugins) | Unreal Engine 5.8 | UE EULA | Pass |
+| Sheep model `Sheep` with its skeleton, materials and clips `SheepArmature_Idle`, `SheepArmature_Jump` (#86) | `Content/_Main/Character/Animals/Sheep/`, raw file `Art/ThirdParty/Quaternius/FarmAnimals/Sheep.fbx` | [Farm Animals pack by Quaternius](https://opengameart.org/content/lowpoly-animated-farm-animal-pack) | CC0 1.0 (`License.txt` kept) | Pass |
+| Farming and NPC clips (chop, watering, plant, harvest, chest open, folded-arms idle, nod), the library mesh and skeleton, IK rigs and retargeter (#86) | `Content/_Main/Character/UAL2/`, `Content/_Main/Character/Hero/Animations/Farm/`, `Content/_Main/Character/Retarget/`, raw file `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` | [Universal Animation Library 2 (Standard) by Quaternius](https://quaternius.itch.io/universal-animation-library-2) | CC0 1.0 (`License.txt` kept) | Pass |
+| Shopkeeper: `SKM_Farmer_male` with skeleton and materials, `SM_Hat`, `T_Animalstextures`, 10 clips (idle, wave, hoe, rake, shovel, grab, walk, run) (#86) | `Content/_Main/Character/Farmer/`, raw files `Art/ThirdParty/Fab/AnimatedFarmer/` | [Animated Farmer - 3D LOW POLY Cubic by Ursa.Animation](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (free) | Fab Standard License | Pass. Keep the repo private; don't share the raw FBX files. |
+| Pen fences and props: `Fence_spaces`, `Fence_post` (used), plus the pack's other fences, crate, tools, stones and grass, `Farm_objects_material` and textures (#86) | `Content/_Main/Environment/FarmProps/`, raw files `Art/ThirdParty/Fab/StylizedFarmObjects/` | [Stylized farm objects (mobile game-ready) by LOLIPOP](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01) (free) | CC-BY 4.0 | Pass. Credited in the README. |
+| Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
+
+## Removed
+
+These came from the Lecture8552 tutorial. They had no recorded source, nothing in the project referenced them, and their C++ classes had already been deleted (#77), so they were removed rather than checked:
+
+`BP_Cat`, `BP_Crate`, `BP_EnergyPond`, `BP_Safe`, `BP_Shrine`, `BP_ThermalDraft1`, `BP_ThermalDraft2`, `T_Potion_128`, `T_Trophy_128`.
+
+## Adding an asset
+
+1. Check the license on the listing page before downloading.
+2. Add a row above: asset, path, source (a link to the listing), license, status.
+3. If it needs credit (CC-BY and similar), also credit it in the README.
