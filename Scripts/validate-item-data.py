@@ -51,7 +51,7 @@ for actual in rows:
     assert actual["ItemID"] == wanted["ItemID"] == actual["Name"]
     for prop in ("DisplayName", "Description", "ItemType"):
         assert source_text(actual[prop]) == source_text(wanted[prop]), (actual["Name"], prop)
-    for prop in ("BuyPrice", "SellPrice", "MaxStackSize"):
+    for prop in ("BuyPrice", "SellPrice", "MaxStackSize", "UnlockTilesCleared", "UnlockMoneyEarned"):
         assert actual[prop] == int(wanted[prop]), (actual["Name"], prop)
     assert object_path(wanted["Icon"]) == object_path(actual["Icon"])
     assert isinstance(unreal.load_asset(object_path(wanted["Icon"])), unreal.Texture2D)

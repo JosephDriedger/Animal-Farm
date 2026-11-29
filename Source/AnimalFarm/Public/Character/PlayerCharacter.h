@@ -15,6 +15,7 @@ class UPrimitiveComponent;
 class UBuildModeComponent;
 class UCurrencyComponent;
 class UFarmMenuSubsystem;
+class UFarmProgressComponent;
 class UFirstDayGuideComponent;
 class UInventoryComponent;
 class UShopComponent;
@@ -107,6 +108,10 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UFirstDayGuideComponent> GuideComponent;
+
+	// Land cleared and money earned, which unlock building blueprints in the shop (#50).
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UFarmProgressComponent> ProgressComponent;
 
 protected:
 	
