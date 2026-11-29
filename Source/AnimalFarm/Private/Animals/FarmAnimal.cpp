@@ -293,3 +293,8 @@ FRandomStream& AFarmAnimal::Stream()
 	}
 	return WanderStream;
 }
+
+AActor* AFarmAnimal::GetHarvestPlot_Implementation() const
+{
+	return Pen.Get();
+}

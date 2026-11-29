@@ -11,3 +11,4 @@ Stone,Stone,Stone,Building material collected when clearing land.,BuildingMateri
 BarnBlueprint,BarnBlueprint,Barn Blueprint,A blueprint for a storage building.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_BarnBlueprint.T_Icon_BarnBlueprint,150,0,1,25,300
 FeedTroughBlueprint,FeedTroughBlueprint,Feed Trough Blueprint,A blueprint for automated animal feeding.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FeedTroughBlueprint.T_Icon_FeedTroughBlueprint,75,0,1,0,100
 SprinklerBlueprint,SprinklerBlueprint,Sprinkler Blueprint,A blueprint for automated crop watering.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_SprinklerBlueprint.T_Icon_SprinklerBlueprint,75,0,1,12,0
+FarmhandWorkstationBlueprint,FarmhandWorkstationBlueprint,Farmhand Workstation Blueprint,A tool crate that brings a farmhand to harvest the plots beside it.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FarmhandWorkstationBlueprint.T_Icon_FarmhandWorkstationBlueprint,250,0,1,0,0
