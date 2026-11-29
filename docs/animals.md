@@ -54,7 +54,7 @@ The pen is a rectangle, aligned with the grid. Its origin sits on the ground in 
 | `DefaultAnimalClass` | The animal used for a crate that isn't listed. |
 | `FenceMargin` | How far animals stay from the fence. |
 
-The fence rails are placeholders with no collision. The pen keeps its animals inside by itself, and the player can step over the rails.
+The fence is the wooden panel and post from **Stylized farm objects** (LOLIPOP on Fab, CC-BY: credit required). Each side is filled with whole panels, stretched slightly to fit, with a post at each corner, at `FenceHeightScale` (0.6, about 85 cm) so the camera sees in. The fence has no collision: the pen keeps its animals inside by itself, and the player can step over it. Change `FenceMesh`, `PostMesh` and `FenceHeightScale` on `BP_AnimalPen`.
 
 The placement system (#28) should spawn an `AAnimalPen` (or a Blueprint of one) for each animal-pen plot and call `SetHalfSize` with the plot's size.
 

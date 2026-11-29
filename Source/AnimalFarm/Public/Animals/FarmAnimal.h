@@ -9,6 +9,8 @@ class AAnimalPen;
 class UInventoryComponent;
 class UItemDataAsset;
 class UNeedIndicatorComponent;
+class UProceduralMotionComponent;
+class UAnimSequenceBase;
 class UStaticMeshComponent;
 class USkeletalMesh;
 
@@ -107,6 +109,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal|Look")
 	TObjectPtr<USkeletalMesh> AdultMesh;
 
+	// Looped on the mesh while standing still and while walking (#22). With neither set, the
+	// mesh (or placeholder) gets the procedural motion instead.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal|Look")
+	TObjectPtr<UAnimSequenceBase> IdleAnimation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal|Look")
+	TObjectPtr<UAnimSequenceBase> MoveAnimation;
+
+	// The animation playing now: IdleAnimation, MoveAnimation, or null.
+	UFUNCTION(BlueprintPure, Category = "Animal|Look")
+	UAnimSequenceBase* GetCurrentAnimation() const { return CurrentAnimation; }
+
+	// Picks the idle or move animation for Speed (cm/s). Tick calls this; exposed for tests.
+	void UpdateAnimation(float Speed);
+
 	// --- Pen and wandering (#15, #17). ---
 
 	UFUNCTION(BlueprintPure, Category = "Animal")
@@ -147,6 +164,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UNeedIndicatorComponent> NeedIndicator;
 
+	// Idle breathing and a hop while walking, on whichever body is showing (#22).
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMotionComponent> Motion;
+
 	// A plain shape so the animal shows up before it has a mesh. Hidden once it has one.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> PlaceholderBody;
@@ -168,6 +189,9 @@ private:
 
 	FRandomStream WanderStream;
 	bool bStreamSeeded = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequenceBase> CurrentAnimation;
 	bool bHasGoal = false;
 	FVector WanderGoal = FVector::ZeroVector;
 	float IdleLeft = 0.0f;

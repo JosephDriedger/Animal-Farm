@@ -3,7 +3,7 @@
 #include "Animals/FarmAnimal.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -12,9 +12,21 @@
 
 namespace
 {
-	constexpr int32 FenceSides = 4;
-	constexpr float RailHeight = 40.0f;
-	constexpr float RailThickness = 10.0f;
+	UInstancedStaticMeshComponent* MakeFenceParts(AActor* Owner, USceneComponent* Parent, const TCHAR* Name)
+	{
+		UInstancedStaticMeshComponent* Parts = Owner->CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+		Parts->SetupAttachment(Parent);
+		Parts->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Parts->SetGenerateOverlapEvents(false);
+		Parts->CanCharacterStepUpOn = ECB_No;
+		return Parts;
+	}
+
+	// Number of panels of PanelLength that best fill Length.
+	int32 PanelsFor(float Length, float PanelLength)
+	{
+		return FMath::Max(1, FMath::RoundToInt(Length / FMath::Max(PanelLength, 1.0f)));
+	}
 }
 
 AAnimalPen::AAnimalPen()
@@ -23,19 +35,19 @@ AAnimalPen::AAnimalPen()
 	DefaultAnimalClass = AFarmAnimal::StaticClass();
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	FenceSegments = MakeFenceParts(this, RootComponent, TEXT("FenceSegments"));
+	FencePosts = MakeFenceParts(this, RootComponent, TEXT("FencePosts"));
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> RailMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	for (int32 Side = 0; Side < FenceSides; ++Side)
-	{
-		UStaticMeshComponent* Rail = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Fence%d"), Side));
-		Rail->SetupAttachment(RootComponent);
-		Rail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Rail->SetGenerateOverlapEvents(false);
-		Rail->CanCharacterStepUpOn = ECB_No;
-		if (RailMesh.Succeeded()) Rail->SetStaticMesh(RailMesh.Object);
-		Fences.Add(Rail);
-	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Panel(TEXT("/Game/_Main/Environment/FarmProps/Fence_spaces.Fence_spaces"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Post(TEXT("/Game/_Main/Environment/FarmProps/Fence_post.Fence_post"));
+	if (Panel.Succeeded()) FenceMesh = Panel.Object;
+	if (Post.Succeeded()) PostMesh = Post.Object;
 	LayoutFences();
+}
+
+int32 AAnimalPen::GetFencePanelCount() const
+{
+	return FenceSegments ? FenceSegments->GetInstanceCount() : 0;
 }
 
 void AAnimalPen::OnConstruction(const FTransform& Transform)
@@ -54,17 +66,49 @@ void AAnimalPen::SetHalfSize(FVector2D InHalfSize)
 
 void AAnimalPen::LayoutFences()
 {
-	// The engine cube is 100 units across and centred on its origin.
-	const float Z = RailHeight * 0.5f;
-	const FVector Along(RailThickness / 100.0f, HalfSize.Y / 50.0f, RailHeight / 100.0f);
-	const FVector Across(HalfSize.X / 50.0f, RailThickness / 100.0f, RailHeight / 100.0f);
-	const FVector Locations[FenceSides] = {
-		FVector(HalfSize.X, 0.0f, Z), FVector(-HalfSize.X, 0.0f, Z), FVector(0.0f, HalfSize.Y, Z), FVector(0.0f, -HalfSize.Y, Z)};
-	for (int32 Side = 0; Side < Fences.Num() && Side < FenceSides; ++Side)
+	if (!FenceSegments || !FencePosts) return;
+	FenceSegments->ClearInstances();
+	FencePosts->ClearInstances();
+	FenceSegments->SetStaticMesh(FenceMesh);
+	FencePosts->SetStaticMesh(PostMesh);
+
+	if (FenceMesh)
 	{
-		if (!Fences[Side]) continue;
-		Fences[Side]->SetRelativeLocation(Locations[Side]);
-		Fences[Side]->SetRelativeScale3D(Side < 2 ? Along : Across);
+		// The panel runs along its X axis. Centre each panel on its slot whatever its pivot.
+		const FBox Bounds = FenceMesh->GetBoundingBox();
+		const float PanelLength = Bounds.GetSize().X;
+		const FVector MeshPivot(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Min.Z);
+
+		struct FSide { FVector Start; FVector Dir; float Length; float Yaw; };
+		const FSide Sides[] = {
+			{FVector(-HalfSize.X, -HalfSize.Y, 0.0f), FVector::XAxisVector, HalfSize.X * 2.0f, 0.0f},
+			{FVector(-HalfSize.X, HalfSize.Y, 0.0f), FVector::XAxisVector, HalfSize.X * 2.0f, 0.0f},
+			{FVector(-HalfSize.X, -HalfSize.Y, 0.0f), FVector::YAxisVector, HalfSize.Y * 2.0f, 90.0f},
+			{FVector(HalfSize.X, -HalfSize.Y, 0.0f), FVector::YAxisVector, HalfSize.Y * 2.0f, 90.0f}};
+		for (const FSide& Side : Sides)
+		{
+			const int32 Count = PanelsFor(Side.Length, PanelLength);
+			const float Stretch = Side.Length / (Count * PanelLength);
+			const FVector Scale(Stretch, 1.0f, FenceHeightScale);
+			const FRotator Rotation(0.0f, Side.Yaw, 0.0f);
+			for (int32 Panel = 0; Panel < Count; ++Panel)
+			{
+				const FVector Centre = Side.Start + Side.Dir * (Side.Length * (Panel + 0.5f) / Count);
+				const FVector Location = Centre - Rotation.RotateVector(MeshPivot * Scale);
+				FenceSegments->AddInstance(FTransform(Rotation, Location, Scale));
+			}
+		}
+	}
+	if (PostMesh)
+	{
+		const FBox Bounds = PostMesh->GetBoundingBox();
+		const FVector MeshPivot(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Min.Z);
+		const FVector Scale(FenceHeightScale);
+		for (const FVector2D Corner : {FVector2D(-1, -1), FVector2D(1, -1), FVector2D(-1, 1), FVector2D(1, 1)})
+		{
+			const FVector Location(Corner.X * HalfSize.X, Corner.Y * HalfSize.Y, 0.0f);
+			FencePosts->AddInstance(FTransform(FRotator::ZeroRotator, Location - MeshPivot * Scale, Scale));
+		}
 	}
 }
 

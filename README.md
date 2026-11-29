@@ -50,3 +50,11 @@ Status: active | handed back (link merged PR or replacement handoff)
 3. The owner chooses the base revision, then opens that revision in Unreal and manually reapplies the other change. Blueprint Diff can help compare Blueprints, but it does not remove the need to choose and verify the final saved package. For maps, reapply placements and related external actor/object packages together.
 4. Stage only the agreed result, finish the merge, and reopen the affected map/Blueprints. Compile affected Blueprints, check references and redirectors, and run the relevant play-in-editor flow. Have the other contributor confirm their intended change survived before merging the PR.
 5. For text files, resolve the conflict normally and review both changes. Recheck asset ownership after syncing so the same binary conflict does not recur.
+
+## Credits
+
+- "Stylized farm objects (mobile game-ready)" by LOLIPOP, from [Fab](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Used for the animal pen fences.
+- "Animated Farmer - 3D LOW POLY Cubic" by Ursa.Animation, from [Fab](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (Fab Standard License). Used for the player and the shopkeeper.
+- Sheep and farming animations by [Quaternius](https://quaternius.com) (CC0).
+
+Full source and licence list: `docs/asset-licenses.md`.

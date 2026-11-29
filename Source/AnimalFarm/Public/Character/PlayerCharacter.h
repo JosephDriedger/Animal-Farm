@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "BaseCharacter.h"
+#include "Engine/TimerHandle.h"
 #include "Interactable/FarmToolTarget.h"
 #include "PlayerCharacter.generated.h"
 
@@ -196,6 +197,41 @@ public:
 	// Lets a test or a level hand the player its grid instead of the first one in the level.
 	void SetTileGrid(ATileGrid* InGrid) { Grid = InGrid; }
 
+	// Animation for each tool action (#21), played once on ActionSlot over the walk and idle
+	// after the action succeeds. Swing for the hoe, watering can and seeds; reach for feeding,
+	// harvesting and placing animals.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TMap<EFarmToolAction, TObjectPtr<UAnimSequenceBase>> ActionAnimations;
+
+	// Played when pressing E on something: storage, the shop, the shopkeeper, a pickup.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> InteractAnimation;
+
+	// The Farmer's hat, on the hat bone of his skeleton.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Hat;
+
+	// The slot in the animation Blueprint that action animations play on.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	FName ActionSlot = TEXT("DefaultSlot");
+
+	// Speed-up for action animations. The library clips are paced for cutscenes (watering
+	// runs almost 4 s), so they play faster in game.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.1"))
+	float ActionAnimationRate = 1.6f;
+
+	// Ignore movement input while an action animation plays.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	bool bHoldStillDuringAction = true;
+
+	UFUNCTION(BlueprintPure, Category = "Animation")
+	bool IsActionInProgress() const { return bActionInProgress; }
+
+	// Plays Animation on ActionSlot. Returns false if there is nothing to play or the mesh has
+	// no animation Blueprint running.
+	UFUNCTION(BlueprintCallable, Category = "Animation")
+	bool PlayActionAnimation(UAnimSequenceBase* Animation);
+
 protected:
 	void Move(const FInputActionValue& Value);
 
@@ -219,6 +255,9 @@ private:
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> HighlightedPrimitives;
 
 	float TargetZoom = 1100.0f;
+
+	bool bActionInProgress = false;
+	FTimerHandle ActionTimer;
 
 	void ApplyCameraSettings();
 	void SetHighlight(AActor* NewTarget);
