@@ -78,14 +78,15 @@ TSharedRef<SWidget> USettingsWidget::RebuildWidget()
 	UBorder* Background = FarmUI::MakePanel(WidgetTree);
 	UVerticalBox* Layout = WidgetTree->ConstructWidget<UVerticalBox>();
 	Background->SetContent(Layout);
-	WidgetTree->RootWidget = Background;
+	WidgetTree->RootWidget = FarmUI::AddTitleRibbon(WidgetTree, Background, NSLOCTEXT("Settings", "Title", "Settings"));
 
-	// Header: title, a short note and a close button.
+	// Header: a short note and a close button; the title is on the ribbon.
 	UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
 	UVerticalBox* TitleBlock = WidgetTree->ConstructWidget<UVerticalBox>();
-	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Settings", "Title", "Settings"), 26.0f, true));
-	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Settings", "Subtitle", "Changes apply right away and are saved when you close."), 12.0f, false, FarmUI::Colors::Muted));
-	Header->AddChildToHorizontalBox(TitleBlock)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Settings", "Subtitle", "Changes apply right away and are saved when you close."), 13.0f, false, FarmUI::Colors::Muted));
+	UHorizontalBoxSlot* TitleSlot = Header->AddChildToHorizontalBox(TitleBlock);
+	TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TitleSlot->SetVerticalAlignment(VAlign_Center);
 	USizeBox* CloseSize = WidgetTree->ConstructWidget<USizeBox>();
 	CloseSize->SetWidthOverride(32.0f);
 	CloseSize->SetHeightOverride(32.0f);
@@ -98,7 +99,7 @@ TSharedRef<SWidget> USettingsWidget::RebuildWidget()
 	Layout->AddChildToVerticalBox(FarmUI::MakeDivider(WidgetTree))->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 4.0f));
 
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
-	Scroll->SetScrollbarThickness(FVector2D(6.0f, 6.0f));
+	FarmUI::StyleScrollBox(Scroll);
 	Body = WidgetTree->ConstructWidget<UVerticalBox>();
 	Scroll->AddChild(Body);
 	Layout->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));

@@ -65,22 +65,19 @@ UVerticalBox* UFarmMenuWidget::BuildMenuFrame(const FText& Title, const FText& S
 	UBorder* Background = FarmUI::MakePanel(WidgetTree, FMargin(28.0f, 24.0f));
 	FrameLayout = WidgetTree->ConstructWidget<UVerticalBox>();
 	Background->SetContent(FrameLayout);
-	WidgetTree->RootWidget = Background;
-
-	UTextBlock* TitleText = FarmUI::MakeText(WidgetTree, Title, TitleSize, true);
-	TitleText->SetJustification(ETextJustify::Center);
-	FrameLayout->AddChildToVerticalBox(TitleText);
+	// The title rides on the ribbon. Large titles (the game's name) get a little more room.
+	WidgetTree->RootWidget = FarmUI::AddTitleRibbon(WidgetTree, Background, Title, FMath::Clamp(TitleSize * 0.6f, 20.0f, 24.0f));
 
 	if (!Subtitle.IsEmpty())
 	{
-		UTextBlock* SubtitleText = FarmUI::MakeText(WidgetTree, Subtitle, 12.0f, false, FarmUI::Colors::Muted);
+		UTextBlock* SubtitleText = FarmUI::MakeText(WidgetTree, Subtitle, 13.0f, false, FarmUI::Colors::Muted);
 		SubtitleText->SetJustification(ETextJustify::Center);
 		SubtitleText->SetAutoWrapText(true);
-		FrameLayout->AddChildToVerticalBox(SubtitleText)->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
+		FrameLayout->AddChildToVerticalBox(SubtitleText)->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
 	}
 
 	FrameLayout->AddChildToVerticalBox(FarmUI::MakeDivider(WidgetTree))
-		->SetPadding(FMargin(0.0f, 16.0f, 0.0f, 12.0f));
+		->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 12.0f));
 
 	UVerticalBox* Body = WidgetTree->ConstructWidget<UVerticalBox>();
 	FrameLayout->AddChildToVerticalBox(Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));

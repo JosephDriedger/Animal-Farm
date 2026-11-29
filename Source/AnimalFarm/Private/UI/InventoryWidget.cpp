@@ -39,18 +39,18 @@ void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex
 	NumberSlot->SetVerticalAlignment(VAlign_Top);
 
 	Icon = NewObject<UImage>(this);
-	Icon->SetDesiredSizeOverride(FVector2D(44.0f, 44.0f));
+	Icon->SetDesiredSizeOverride(FVector2D(60.0f, 60.0f));
 	UOverlaySlot* IconSlot = Layers->AddChildToOverlay(Icon);
 	IconSlot->SetHorizontalAlignment(HAlign_Center);
 	IconSlot->SetVerticalAlignment(VAlign_Center);
-	IconSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 16.0f));
+	IconSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 18.0f));
 
 	Label = NewObject<UTextBlock>(this);
-	FarmUI::SetFont(Label, 12.0f, true);
+	FarmUI::SetFont(Label, 11.0f, true);
 	Label->SetJustification(ETextJustify::Center);
 	// A fixed width keeps names inside the slot; Refresh shortens long ones.
 	USizeBox* LabelWidth = NewObject<USizeBox>(this);
-	LabelWidth->SetWidthOverride(120.0f);
+	LabelWidth->SetWidthOverride(108.0f);
 	LabelWidth->SetClipping(EWidgetClipping::ClipToBounds);
 	LabelWidth->SetContent(Label);
 	UOverlaySlot* LabelSlot = Layers->AddChildToOverlay(LabelWidth);
@@ -58,9 +58,10 @@ void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex
 	LabelSlot->SetVerticalAlignment(VAlign_Bottom);
 
 	CountLabel = NewObject<UTextBlock>(this);
-	FarmUI::SetFont(CountLabel, 12.0f, true, FarmUI::Colors::Gold);
+	FarmUI::SetFont(CountLabel, 12.0f, true, FarmUI::Colors::Text);
+	// A cream halo keeps the count readable over the icon.
 	CountLabel->SetShadowOffset(FVector2D(1.0f, 1.0f));
-	CountLabel->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f));
+	CountLabel->SetShadowColorAndOpacity(FarmUI::Colors::CardHover);
 	UOverlaySlot* CountSlot = Layers->AddChildToOverlay(CountLabel);
 	CountSlot->SetHorizontalAlignment(HAlign_Right);
 	CountSlot->SetVerticalAlignment(VAlign_Top);
@@ -89,9 +90,9 @@ void UInventorySlotButton::Refresh()
 	const FItemData Data = Stack.Item->GetItemData();
 	// Slots are narrow: shorten long names by hand (Slate ellipsis ignores centred text).
 	FString Name = Data.DisplayName.ToString();
-	if (Name.Len() > 13) Name = Name.Left(11).TrimEnd() + TEXT("…");
+	if (Name.Len() > 12) Name = Name.Left(11).TrimEnd() + TEXT("…");
 	Label->SetText(FText::FromString(Name));
-	Label->SetColorAndOpacity(FSlateColor(bHeld ? FarmUI::Colors::Good : FarmUI::Colors::Text));
+	Label->SetColorAndOpacity(FSlateColor(FarmUI::Colors::Text));
 	if (CountLabel)
 	{
 		CountLabel->SetText(Stack.Quantity > 1 ? FText::Format(NSLOCTEXT("Inventory", "Count", "×{0}"), FText::AsNumber(Stack.Quantity)) : FText::GetEmpty());
@@ -128,14 +129,14 @@ TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
 	Buttons.Reset();
 	UBorder* Background = FarmUI::MakePanel(WidgetTree);
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-	Content->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, !Title.IsEmpty() ? Title : NSLOCTEXT("Inventory", "Title", "Inventory"), 24.0f, true));
 	if (!Subtitle.IsEmpty())
 	{
-		Content->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Subtitle, 12.0f, false, FarmUI::Colors::Muted));
+		UTextBlock* SubtitleText = FarmUI::MakeText(WidgetTree, Subtitle, 12.0f, false, FarmUI::Colors::Muted);
+		SubtitleText->SetJustification(ETextJustify::Center);
+		Content->AddChildToVerticalBox(SubtitleText)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
 	}
-	Content->AddChildToVerticalBox(FarmUI::MakeDivider(WidgetTree))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 10.0f));
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
-	Scroll->SetScrollbarThickness(FVector2D(6.0f, 6.0f));
+	FarmUI::StyleScrollBox(Scroll);
 	Grid = WidgetTree->ConstructWidget<UUniformGridPanel>();
 	Grid->SetSlotPadding(FMargin(4.0f));
 	if (Inventory)
@@ -159,7 +160,7 @@ TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
 			->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 0.0f));
 	}
 	Background->SetContent(Content);
-	WidgetTree->RootWidget = Background;
+	WidgetTree->RootWidget = FarmUI::AddTitleRibbon(WidgetTree, Background, !Title.IsEmpty() ? Title : NSLOCTEXT("Inventory", "Title", "Inventory"));
 	return Super::RebuildWidget();
 }
 

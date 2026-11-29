@@ -28,7 +28,7 @@ TSharedRef<SWidget> UGuidePromptWidget::RebuildWidget()
 	USizeBox* StripeSize = WidgetTree->ConstructWidget<USizeBox>();
 	StripeSize->SetWidthOverride(8.0f);
 	UBorder* Stripe = WidgetTree->ConstructWidget<UBorder>();
-	Stripe->SetBrush(FarmUI::Rounded(FarmUI::Colors::Accent, FVector4(FarmUI::PanelRadius, 0.0f, 0.0f, FarmUI::PanelRadius)));
+	Stripe->SetBrush(FarmUI::Rounded(FarmUI::Colors::Selected, FVector4(6.0f, 0.0f, 0.0f, 6.0f)));
 	StripeSize->SetContent(Stripe);
 	Columns->AddChildToHorizontalBox(StripeSize)->SetVerticalAlignment(VAlign_Fill);
 
@@ -100,7 +100,7 @@ void UGuidePromptWidget::Refresh()
 	{
 		const bool bComplete = bDone || Index < Current;
 		const bool bActive = !bDone && Index == Current;
-		const FLinearColor Fill = bComplete ? FarmUI::Colors::Accent : (bActive ? FarmUI::Colors::Gold : FarmUI::Colors::Inset);
+		const FLinearColor Fill = bComplete ? FarmUI::Colors::Selected : (bActive ? FarmUI::Colors::Gold : FarmUI::Colors::Inset);
 		Dots[Index]->SetBrush(FarmUI::Rounded(Fill, 3.0f));
 		if (USizeBox* DotSize = Cast<USizeBox>(Dots[Index]->GetParent())) DotSize->SetWidthOverride(bActive ? 26.0f : 14.0f);
 	}

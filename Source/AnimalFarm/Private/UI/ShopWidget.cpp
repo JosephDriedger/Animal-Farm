@@ -85,7 +85,8 @@ TSharedRef<SWidget> UShopWidget::RebuildWidget()
 	UBorder* Background = FarmUI::MakePanel(WidgetTree);
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
 
-	// Header: title and tagline on the left, the player's money on the right.
+	// Header: the shop name goes on the ribbon; the shopkeeper's line and the player's money
+	// sit below it.
 	UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
 	UVerticalBox* TitleBlock = WidgetTree->ConstructWidget<UVerticalBox>();
 	// A shopkeeper names the shop and says a line (#19); a bare stall shows the defaults.
@@ -93,9 +94,13 @@ TSharedRef<SWidget> UShopWidget::RebuildWidget()
 	const FText Tagline = Shop && !Shop->Greeting.IsEmpty()
 		? FText::Format(NSLOCTEXT("Shop", "Greeting", "\"{0}\""), Shop->Greeting)
 		: NSLOCTEXT("Shop", "Tagline", "Seeds, supplies and building blueprints");
-	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Title, 26.0f, true));
-	TitleBlock->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Tagline, 12.0f, false, FarmUI::Colors::Muted));
-	Header->AddChildToHorizontalBox(TitleBlock)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UTextBlock* TaglineText = FarmUI::MakeText(WidgetTree, Tagline, 14.0f, false, FarmUI::Colors::Muted);
+	TaglineText->SetAutoWrapText(true);
+	TitleBlock->AddChildToVerticalBox(TaglineText);
+	UHorizontalBoxSlot* TitleSlot = Header->AddChildToHorizontalBox(TitleBlock);
+	TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TitleSlot->SetVerticalAlignment(VAlign_Center);
+	TitleSlot->SetPadding(FMargin(0.0f, 0.0f, 16.0f, 0.0f));
 	UTextBlock* Amount = nullptr;
 	UWidget* Pill = FarmUI::MakeMoneyPill(WidgetTree, Amount, 18.0f);
 	MoneyLabel = Amount;
@@ -118,8 +123,8 @@ TSharedRef<SWidget> UShopWidget::RebuildWidget()
 	TabSlot->SetPadding(FMargin(0.0f, 14.0f, 0.0f, 12.0f));
 
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
-	Scroll->SetScrollbarThickness(FVector2D(6.0f, 6.0f));
-	Rows = WidgetTree->ConstructWidget<UVerticalBox>();
+	FarmUI::StyleScrollBox(Scroll);
+	Rows =WidgetTree->ConstructWidget<UVerticalBox>();
 	Scroll->AddChild(Rows);
 	Content->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
@@ -135,7 +140,7 @@ TSharedRef<SWidget> UShopWidget::RebuildWidget()
 	Content->AddChildToVerticalBox(Footer);
 
 	Background->SetContent(Content);
-	WidgetTree->RootWidget = Background;
+	WidgetTree->RootWidget = FarmUI::AddTitleRibbon(WidgetTree, Background, Title);
 	TSharedRef<SWidget> Result = Super::RebuildWidget();
 	RefreshMoney(Wallet ? Wallet->GetMoney() : 0);
 	RefreshRows();
