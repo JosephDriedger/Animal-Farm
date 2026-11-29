@@ -12,6 +12,8 @@
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
 #include "Components/StorageComponent.h"
+#include "Core/FarmMenuSubsystem.h"
+#include "Engine/LocalPlayer.h"
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Data/ItemDataAsset.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -22,11 +24,7 @@
 #include "UI/BuildModeWidget.h"
 #include "UI/FarmPanelWidget.h"
 #include "UI/InventoryWidget.h"
-#include "UI/MainMenuWidget.h"
-#include "UI/PauseMenuWidget.h"
-#include "UI/SaveSlotWidget.h"
 #include "UI/ShopWidget.h"
-#include "UI/SettingsWidget.h"
 #include "UI/StorageWidget.h"
 
 
@@ -62,6 +60,9 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	PlayerInputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APlayerCharacter::ToggleSettings);
 	// Esc also closes an open panel, which each panel handles itself while it has focus.
 	PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &APlayerCharacter::TogglePauseMenu);
+	// P as well as Esc: the editor swallows Esc to stop Play In Editor, so with Esc alone the
+	// pause menu is unreachable while testing in the editor.
+	PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &APlayerCharacter::TogglePauseMenu);
 	
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
@@ -394,97 +395,52 @@ void APlayerCharacter::SkipGuide()
 
 void APlayerCharacter::ToggleSettings()
 {
-	if (Cast<USettingsWidget>(OpenPanel))
+	UFarmMenuSubsystem* System = Menus();
+	if (!System) return;
+	// F10 during play opens settings as a screen of its own, so Esc or Done goes straight back
+	// to the farm. Reached from the title or pause screen it sits on top of them instead, and
+	// closing it returns there.
+	if (System->Current() == EFarmMenu::Settings)
 	{
-		const EFarmMenu Origin = MenuOrigin;
-		ClosePanel();
-		MenuOrigin = EFarmMenu::None;
-		// Settings reached from a menu goes back to it. F10 during play returns to the farm.
-		switch (Origin)
-		{
-		case EFarmMenu::MainMenu: ShowMainMenu(); break;
-		case EFarmMenu::PauseMenu: ShowPauseMenu(); break;
-		default: SetFarmPaused(false); break;
-		}
-		return;
+		System->Back();
 	}
-	OpenSettingsFrom(EFarmMenu::None);
-}
-
-void APlayerCharacter::OpenSettingsFrom(EFarmMenu Origin)
-{
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC || !PC->IsLocalController()) return;
-	ClosePanel();
-	MenuOrigin = Origin;
-	USettingsWidget* Widget = CreateWidget<USettingsWidget>(PC, USettingsWidget::StaticClass());
-	if (!Widget) return;
-	ShowPanel(Widget, FVector2D(660.0f, 680.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
-}
-
-void APlayerCharacter::ShowMainMenu()
-{
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC || !PC->IsLocalController()) return;
-	ClosePanel();
-	MenuOrigin = EFarmMenu::None;
-	UMainMenuWidget* Widget = CreateWidget<UMainMenuWidget>(PC, UMainMenuWidget::StaticClass());
-	if (!Widget) return;
-	ShowPanel(Widget, FVector2D(460.0f, 580.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
-	// The farm holds still behind the title screen, as it does for the pause menu.
-	SetFarmPaused(true);
-}
-
-void APlayerCharacter::ShowPauseMenu()
-{
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC || !PC->IsLocalController()) return;
-	ClosePanel();
-	MenuOrigin = EFarmMenu::None;
-	UPauseMenuWidget* Widget = CreateWidget<UPauseMenuWidget>(PC, UPauseMenuWidget::StaticClass());
-	if (!Widget) return;
-	ShowPanel(Widget, FVector2D(420.0f, 520.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
-	SetFarmPaused(true);
+	else if (System->IsOpen())
+	{
+		System->Push(EFarmMenu::Settings);
+	}
+	else
+	{
+		System->Open(EFarmMenu::Settings);
+	}
 }
 
 void APlayerCharacter::TogglePauseMenu()
 {
-	if (Cast<UPauseMenuWidget>(OpenPanel))
-	{
-		CloseMenus();
-		return;
-	}
-	// Esc must not dismiss the title screen, and an open inventory, shop or build panel
-	// handles Esc itself while it holds focus.
+	// An open inventory, shop or build panel handles Esc itself while it holds focus, so
+	// getting here means the player is either out in the farm or already in a menu.
 	if (OpenPanel) return;
-	ShowPauseMenu();
+	if (UFarmMenuSubsystem* System = Menus()) System->TogglePauseMenu();
+}
+
+void APlayerCharacter::ShowMainMenu()
+{
+	if (UFarmMenuSubsystem* System = Menus()) System->Open(EFarmMenu::MainMenu);
 }
 
 void APlayerCharacter::CloseMenus()
 {
-	ClosePanel();
-	MenuOrigin = EFarmMenu::None;
-	SetFarmPaused(false);
+	if (UFarmMenuSubsystem* System = Menus()) System->CloseAll();
 }
 
-void APlayerCharacter::OpenSaveSlots(bool bSaving, EFarmMenu Origin)
+void APlayerCharacter::CloseGameplayPanel()
 {
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC || !PC->IsLocalController()) return;
 	ClosePanel();
-	MenuOrigin = Origin;
-	USaveSlotWidget* Widget = CreateWidget<USaveSlotWidget>(PC, USaveSlotWidget::StaticClass());
-	if (!Widget) return;
-	// Configure before the panel is shown: the slot rows are built when it takes its
-	// Slate widget, and they read the save/load mode.
-	Widget->Configure(bSaving, Origin);
-	ShowPanel(Widget, FVector2D(520.0f, 560.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
-void APlayerCharacter::SetFarmPaused(bool bPaused)
+UFarmMenuSubsystem* APlayerCharacter::Menus() const
 {
-	if (APlayerController* PC = Cast<APlayerController>(GetController()))
-	{
-		PC->SetPause(bPaused);
-	}
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController()) return nullptr;
+	ULocalPlayer* LocalPlayer = PC->GetLocalPlayer();
+	return LocalPlayer ? LocalPlayer->GetSubsystem<UFarmMenuSubsystem>() : nullptr;
 }

@@ -3,13 +3,23 @@
 #include "CoreMinimal.h"
 #include "FarmMenuTypes.generated.h"
 
-// Which menu a sub-screen was opened from, so closing settings or the slot list goes back
-// there instead of dropping the player straight into the farm.
+// Every screen the menu system can show. The system keeps a stack of these, so Back always
+// returns to the screen the player came from, however deep they went.
 UENUM()
 enum class EFarmMenu : uint8
 {
-	// Opened from the game itself (F10 settings), so closing returns to play.
+	// Nothing open: the player is out in the farm.
 	None,
+	// Title screen.
 	MainMenu,
-	PauseMenu
+	// Esc during play.
+	PauseMenu,
+	// Audio, graphics and the controls reference.
+	Settings,
+	// The slot list, opened to write a save.
+	SaveSlots,
+	// The same list, opened to read one.
+	LoadSlots,
+	// Yes/no prompt in front of whatever asked for it.
+	Confirm
 };

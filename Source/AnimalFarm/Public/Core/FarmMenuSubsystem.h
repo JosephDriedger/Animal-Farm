@@ -1,0 +1,104 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/LocalPlayerSubsystem.h"
+#include "UI/FarmMenuTypes.h"
+#include "FarmMenuSubsystem.generated.h"
+
+class APlayerController;
+class UFarmMenuBackdropWidget;
+class UFarmMenuWidget;
+
+// The menu system. It keeps a stack of screens, so Back always returns the player where they
+// came from; it owns the shade drawn behind them and the input mode; and it holds the farm
+// paused for as long as any menu is up.
+//
+// Lives on the local player rather than the pawn, so the menus survive respawns and the level
+// reload behind "Quit to Main Menu".
+UCLASS()
+class ANIMALFARM_API UFarmMenuSubsystem : public ULocalPlayerSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	// Opens Menu as the only screen, so Back from it leaves the menus entirely.
+	void Open(EFarmMenu Menu);
+
+	// Opens Menu in front of the current screen, so Back returns to that screen.
+	void Push(EFarmMenu Menu);
+
+	// One step back, closing the menus when the last screen goes.
+	void Back();
+
+	// Drops every screen and hands control back to the player.
+	void CloseAll();
+
+	// Esc and P: opens the pause menu, or closes an open stack. Does nothing on the title
+	// screen, where there is no farm to go back to yet.
+	void TogglePauseMenu();
+
+	bool IsOpen() const { return Stack.Num() > 0; }
+
+	// The screen on top, which is the one on display.
+	EFarmMenu Current() const { return Stack.Num() > 0 ? Stack.Last() : EFarmMenu::None; }
+
+	// The screen at the bottom: tells a sub-screen whether it was reached from the title
+	// screen or from a game already in progress.
+	EFarmMenu Root() const { return Stack.Num() > 0 ? Stack[0] : EFarmMenu::None; }
+
+	int32 Depth() const { return Stack.Num(); }
+
+	// Asks the player to confirm, then runs Accepted if they say yes. Cancel just goes back.
+	void AskConfirm(const FText& Title, const FText& Question, const FText& AcceptLabel, bool bDanger,
+		TFunction<void()> Accepted);
+
+	// Called by the confirm screen when the player accepts.
+	void ConfirmAccepted();
+
+	const FText& ConfirmTitle() const { return PendingTitle; }
+	const FText& ConfirmQuestion() const { return PendingQuestion; }
+	const FText& ConfirmAcceptLabel() const { return PendingAccept; }
+	bool ConfirmIsDanger() const { return bPendingDanger; }
+
+	// The actions that touch the world or the disk. They live here, not on the screens, so a
+	// confirm prompt can still run one after the screen that asked for it has gone.
+	void StartNewGame();
+	void QuitToDesktop();
+	void QuitToTitle();
+	bool SaveToSlot(int32 SlotIndex);
+	bool LoadSlot(int32 SlotIndex);
+	bool DeleteSlot(int32 SlotIndex);
+
+	// Off: move through the stack without creating widgets, pausing, changing the input mode
+	// or touching the disk. Tests set this and then assert on the stack.
+	bool bLiveMenus = true;
+
+	// The last world or disk action asked for, recorded whether or not it ran, for tests.
+	FName LastAction;
+	int32 LastActionSlot = INDEX_NONE;
+
+	// On-screen size for each menu.
+	static FVector2D MenuSize(EFarmMenu Menu);
+
+private:
+	TArray<EFarmMenu> Stack;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmMenuWidget> Screen;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmMenuBackdropWidget> Backdrop;
+
+	FText PendingTitle;
+	FText PendingQuestion;
+	FText PendingAccept;
+	bool bPendingDanger = false;
+	TFunction<void()> PendingAccepted;
+
+	APlayerController* Controller() const;
+	void ShowCurrent();
+	void TearDown();
+	UFarmMenuWidget* CreateScreen(EFarmMenu Menu, APlayerController* PC);
+	void SetFarmPaused(bool bPaused);
+	void Record(const FName& Action, int32 SlotIndex = INDEX_NONE);
+};

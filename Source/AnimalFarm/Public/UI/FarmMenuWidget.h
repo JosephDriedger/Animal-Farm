@@ -1,0 +1,99 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/FarmPanelWidget.h"
+#include "UI/FarmMenuTypes.h"
+#include "UI/FarmUIStyle.h"
+#include "Components/Button.h"
+#include "FarmMenuWidget.generated.h"
+
+class UFarmMenuSubsystem;
+class UFarmMenuWidget;
+class UVerticalBox;
+
+// One row in a menu. Every screen shares this instead of writing its own button class: the
+// command is that screen's own action enum cast to an int, which it reads back in
+// OnEntryClicked.
+UCLASS()
+class ANIMALFARM_API UFarmMenuEntryButton : public UButton
+{
+	GENERATED_BODY()
+
+public:
+	void Setup(UFarmMenuWidget* InOwner, int32 InCommand, const FText& Label, FarmUI::EButtonKind Kind,
+		float FontSize = 15.0f);
+
+private:
+	UPROPERTY()
+	TObjectPtr<UFarmMenuWidget> OwnerWidget;
+
+	int32 Command = 0;
+
+	UFUNCTION()
+	void Run();
+};
+
+// Base for every menu screen. Gives them all the same frame (wood panel, centred title,
+// divider, body, hint bar), routes Esc to Back, and hands the screen the menu system so
+// entries navigate the stack instead of reaching into the pawn.
+UCLASS(Abstract)
+class ANIMALFARM_API UFarmMenuWidget : public UFarmPanelWidget
+{
+	GENERATED_BODY()
+
+public:
+	// Which screen this is, so the system can tell what sits on top of the stack.
+	virtual EFarmMenu MenuId() const { return EFarmMenu::None; }
+
+	// Runs the entry behind Command. Public so tests can drive a menu without Slate.
+	virtual void OnEntryClicked(int32 Command) {}
+
+	// The system this screen navigates with: whatever a test injected, otherwise the one on
+	// the owning local player.
+	UFarmMenuSubsystem* Menus() const;
+
+	// Test seam: use this system instead of the local player's.
+	void SetMenuSystem(UFarmMenuSubsystem* InMenus) { InjectedMenus = InMenus; }
+
+	// Esc, and every Back entry: one step up the stack.
+	virtual void GoBack();
+
+protected:
+	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+
+	// Builds the shared chrome and returns the empty body box to fill with entries.
+	UVerticalBox* BuildMenuFrame(const FText& Title, const FText& Subtitle, float TitleSize = 28.0f);
+
+	// Adds the key hints under the body. Call once, after the body is filled.
+	void AddHintRow(std::initializer_list<TPair<FText, FText>> Hints);
+
+	// A full-width entry with a muted note under it.
+	UFarmMenuEntryButton* AddMenuEntry(UVerticalBox* Body, int32 Command, const FText& Label,
+		const FText& Note, bool bPrimary, bool bEnabled = true);
+
+private:
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmMenuSubsystem> InjectedMenus;
+
+	UPROPERTY()
+	TObjectPtr<UVerticalBox> FrameLayout;
+};
+
+// Full-screen shade behind the menus. Unlike the panel backdrop this one swallows clicks, so
+// a click that misses the menu cannot reach the farm, and it can go nearly opaque to stand in
+// for a title-screen background.
+UCLASS()
+class ANIMALFARM_API UFarmMenuBackdropWidget : public UFarmPanelWidget
+{
+	GENERATED_BODY()
+
+public:
+	// 0 leaves the farm fully visible, 1 hides it. Set before the widget is built.
+	void SetShade(float InShade) { Shade = FMath::Clamp(InShade, 0.0f, 1.0f); }
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+
+private:
+	float Shade = 0.6f;
+};

@@ -1,11 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/FarmPanelWidget.h"
-#include "Components/Button.h"
+#include "UI/FarmMenuWidget.h"
 #include "PauseMenuWidget.generated.h"
 
-class UPauseMenuWidget;
 class UVerticalBox;
 
 UENUM()
@@ -13,51 +11,31 @@ enum class EPauseMenuAction : uint8
 {
 	Resume,
 	SaveGame,
+	LoadGame,
 	Settings,
 	QuitToMainMenu
 };
 
+// Pause menu: resume, save, load, settings and quit back to the title screen. Esc and P open
+// and close it, and the farm stays paused for as long as it is up.
 UCLASS()
-class ANIMALFARM_API UPauseMenuButton : public UButton
+class ANIMALFARM_API UPauseMenuWidget : public UFarmMenuWidget
 {
 	GENERATED_BODY()
 
 public:
-	void Setup(UPauseMenuWidget* InOwner, EPauseMenuAction InAction, const FText& Label, bool bPrimary);
+	virtual EFarmMenu MenuId() const override { return EFarmMenu::PauseMenu; }
 
-private:
-	UPROPERTY()
-	TObjectPtr<UPauseMenuWidget> OwnerWidget;
-	EPauseMenuAction Action = EPauseMenuAction::Resume;
-
-	UFUNCTION()
-	void Run();
-};
-
-// Pause menu: resume, save, settings and quit back to the title screen. Esc opens and
-// closes it, and the farm is paused for as long as it is up.
-UCLASS()
-class ANIMALFARM_API UPauseMenuWidget : public UFarmPanelWidget
-{
-	GENERATED_BODY()
-
-public:
 	void Activate(EPauseMenuAction Action);
 
-	// Off: record the entry without touching the world, pause state or disk.
-	bool bLiveMenu = true;
+	virtual void OnEntryClicked(int32 Command) override;
+
+	// True when at least one slot has been written, which greys out Load Game when not.
+	bool HasAnySave() const;
 
 	EPauseMenuAction LastAction = EPauseMenuAction::Resume;
 	bool bActivated = false;
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
-	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
-
-private:
-	UPROPERTY()
-	TObjectPtr<UVerticalBox> Body;
-
-	void AddEntry(EPauseMenuAction Action, const FText& Label, const FText& Note, bool bPrimary);
-	void Resume();
 };

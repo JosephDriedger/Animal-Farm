@@ -4,11 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "BaseCharacter.h"
-#include "UI/FarmMenuTypes.h"
 #include "PlayerCharacter.generated.h"
 
 class UBuildModeComponent;
 class UCurrencyComponent;
+class UFarmMenuSubsystem;
 class UFirstDayGuideComponent;
 class UInventoryComponent;
 class UShopComponent;
@@ -65,11 +65,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Guide")
 	void SkipGuide();
 
-	// F10: opens or closes the settings menu. The pause and main menus open it too.
+	// F10: opens the settings menu, or closes it again. The pause and title screens open it
+	// too, and closing returns to whichever one did.
 	UFUNCTION(BlueprintCallable, Category = "Settings")
 	void ToggleSettings();
 
-	// Esc: opens or closes the pause menu.
+	// Esc and P: opens or closes the pause menu.
 	UFUNCTION(BlueprintCallable, Category = "Menus")
 	void TogglePauseMenu();
 
@@ -77,19 +78,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Menus")
 	void ShowMainMenu();
 
-	UFUNCTION(BlueprintCallable, Category = "Menus")
-	void ShowPauseMenu();
-
 	// Closes whatever menu is open and hands control back to the player.
 	UFUNCTION(BlueprintCallable, Category = "Menus")
 	void CloseMenus();
 
-	// Opens the slot list to write (bSaving) or read a save. Origin is the menu that
-	// Back returns to.
-	void OpenSaveSlots(bool bSaving, EFarmMenu Origin);
-
-	// Opens settings so closing it returns to Origin instead of to the farm.
-	void OpenSettingsFrom(EFarmMenu Origin);
+	// Drops the inventory, shop or build panel if one is up. The menu system calls this
+	// before it takes the screen, since those panels are not part of the menu stack.
+	void CloseGameplayPanel();
 
 	// Off: drop straight into the farm without the title screen, which is easier in PIE.
 	UPROPERTY(EditAnywhere, Category = "Menus")
@@ -168,10 +163,8 @@ private:
 
 	bool bPanelBlocksMovement = false;
 
-	// Which menu a sub-screen should reopen when it closes.
-	EFarmMenu MenuOrigin = EFarmMenu::None;
-
-	void SetFarmPaused(bool bPaused);
+	// The menu system on this pawn's local player, or null for a remote or unpossessed pawn.
+	UFarmMenuSubsystem* Menus() const;
 
 	void ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors, const FVector2D& Alignment,
 		const FVector2D& Offset, bool bBlockMovement);
