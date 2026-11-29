@@ -1,4 +1,4 @@
-"""Compile existing player, input-controller, game-mode, HUD, animal and NPC Blueprints in memory.
+﻿"""Compile existing player, input-controller, game-mode, HUD, animal and NPC Blueprints in memory.
 
 Use the PythonScript commandlet with PythonScriptPlugin and
 EditorScriptingUtilities enabled. This script does not save assets.
@@ -13,6 +13,8 @@ paths = [
     '/Game/_Main/Blueprints/Animals/BP_Sheep',
     '/Game/_Main/Blueprints/Animals/BP_AnimalPen',
     '/Game/_Main/Blueprints/NPC/BP_Shopkeeper',
+    '/Game/_Main/Character/Hero/Animations/ABP_Bot',
+    '/Game/_Main/Character/Farmer/Animations/Locomotion/ABP_Farmer',
 ]
 for path in paths:
     blueprint = unreal.load_asset(path)

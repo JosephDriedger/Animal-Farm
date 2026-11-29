@@ -15,6 +15,9 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Animals/AnimalPen.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequenceBase.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Audio/FarmAudioSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
@@ -97,6 +100,61 @@ APlayerCharacter::APlayerCharacter()
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
 	ProgressComponent = CreateDefaultSubobject<UFarmProgressComponent>(TEXT("ProgressComponent"));
+
+	// The player is the Animated Farmer (Fab, Ursa.Animation). His own clips cover the hoe and
+	// picking things up; watering and planting come from Quaternius' Universal Animation
+	// Library 2 (CC0), retargeted onto him (docs/animations.md).
+	const TCHAR* FarmerClips = TEXT("/Game/_Main/Character/Farmer/Animations/");
+	auto Clip = [FarmerClips](const TCHAR* Name) -> UAnimSequenceBase*
+	{
+		const FString Path = FString::Printf(TEXT("%s%s.%s"), FarmerClips, Name, Name);
+		return LoadObject<UAnimSequenceBase>(nullptr, *Path);
+	};
+	if (UAnimSequenceBase* Hoe = Clip(TEXT("anim_Farmer_work_Hoe"))) ActionAnimations.Add(EFarmToolAction::Clear, Hoe);
+	if (UAnimSequenceBase* Water = Clip(TEXT("anim_Farmer_Farm_Watering"))) ActionAnimations.Add(EFarmToolAction::Water, Water);
+	if (UAnimSequenceBase* Plant = Clip(TEXT("anim_Farmer_Farm_PlantSeed"))) ActionAnimations.Add(EFarmToolAction::Plant, Plant);
+	if (UAnimSequenceBase* GrabLow = Clip(TEXT("anim_Farmer_grab_low")))
+	{
+		// Picking a crop and setting a crate down both reach to the ground.
+		ActionAnimations.Add(EFarmToolAction::Harvest, GrabLow);
+		ActionAnimations.Add(EFarmToolAction::PlaceAnimal, GrabLow);
+	}
+	if (UAnimSequenceBase* GrabMedium = Clip(TEXT("anim_Farmer_grab_medium")))
+	{
+		// Feeding and using things (storage, the shop) reach to about waist height.
+		ActionAnimations.Add(EFarmToolAction::Feed, GrabMedium);
+		InteractAnimation = GrabMedium;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatMesh(TEXT("/Game/_Main/Character/Farmer/SM_Hat.SM_Hat"));
+	Hat = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hat"));
+	Hat->SetupAttachment(GetMesh(), TEXT("unrealhat_m"));
+	// The hat bone's X axis points up out of the head; the hat mesh is modelled Z-up.
+	Hat->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
+	Hat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Hat->SetGenerateOverlapEvents(false);
+	if (HatMesh.Succeeded()) Hat->SetStaticMesh(HatMesh.Object);
+}
+
+bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)
+{
+	UAnimInstance* Anim = Animation && GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim) return false;
+	const float Rate = FMath::Max(ActionAnimationRate, 0.1f);
+	if (!Anim->PlaySlotAnimationAsDynamicMontage(Animation, ActionSlot, 0.1f, 0.15f, Rate)) return false;
+
+	// Stand still for the action so the feet don't slide under a full-body animation.
+	if (bHoldStillDuringAction && GetCharacterMovement() && GetWorld())
+	{
+		GetCharacterMovement()->StopMovementImmediately();
+		bActionInProgress = true;
+		const float Duration = FMath::Max(Animation->GetPlayLength() / Rate - 0.15f, 0.05f);
+		GetWorld()->GetTimerManager().SetTimer(ActionTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			bActionInProgress = false;
+		}), Duration, false);
+	}
+	return true;
 }
 
 // Called to bind functionality to input
@@ -216,7 +274,7 @@ FVector APlayerCharacter::CameraFocusFor(const FVector& PlayerLocation) const
 
 void APlayerCharacter::Move(const FInputActionValue& Value)
 {
-	if (!GetController()) return;
+	if (!GetController() || bActionInProgress) return;
 	const FVector Direction = FarmTargeting::MoveDirection(Value.Get<FVector2D>(), CameraYaw);
 	AddMovementInput(Direction, Direction.Size());
 }
@@ -336,6 +394,7 @@ void APlayerCharacter::Interact()
 	if (IInteractable* Interactable = Cast<IInteractable>(Target))
 	{
 		Interactable->Interact(this, Cast<UPrimitiveComponent>(Target->GetRootComponent()));
+		PlayActionAnimation(InteractAnimation);
 		return;
 	}
 	if (Target->Implements<UFarmToolTarget>())
@@ -415,6 +474,7 @@ bool APlayerCharacter::ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, A
 	default: break;
 	}
 	UFarmAudioSubsystem::PlayAtLocation(this, Sound, Target ? Target->GetActorLocation() : GetActorLocation());
+	if (const TObjectPtr<UAnimSequenceBase>* Animation = ActionAnimations.Find(Action)) PlayActionAnimation(*Animation);
 	return true;
 }
 

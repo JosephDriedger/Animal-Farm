@@ -7,10 +7,13 @@
 #include "Components/ShopComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Data/ItemCatalog.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 #define LOCTEXT_NAMESPACE "Shopkeeper"
@@ -60,6 +63,35 @@ AShopkeeper::AShopkeeper()
 		FVector(0.0f, 0.0f, -25.0f), FVector(0.7f, 0.7f, 1.3f));
 	PlaceholderHead = MakePart(this, GetCapsuleComponent(), TEXT("PlaceholderHead"), Sphere.Object,
 		FVector(0.0f, 0.0f, 65.0f), FVector(0.5f));
+
+	// The shopkeeper (#22): the cubic low-poly Farmer from Fab ("Animated Farmer" by
+	// Ursa.Animation, Fab Standard License) in his hat, idling behind the counter and waving when
+	// greeted. The placeholder shapes hide when this mesh is set.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> FarmerMesh(TEXT("/Game/_Main/Character/Farmer/SKM_Farmer_male.SKM_Farmer_male"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatMesh(TEXT("/Game/_Main/Character/Farmer/SM_Hat.SM_Hat"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_idle_basic_01.anim_Farmer_idle_basic_01"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> NodAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_waving_R_hand.anim_Farmer_waving_R_hand"));
+	if (FarmerMesh.Succeeded())
+	{
+		GetMesh()->SetSkeletalMeshAsset(FarmerMesh.Object);
+		GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -90.0f), FRotator(0.0f, -90.0f, 0.0f));
+	}
+	Hat = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hat"));
+	Hat->SetupAttachment(GetMesh(), TEXT("unrealhat_m"));
+	// The hat bone's X axis points up out of the head; the hat mesh is modelled Z-up.
+	Hat->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
+	Hat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Hat->SetGenerateOverlapEvents(false);
+	if (HatMesh.Succeeded()) Hat->SetStaticMesh(HatMesh.Object);
+	if (IdleAnim.Succeeded())
+	{
+		IdleAnimation = IdleAnim.Object;
+		GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		GetMesh()->AnimationData.AnimToPlay = IdleAnim.Object;
+		GetMesh()->AnimationData.bSavedLooping = true;
+		GetMesh()->AnimationData.bSavedPlaying = true;
+	}
+	if (NodAnim.Succeeded()) GreetAnimation = NodAnim.Object;
 
 	ShopkeeperName = LOCTEXT("Name", "General Store");
 
@@ -157,7 +189,23 @@ void AShopkeeper::Greet(APlayerCharacter* Player)
 
 	Shop->ShopTitle = ShopkeeperName;
 	Shop->Greeting = PickLine(TakeSnapshot(Player));
+	PlayGreeting();
 	Player->OpenShop(Shop);
+}
+
+void AShopkeeper::PlayGreeting()
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	if (!Body || !GreetAnimation || !Body->GetSkeletalMeshAsset()) return;
+	Body->PlayAnimation(GreetAnimation, false);
+	if (UWorld* World = GetWorld())
+	{
+		// Back to the idle once the nod is done.
+		World->GetTimerManager().SetTimer(GreetTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (IdleAnimation && GetMesh()) GetMesh()->PlayAnimation(IdleAnimation, true);
+		}), FMath::Max(GreetAnimation->GetPlayLength(), 0.1f), false);
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

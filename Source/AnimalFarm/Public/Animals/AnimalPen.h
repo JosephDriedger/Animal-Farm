@@ -7,7 +7,8 @@
 
 class AFarmAnimal;
 class UItemDataAsset;
-class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
+class UStaticMesh;
 
 // A fenced area animals live in (#15, #17). Using an animal crate in it puts a baby animal
 // inside; the animals wander without leaving it.
@@ -82,10 +83,31 @@ public:
 	virtual bool ApplyFarmTool_Implementation(EFarmToolAction Action, APlayerCharacter* User, UItemDataAsset* Item) override;
 
 protected:
-	// Low placeholder rails along the four sides. They have no collision: the pen keeps its
+	// Fence segments tiled along the four sides, with a post at each corner (#22 art pass:
+	// "Stylized farm objects" by LOLIPOP, CC-BY). They have no collision: the pen keeps its
 	// animals in by itself, and the player can step over.
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> Fences;
+	TObjectPtr<UInstancedStaticMeshComponent> FenceSegments;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UInstancedStaticMeshComponent> FencePosts;
+
+public:
+	// One fence panel. Panels are stretched slightly so each side is a whole number of them.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen|Look")
+	TObjectPtr<UStaticMesh> FenceMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen|Look")
+	TObjectPtr<UStaticMesh> PostMesh;
+
+	// Height of the fence relative to the mesh as modelled (1.4 m), so the top-down camera sees in.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen|Look", meta = (ClampMin = "0.1"))
+	float FenceHeightScale = 0.6f;
+
+	// Panels per side right now, for tests.
+	int32 GetFencePanelCount() const;
+
+protected:
 
 private:
 	TArray<TWeakObjectPtr<AFarmAnimal>> Animals;
