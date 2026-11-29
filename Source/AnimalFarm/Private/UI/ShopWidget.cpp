@@ -5,6 +5,7 @@
 #include "Character/PlayerCharacter.h"
 #include "Components/Border.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmProgressComponent.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
@@ -32,6 +33,7 @@ namespace ShopWidgetStyle
 		case EShopResult::InsufficientSpace: return NSLOCTEXT("Shop", "Space", "Not enough inventory space.");
 		case EShopResult::InsufficientItems: return NSLOCTEXT("Shop", "Items", "You don't have enough of that.");
 		case EShopResult::WalletFull: return NSLOCTEXT("Shop", "WalletFull", "You can't carry any more money.");
+		case EShopResult::Locked: return NSLOCTEXT("Shop", "LockedResult", "Not unlocked yet. Clear more land or sell more.");
 		default: return NSLOCTEXT("Shop", "Invalid", "That trade isn't possible.");
 		}
 	}
@@ -73,6 +75,7 @@ void UShopWidget::SetShop(UShopComponent* InShop, UInventoryComponent* InInvento
 	Shop = InShop;
 	Inventory = InInventory;
 	Wallet = InWallet;
+	Progress = InInventory ? UFarmProgressComponent::Find(InInventory->GetOwner()) : nullptr;
 }
 
 TSharedRef<SWidget> UShopWidget::RebuildWidget()
@@ -145,12 +148,14 @@ void UShopWidget::NativeConstruct()
 	SetIsFocusable(true);
 	if (Inventory) Inventory->OnInventoryUpdated.AddUniqueDynamic(this, &UShopWidget::RefreshRows);
 	if (Wallet) Wallet->OnMoneyChanged.AddUniqueDynamic(this, &UShopWidget::RefreshMoney);
+	if (Progress) Progress->OnProgressChanged.AddUniqueDynamic(this, &UShopWidget::RefreshRows);
 }
 
 void UShopWidget::NativeDestruct()
 {
 	if (Inventory) Inventory->OnInventoryUpdated.RemoveDynamic(this, &UShopWidget::RefreshRows);
 	if (Wallet) Wallet->OnMoneyChanged.RemoveDynamic(this, &UShopWidget::RefreshMoney);
+	if (Progress) Progress->OnProgressChanged.RemoveDynamic(this, &UShopWidget::RefreshRows);
 	Super::NativeDestruct();
 }
 
@@ -245,7 +250,16 @@ void UShopWidget::AddRow(UItemDataAsset* Item)
 	Info->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Data.DisplayName, 15.0f, true));
 	UHorizontalBox* Details = WidgetTree->ConstructWidget<UHorizontalBox>();
 	Details->AddChildToHorizontalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Shop", "Price", "${0} each"), FText::AsNumber(Price)), 13.0f, true, FarmUI::Colors::Gold));
-	Details->AddChildToHorizontalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Shop", "Owned", "   ·   You have {0}"), FText::AsNumber(Owned)), 13.0f, false, FarmUI::Colors::Muted));
+	if (bShowBuy && Progress && !Progress->IsUnlocked(Data))
+	{
+		// Locked (#50): say what the player still has to do instead of how many they own.
+		Details->AddChildToHorizontalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Shop", "Locked", "   ·   Locked: {0}"),
+			Progress->DescribeMissing(Data)), 13.0f, true, FarmUI::Colors::Danger));
+	}
+	else
+	{
+		Details->AddChildToHorizontalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Shop", "Owned", "   ·   You have {0}"), FText::AsNumber(Owned)), 13.0f, false, FarmUI::Colors::Muted));
+	}
 	Info->AddChildToVerticalBox(Details)->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
 	UHorizontalBoxSlot* NameSlot = Row->AddChildToHorizontalBox(Info);
 	NameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));

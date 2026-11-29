@@ -25,4 +25,4 @@ Defaults you can edit on the component:
 - `MinPlotSize` / `MaxPlotSize`: 1×1 to 12×12.
 - `BuildingFootprints`: Barn 4×3, Feed trough 2×1, Sprinkler 1×1, Farmhand workstation 2×1 (#20). These are provisional until the placement rules (#32) are agreed.
 
-Blueprints are unlocks: confirming doesn't consume the item. Progression gating for blueprints is #50.
+Blueprints are unlocks: confirming doesn't consume the item. The shop only sells each blueprint once the player has cleared enough land and earned enough (#50, see `storage-and-shop.md`).

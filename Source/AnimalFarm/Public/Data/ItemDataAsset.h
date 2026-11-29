@@ -52,6 +52,14 @@ struct ANIMALFARM_API FItemData : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory", meta = (ClampMin = "1", UIMin = "1"))
 	int32 MaxStackSize = 1;
 
+	// Progression (#50): the shop sells this only once the player has cleared this many tiles
+	// and earned this much from sales in total. Zero means no requirement.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Progression", meta = (ClampMin = "0", UIMin = "0"))
+	int32 UnlockTilesCleared = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Progression", meta = (ClampMin = "0", UIMin = "0"))
+	int32 UnlockMoneyEarned = 0;
+
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
 #endif
