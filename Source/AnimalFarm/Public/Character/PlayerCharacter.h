@@ -4,7 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "BaseCharacter.h"
+#include "Interactable/FarmToolTarget.h"
 #include "PlayerCharacter.generated.h"
+
+class UFarmInputConfig;
+class UStaticMeshComponent;
+class UPrimitiveComponent;
 
 class UBuildModeComponent;
 class UCurrencyComponent;
@@ -113,46 +118,113 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> LookAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> MoveAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> JumpAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> InteractAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> UseItemAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> PlaceTileAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> RemoveTileAction;
-	
-	void Look(const FInputActionValue& Value);
-	
-	void Move(const FInputActionValue& Value);
-	
-	void Interact();
-	
-	void UseItem(const FInputActionValue& Value);
 
-	void PlaceTile(const FInputActionValue& Value);
-	
-	void RemoveTile(const FInputActionValue& Value);
-	
+	// Sits under whatever the player would interact with: the object in front of them, or
+	// otherwise the tile in front of them.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
+	TObjectPtr<UStaticMeshComponent> TargetMarker;
+
+public:
+	// --- Camera (#13): a fixed-angle camera that follows the player. ---
+
+	// Degrees below the horizon the camera looks down at the player.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "10", ClampMax = "89"))
+	float CameraPitch = 55.0f;
+
+	// Compass direction the camera faces. Movement is relative to this.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
+	float CameraYaw = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "100"))
+	float MinZoom = 600.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "100"))
+	float MaxZoom = 1800.0f;
+
+	// Arm length at the start of the game.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "100"))
+	float DefaultZoom = 1100.0f;
+
+	// Arm length change per mouse-wheel notch.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "1"))
+	float ZoomStep = 150.0f;
+
+	// On: the point the camera looks at stays inside CameraBounds, so walking to the edge of
+	// the farm does not show the void past it. Off until a level sets bounds.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
+	bool bClampCameraToBounds = false;
+
+	// World-space XY rectangle the camera's focus point is kept inside.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (EditCondition = "bClampCameraToBounds"))
+	FBox2D CameraBounds = FBox2D(FVector2D(-5000.0f, -5000.0f), FVector2D(5000.0f, 5000.0f));
+
+	// Arm length to ease towards, after clamping. Exposed for tests.
+	float GetTargetZoom() const { return TargetZoom; }
+
+	// Zooms in (positive) or out by Notches wheel steps.
+	void ZoomCamera(float Notches);
+
+	// The camera focus for a player standing at PlayerLocation, after bounds.
+	FVector CameraFocusFor(const FVector& PlayerLocation) const;
+
+	// --- Interaction (#11) and tools (#12). ---
+
+	// How far in front of the player an object can be and still be the target.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction", meta = (ClampMin = "50"))
+	float InteractReach = 220.0f;
+
+	// The object the player would act on, or null when the tile in front is the target.
+	UFUNCTION(BlueprintPure, Category = "Interaction")
+	AActor* GetInteractTarget() const { return InteractTarget.Get(); }
+
+	// Re-picks the target now rather than waiting for the next tick.
+	void RefreshInteractTarget();
+
+	// E: interacts with the target. An object that only takes tools gets an empty-handed
+	// Harvest, so picking a ripe crop needs nothing in hand.
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	void Interact();
+
+	// Left click: uses the held item on the target. Returns true if it did something.
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	bool UseTool();
+
+	// Applies Action with Item to Target, or to the tile in front for Clear. Consumes one
+	// Item if the action uses it up. Returns true if it happened.
+	bool ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, AActor* Target);
+
+	// Lets a test or a level hand the player its grid instead of the first one in the level.
+	void SetTileGrid(ATileGrid* InGrid) { Grid = InGrid; }
+
+protected:
+	void Move(const FInputActionValue& Value);
+
+	void Zoom(const FInputActionValue& Value);
+
+	void OnUseTool();
+
+	// Right click: puts a tile back in front of the player.
+	void PlaceTile();
+
 	UPROPERTY()
 	TObjectPtr<ATileGrid> Grid;
-	
-	bool TraceFromView(FHitResult& OutHit, float Distance = 1000.f) const;
-	
+
 private:
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmInputConfig> FarmInput;
+
+	TWeakObjectPtr<AActor> InteractTarget;
+
+	// Primitives on the target that have custom depth turned on for the outline.
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> HighlightedPrimitives;
+
+	float TargetZoom = 1100.0f;
+
+	void ApplyCameraSettings();
+	void SetHighlight(AActor* NewTarget);
+	void UpdateTargetMarker();
+	bool ClearFacingTile();
+
 	// The inventory or storage panel currently on screen, if any.
 	UPROPERTY(Transient)
 	TObjectPtr<UUserWidget> OpenPanel;
