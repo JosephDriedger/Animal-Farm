@@ -326,7 +326,7 @@ void APlayerCharacter::PlaceTile(const FInputActionValue& Value)
 	FHitResult Hit;
 	if (!TraceFromView(Hit)) return;
 
-	Grid->PlaceTile(Grid->HitToPlaceCell(Hit));
+	Grid->PlaceTileAtWorld(Hit.ImpactPoint, PlaceholderTile);
 }
 
 void APlayerCharacter::RemoveTile(const FInputActionValue& Value)
@@ -338,7 +338,7 @@ void APlayerCharacter::RemoveTile(const FInputActionValue& Value)
 
 	if (Hit.GetActor() != Grid) return;
 
-	Grid->RemoveTile(Grid->HitToRemoveCell(Hit));
+	Grid->RemoveTileAtWorld(Hit.ImpactPoint);
 }
 
 

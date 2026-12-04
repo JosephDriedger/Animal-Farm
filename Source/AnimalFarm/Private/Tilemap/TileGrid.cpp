@@ -3,90 +3,307 @@
 
 #include "Tilemap/TileGrid.h"
 
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 
-// Sets default values
+
 ATileGrid::ATileGrid()
 {
-	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
-	InstancedStaticMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("InstancedStaticMesh"));
-	SetRootComponent(InstancedStaticMesh);
-	InstancedStaticMesh->SetCollisionProfileName(TEXT("BlockAll"));
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
 }
 
-bool ATileGrid::PlaceTile(const FIntVector Cell)
-{
-	if (Cell.Z < 0 || Cell.Z >= MaxHeight) return false;
-	if (OccupiedCells.Contains(Cell)) return false;
-
-	InstancedStaticMesh->AddInstance(FTransform(CellToLocalPos(Cell)), false);
-	OccupiedCells.Add(Cell);
-	return true;
-}
-
-bool ATileGrid::RemoveTile(const FIntVector Cell)
-{
-	if (!OccupiedCells.Contains(Cell)) return false;
-
-	const FVector WorldCenter = GetActorTransform().TransformPosition(CellToLocalPos(Cell));
-	TArray<int32> Instances = InstancedStaticMesh->GetInstancesOverlappingSphere(
-		WorldCenter, CellSize * 0.25f, /*bSphereInWorldSpace=*/false);
-
-	if (Instances.IsEmpty())
-	{
-		UE_LOG(LogTemp, Warning, TEXT("TileGrid: cell %s marked occupied but no instance found"), *Cell.ToString());
-		OccupiedCells.Remove(Cell);
-		return false;
-	}
-
-	Instances.Sort(TGreater<int32>());
-	for (const int32 InstanceIndex : Instances)
-	{
-		InstancedStaticMesh->RemoveInstance(InstanceIndex);
-	}
-
-	OccupiedCells.Remove(Cell);
-	return true;
-}
-
-FIntVector ATileGrid::WorldToCellPos(const FVector& WorldPos) const
-{
-	const FVector L = GetActorTransform().InverseTransformPosition(WorldPos) / CellSize;
-	return FIntVector(FMath::FloorToInt(L.X), FMath::FloorToInt(L.Y), FMath::FloorToInt(L.Z));
-}
-
-FVector ATileGrid::CellToLocalPos(const FIntVector& Cell) const
-{
-	return (FVector(Cell) + FVector(0.5f)) * CellSize;
-}
-
-FIntVector ATileGrid::HitToPlaceCell(const FHitResult& Hit) const
-{
-	return ClampToHeight(WorldToCellPos(Hit.ImpactPoint + Hit.ImpactNormal * (CellSize * 0.5f)));
-}
-
-FIntVector ATileGrid::HitToRemoveCell(const FHitResult& Hit) const
-{
-	return ClampToHeight(WorldToCellPos(Hit.ImpactPoint - Hit.ImpactNormal * (CellSize * 0.5f)));
-}
-
-// Called when the game starts or when spawned
 void ATileGrid::BeginPlay()
 {
 	Super::BeginPlay();
-	if (TileMesh)
-	{
-		InstancedStaticMesh->SetStaticMesh(TileMesh);
-	}
 }
 
-// Called every frame
 void ATileGrid::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+
+	// Automatic tile updates: batch them on a fixed interval instead of every frame.
+	UpdateAccumulator += DeltaTime;
+	if (UpdateAccumulator >= UpdateInterval)
+	{
+		const float Step = UpdateAccumulator;
+		UpdateAccumulator = 0.0f;
+		UpdateTiles(Step);
+	}
 }
 
-FIntVector ATileGrid::ClampToHeight(const FIntVector& Cell) const
+// ---------------------------------------------------------------------------
+// Tiles
+// ---------------------------------------------------------------------------
+
+FTileData* ATileGrid::GetTile(const FIntPoint Position)
 {
-	return FIntVector(Cell.X, Cell.Y, FMath::Clamp(Cell.Z, 0, MaxHeight - 1));
+	const TSharedPtr<FTileData>* Found = Tiles.Find(Position);
+	return Found ? Found->Get() : nullptr;
+}
+
+FTileData* ATileGrid::PlaceTile(const FIntPoint Position, const ETileType Type)
+{
+	// One layer: a cell holds at most one tile.
+	if (Tiles.Contains(Position))
+	{
+		return nullptr;
+	}
+
+	// Heap allocated so the pointer stays valid (the old version stored the address of a stack local).
+	const TSharedPtr<FTileData> Tile = MakeShared<FTileData>();
+	Tile->Type = Type;
+	Tiles.Add(Position, Tile);
+
+	RefreshTileVisual(Position);
+	return Tile.Get();
+}
+
+void ATileGrid::RemoveTile(const FIntPoint Position)
+{
+	if (!Tiles.Contains(Position))
+	{
+		return;
+	}
+
+	RemovePlot(Position);
+
+	Tiles.Remove(Position);
+	RefreshTileVisual(Position);
+}
+
+bool ATileGrid::PlotContains(const FPlotData& Plot, const FIntPoint Position)
+{
+	return Plot.Area.Key.X <= Position.X && Position.X <= Plot.Area.Value.X
+		&& Plot.Area.Key.Y <= Position.Y && Position.Y <= Plot.Area.Value.Y;
+}
+
+ETileType ATileGrid::TileTypeForPlot(const EPlotType Type)
+{
+	switch (Type)
+	{
+	case Field:    return FieldTile;
+	case Pasture:  return PastureTile;
+	case Building: return FoundationTile;
+	}
+	return PlaceholderTile;
+}
+
+FPlotData* ATileGrid::GetPlot(const FIntPoint Position)
+{
+	for (const TSharedPtr<FPlotData>& Plot : Plots)
+	{
+		if (PlotContains(*Plot, Position))
+		{
+			return Plot.Get();
+		}
+	}
+	return nullptr;
+}
+
+FPlotData* ATileGrid::CreatePlot(const FIntPoint Position1, const FIntPoint Position2, const EPlotType Type)
+{
+	const FIntPoint Min(FMath::Min(Position1.X, Position2.X), FMath::Min(Position1.Y, Position2.Y));
+	const FIntPoint Max(FMath::Max(Position1.X, Position2.X), FMath::Max(Position1.Y, Position2.Y));
+	
+	for (int32 X = Min.X; X <= Max.X; X++)
+	{
+		for (int32 Y = Min.Y; Y <= Max.Y; Y++)
+		{
+			const FTileData* Tile = GetTile(FIntPoint(X, Y));
+			if (!Tile || Tile->Type != PlaceholderTile)
+			{
+				return nullptr;
+			}
+		}
+	}
+
+	const ETileType NewType = TileTypeForPlot(Type);
+	for (int32 X = Min.X; X <= Max.X; X++)
+	{
+		for (int32 Y = Min.Y; Y <= Max.Y; Y++)
+		{
+			const FIntPoint Cell(X, Y);
+			GetTile(Cell)->Type = NewType;
+			RefreshTileVisual(Cell);
+		}
+	}
+
+	const TSharedPtr<FPlotData> Plot = MakeShared<FPlotData>();
+	Plot->Type = Type;
+	Plot->Area = MakeTuple(Min, Max);
+	Plots.Add(Plot);
+
+	return Plot.Get();
+}
+
+void ATileGrid::RemovePlot(const FIntPoint Position)
+{
+	for (int32 i = 0; i < Plots.Num(); i++)
+	{
+		if (PlotContains(*Plots[i], Position))
+		{
+			const FPlotData& Plot = *Plots[i];
+			for (int32 X = Plot.Area.Key.X; X <= Plot.Area.Value.X; X++)
+			{
+				for (int32 Y = Plot.Area.Key.Y; Y <= Plot.Area.Value.Y; Y++)
+				{
+					const FIntPoint Cell(X, Y);
+					if (FTileData* Tile = GetTile(Cell))
+					{
+						*Tile = FTileData();
+						RefreshTileVisual(Cell);
+					}
+				}
+			}
+
+			Plots.RemoveAt(i);
+			return;
+		}
+	}
+}
+
+bool ATileGrid::SetBuilding(const FIntPoint Position, const EBuildingType NewBuilding)
+{
+	FPlotData* Plot = GetPlot(Position);
+	if (!Plot || Plot->Type != Building)
+	{
+		return false;
+	}
+	Plot->BuildingType = NewBuilding;
+	return true;
+}
+
+bool ATileGrid::PlantAt(const FIntPoint Position, const EPlantType Plant)
+{
+	FTileData* Tile = GetTile(Position);
+	if (!Tile || Tile->Type != FieldTile || Tile->PlantType != NoPlant || Plant == NoPlant)
+	{
+		return false;
+	}
+	Tile->PlantType = Plant;
+	Tile->Growth = 0.0f;
+	Tile->bWatered = false;
+	return true;
+}
+
+bool ATileGrid::WaterAt(const FIntPoint Position)
+{
+	FTileData* Tile = GetTile(Position);
+	if (!Tile || Tile->Type != FieldTile || Tile->PlantType == NoPlant)
+	{
+		return false;
+	}
+	Tile->bWatered = true;
+	return true;
+}
+
+EPlantType ATileGrid::HarvestAt(const FIntPoint Position)
+{
+	FTileData* Tile = GetTile(Position);
+	if (!Tile || Tile->PlantType == NoPlant || Tile->Growth < 1.0f)
+	{
+		return NoPlant;
+	}
+
+	const EPlantType Harvested = Tile->PlantType;
+	Tile->PlantType = NoPlant;
+	Tile->Growth = 0.0f;
+	Tile->bWatered = false;
+
+	OnPlantHarvested.Broadcast(Position, Harvested);
+	return Harvested;
+}
+
+void ATileGrid::UpdateTiles(const float DeltaTime)
+{
+	// TODO
+}
+
+void ATileGrid::UpdateTile(const FIntPoint Position, FTileData& Tile, const float DeltaTime)
+{
+	//TODO
+}
+
+FIntPoint ATileGrid::WorldPositionToGrid(const FVector Position) const
+{
+	const FVector L = GetActorTransform().InverseTransformPosition(Position) / CellSize;
+	return FIntPoint(FMath::FloorToInt(L.X), FMath::FloorToInt(L.Y));
+}
+
+FVector ATileGrid::GridToWorldPosition(const FIntPoint Position) const
+{
+	const FVector Local((Position.X + 0.5f) * CellSize, (Position.Y + 0.5f) * CellSize, 0.0f);
+	return GetActorTransform().TransformPosition(Local);
+}
+
+bool ATileGrid::PlaceTileAtWorld(const FVector WorldPosition, const ETileType Type)
+{
+	return PlaceTile(WorldPositionToGrid(WorldPosition), Type) != nullptr;
+}
+
+bool ATileGrid::RemoveTileAtWorld(const FVector WorldPosition)
+{
+	const FIntPoint Cell = WorldPositionToGrid(WorldPosition);
+	if (!Tiles.Contains(Cell))
+	{
+		return false;
+	}
+	RemoveTile(Cell);
+	return true;
+}
+
+bool ATileGrid::CreatePlotFromWorld(const FVector WorldPosition1, const FVector WorldPosition2, const EPlotType Type)
+{
+	return CreatePlot(WorldPositionToGrid(WorldPosition1), WorldPositionToGrid(WorldPosition2), Type) != nullptr;
+}
+
+// ---------------------------------------------------------------------------
+// Visuals
+// ---------------------------------------------------------------------------
+
+UStaticMesh* ATileGrid::GetMeshForType(const ETileType Type) const
+{
+	switch (Type)
+	{
+	case PlaceholderTile: return PlaceholderTileMesh;
+	case OvergrownTile:   return OvergrownTileMesh;
+	case FieldTile:       return FieldTileMesh;
+	case FoundationTile:  return FoundationTileMesh;
+	case PastureTile:     return PastureTileMesh;
+	}
+	return nullptr;
+}
+
+void ATileGrid::RefreshTileVisual(const FIntPoint Position)
+{
+	TObjectPtr<UStaticMeshComponent>* Existing = TileMeshes.Find(Position);
+	const TSharedPtr<FTileData>* Tile = Tiles.Find(Position);
+
+	// No tile -> no visual.
+	if (!Tile)
+	{
+		if (Existing)
+		{
+			(*Existing)->DestroyComponent();
+			TileMeshes.Remove(Position);
+		}
+		return;
+	}
+
+	UStaticMeshComponent* Comp = Existing ? Existing->Get() : nullptr;
+	if (!Comp)
+	{
+		Comp = NewObject<UStaticMeshComponent>(this);
+		Comp->SetupAttachment(Root);
+		Comp->RegisterComponent();
+		Comp->SetRelativeLocation(FVector((Position.X + 0.5f) * CellSize, (Position.Y + 0.5f) * CellSize, 0.0f));
+		Comp->SetRelativeScale3D(FVector(CellSize / 100.0f, CellSize / 100.0f, 1.0f));
+		TileMeshes.Add(Position, Comp);
+	}
+
+	Comp->SetStaticMesh(GetMeshForType((*Tile)->Type));
 }
