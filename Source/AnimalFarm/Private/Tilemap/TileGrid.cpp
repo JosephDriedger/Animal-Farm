@@ -25,7 +25,6 @@ void ATileGrid::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	// Automatic tile updates: batch them on a fixed interval instead of every frame.
 	UpdateAccumulator += DeltaTime;
 	if (UpdateAccumulator >= UpdateInterval)
 	{
@@ -35,10 +34,6 @@ void ATileGrid::Tick(float DeltaTime)
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Tiles
-// ---------------------------------------------------------------------------
-
 FTileData* ATileGrid::GetTile(const FIntPoint Position)
 {
 	const TSharedPtr<FTileData>* Found = Tiles.Find(Position);
@@ -47,13 +42,11 @@ FTileData* ATileGrid::GetTile(const FIntPoint Position)
 
 FTileData* ATileGrid::PlaceTile(const FIntPoint Position, const ETileType Type)
 {
-	// One layer: a cell holds at most one tile.
 	if (Tiles.Contains(Position))
 	{
 		return nullptr;
 	}
 
-	// Heap allocated so the pointer stays valid (the old version stored the address of a stack local).
 	const TSharedPtr<FTileData> Tile = MakeShared<FTileData>();
 	Tile->Type = Type;
 	Tiles.Add(Position, Tile);
@@ -77,8 +70,7 @@ void ATileGrid::RemoveTile(const FIntPoint Position)
 
 bool ATileGrid::PlotContains(const FPlotData& Plot, const FIntPoint Position)
 {
-	return Plot.Area.Key.X <= Position.X && Position.X <= Plot.Area.Value.X
-		&& Plot.Area.Key.Y <= Position.Y && Position.Y <= Plot.Area.Value.Y;
+	return Plot.Area.Key.X <= Position.X && Position.X <= Plot.Area.Value.X && Plot.Area.Key.Y <= Position.Y && Position.Y <= Plot.Area.Value.Y;
 }
 
 ETileType ATileGrid::TileTypeForPlot(const EPlotType Type)
