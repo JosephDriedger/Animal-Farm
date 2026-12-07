@@ -18,6 +18,27 @@ ATileGrid::ATileGrid()
 	SetRootComponent(Root);
 }
 
+void ATileGrid::RefreshAllTiles()
+{
+	for (const TPair<FIntPoint, TSharedPtr<FTileData>>& Pair : Tiles)
+	{
+		RefreshTileVisual(Pair.Key);
+	}
+}
+
+UMaterialInterface* ATileGrid::GetMaterialForType(const ETileType Type) const
+{
+	switch (Type)
+	{
+	case PlaceholderTile: return PlaceholderTileMaterial;
+	case OvergrownTile:   return OvergrownTileMaterial;
+	case FieldTile:       return FieldTileMaterial;
+	case FoundationTile:  return FoundationTileMaterial;
+	case PastureTile:     return PastureTileMaterial;
+	default:              return nullptr;
+	}
+}
+
 void ATileGrid::BeginPlay()
 {
 	Super::BeginPlay();
@@ -368,4 +389,14 @@ void ATileGrid::RefreshTileVisual(const FIntPoint Position)
 	}
 
 	Comp->SetStaticMesh(GetMeshForType((*Tile)->Type));
+	if (TileMeshes.FindRef(Position))
+	{
+		Comp->SetStaticMesh(GetMeshForType((*Tile)->Type));
+
+		// Only override if one was assigned; otherwise the mesh's own material is kept
+		if (UMaterialInterface* Mat = GetMaterialForType((*Tile)->Type))
+		{
+			Comp->SetMaterial(0, Mat);
+		}
+	}
 }

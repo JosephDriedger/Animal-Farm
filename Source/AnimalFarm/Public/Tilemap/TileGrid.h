@@ -144,6 +144,25 @@ public:
 	FTileGridSaveData SaveTileGrid();
 	
 	void LoadTileGrid();
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Materials")
+	TObjectPtr<UMaterialInterface> PlaceholderTileMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Materials")
+	TObjectPtr<UMaterialInterface> OvergrownTileMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Materials")
+	TObjectPtr<UMaterialInterface> FieldTileMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Materials")
+	TObjectPtr<UMaterialInterface> FoundationTileMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Materials")
+	TObjectPtr<UMaterialInterface> PastureTileMaterial;
+
+	// Re-applies meshes/materials to every tile (call after changing properties at runtime)
+	UFUNCTION(BlueprintCallable, Category="Grid")
+	void RefreshAllTiles();
 
 protected:
 	virtual void BeginPlay() override;
@@ -168,4 +187,6 @@ private:
 	void UpdateTile(const FIntPoint Position, FTileData& Tile, float DeltaTime);
 	void WaterAround(const FPlotData& Plot, int32 Radius);
 	void HarvestAround(const FPlotData& Plot, int32 Radius);
+	
+	UMaterialInterface* GetMaterialForType(const ETileType Type) const;
 };
