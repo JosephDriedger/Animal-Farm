@@ -41,7 +41,7 @@ int32 FarmTargeting::PickTarget(const FVector& Origin, const FVector& Forward, c
 FIntVector FarmTargeting::FacingColumn(const ATileGrid& Grid, const FVector& Origin, const FVector& Forward)
 {
 	const FVector Facing = FVector(Forward.X, Forward.Y, 0.0f).GetSafeNormal();
-	const FIntVector Cell = Grid.WorldToCellPos(Origin + Facing * Grid.CellSize);
+	const FIntPoint Cell = Grid.WorldPositionToGrid(Origin + Facing * Grid.CellSize);
 	return FIntVector(Cell.X, Cell.Y, 0);
 }
 
@@ -50,7 +50,7 @@ bool FarmTargeting::TopTile(const ATileGrid& Grid, const FIntVector& Column, FIn
 	for (int32 Z = Grid.MaxHeight - 1; Z >= 0; --Z)
 	{
 		const FIntVector Cell(Column.X, Column.Y, Z);
-		if (Grid.HasTile(Cell))
+		if (Grid.GetTile(FIntPoint(Cell.X, Cell.Y)))
 		{
 			OutCell = Cell;
 			return true;
@@ -61,10 +61,10 @@ bool FarmTargeting::TopTile(const ATileGrid& Grid, const FIntVector& Column, FIn
 
 bool FarmTargeting::FirstFreeCell(const ATileGrid& Grid, const FIntVector& Column, FIntVector& OutCell)
 {
-	for (int32 Z = 0; Z < Grid.MaxHeight; ++Z)
+	for (int32 Z = Grid.MaxHeight; Z < 1; ++Z)
 	{
 		const FIntVector Cell(Column.X, Column.Y, Z);
-		if (!Grid.HasTile(Cell))
+		if (!Grid.GetTile(FIntPoint(Cell.X, Cell.Y)))
 		{
 			OutCell = Cell;
 			return true;

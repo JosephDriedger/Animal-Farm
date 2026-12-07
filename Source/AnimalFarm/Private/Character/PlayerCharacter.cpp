@@ -373,8 +373,7 @@ void APlayerCharacter::UpdateTargetMarker()
 		// On top of the tile in front, or on the ground where one would go.
 		const bool bHasTile = FarmTargeting::TopTile(*Grid, Column, Cell);
 		if (!bHasTile) Cell = Column;
-		const FVector Local = Grid->CellToLocalPos(Cell)
-			+ FVector(0.0f, 0.0f, (bHasTile ? 0.5f : -0.5f) * Grid->CellSize + 2.0f);
+		const FVector Local = Grid->GridToWorldPosition(FIntPoint(Cell.X, Cell.Y)) + FVector(0.0f, 0.0f, (bHasTile ? 0.5f : -0.5f) * Grid->CellSize + 2.0f);
 		const float Size = Grid->CellSize * 0.9f / 100.0f;
 		TargetMarker->SetWorldLocationAndRotation(Grid->GetActorTransform().TransformPosition(Local),
 			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
@@ -622,7 +621,14 @@ bool APlayerCharacter::ClearFacingTile()
 	FIntVector Cell;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
 	if (!FarmTargeting::TopTile(*Grid, Column, Cell)) return false;
-	if (!Grid->RemoveTile(Cell)) return false;
+	if (!Grid->GetTile(FIntPoint(Cell.X, Cell.Y)))
+	{
+		return false;	
+	}
+	else
+	{
+		Grid->RemoveTile(FIntPoint(Cell.X, Cell.Y));
+	}
 	if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
 	return true;
 }
@@ -632,7 +638,7 @@ void APlayerCharacter::PlaceTile()
 	if (!Grid) return;
 	FIntVector Cell;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
-	if (FarmTargeting::FirstFreeCell(*Grid, Column, Cell)) Grid->PlaceTile(Cell);
+	if (FarmTargeting::FirstFreeCell(*Grid, Column, Cell)) Grid->PlaceTile(FIntPoint(Cell.X, Cell.Y), PlaceholderTile);
 }
 
 void APlayerCharacter::SkipGuide()

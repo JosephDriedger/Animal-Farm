@@ -190,14 +190,14 @@ bool FFarmPlayerPawnTest::RunTest(const FString& Parameters)
 	// The hoe clears the tile in front of the player, and only that one.
 	ATileGrid* Grid = Scope.World->SpawnActor<ATileGrid>(FVector(-50.0f, -50.0f, -100.0f), FRotator::ZeroRotator, Spawn);
 	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
-	Grid->MaxHeight = 2;
+	//Grid->MaxHeight = 2;
 	Player->SetTileGrid(Grid);
 	// The player stands in cell (0,0) facing +X, so the tile in front is in column (1,0).
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, Player->GetActorLocation(), Player->GetActorForwardVector());
 	TestEqual(TEXT("The facing column is the next cell forward"), Column, FIntVector(1, 0, 0));
-	Grid->PlaceTile(FIntVector(1, 0, 0));
-	Grid->PlaceTile(FIntVector(1, 0, 1));
-	Grid->PlaceTile(FIntVector(0, 1, 0));
+	//Grid->PlaceTile(FIntVector(1, 0, 0));
+	//Grid->PlaceTile(FIntVector(1, 0, 1));
+	//Grid->PlaceTile(FIntVector(0, 1, 0));
 	FIntVector Top;
 	TestTrue(TEXT("The column has a top tile"), FarmTargeting::TopTile(*Grid, Column, Top));
 	TestEqual(TEXT("The top tile is the higher one"), Top, FIntVector(1, 0, 1));

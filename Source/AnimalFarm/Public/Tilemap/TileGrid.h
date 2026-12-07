@@ -75,6 +75,8 @@ class ANIMALFARM_API ATileGrid : public AActor
 
 public:
 	ATileGrid();
+	
+	int MaxHeight = 1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
 	TObjectPtr<UStaticMesh> PlaceholderTileMesh;
@@ -127,7 +129,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Grid")
 	FVector GridToWorldPosition(const FIntPoint Position) const;
 
-	FTileData* GetTile(const FIntPoint Position);
+	FTileData* GetTile(const FIntPoint Position) const;
 	FTileData* PlaceTile(const FIntPoint Position, const ETileType Type);
 	void RemoveTile(const FIntPoint Position);
 

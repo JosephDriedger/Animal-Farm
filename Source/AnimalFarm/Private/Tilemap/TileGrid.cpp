@@ -98,7 +98,7 @@ void ATileGrid::LoadTileGrid()
 	}
 }
 
-FTileData* ATileGrid::GetTile(const FIntPoint Position)
+FTileData* ATileGrid::GetTile(const FIntPoint Position) const
 {
 	const TSharedPtr<FTileData>* Found = Tiles.Find(Position);
 	return Found ? Found->Get() : nullptr;
