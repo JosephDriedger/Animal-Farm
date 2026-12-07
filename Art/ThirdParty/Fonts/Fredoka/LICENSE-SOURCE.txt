@@ -1,0 +1,8 @@
+Fredoka by The Fredoka Project Authors (Milena Brandao, Ben Nathan)
+Source: https://github.com/google/fonts/tree/main/ofl/fredoka (Fredoka[wdth,wght].ttf)
+Licence: SIL Open Font License 1.1, see OFL.txt.
+
+Fredoka-Regular.ttf and Fredoka-SemiBold.ttf are fixed instances of the variable font (width 100,
+weights 400 and 600), made with fontTools' varLib.instancer. Under the OFL these are
+Modified Versions; they keep the name "Fredoka" because the Fredoka font has no Reserved
+Font Name. Imported to Content/_Main/UI/Fonts.

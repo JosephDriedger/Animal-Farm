@@ -1,0 +1,313 @@
+#include "Core/FarmMenuSubsystem.h"
+
+#include "Audio/FarmAudioSubsystem.h"
+#include "Blueprint/GameViewportSubsystem.h"
+#include "Character/PlayerCharacter.h"
+#include "Core/FarmSaveGame.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "UI/ConfirmWidget.h"
+#include "UI/FarmMenuWidget.h"
+#include "UI/MainMenuWidget.h"
+#include "UI/PauseMenuWidget.h"
+#include "UI/SaveSlotWidget.h"
+#include "UI/SettingsWidget.h"
+
+FVector2D UFarmMenuSubsystem::MenuSize(EFarmMenu Menu)
+{
+	switch (Menu)
+	{
+	case EFarmMenu::MainMenu: return FVector2D(470.0f, 600.0f);
+	case EFarmMenu::PauseMenu: return FVector2D(430.0f, 600.0f);
+	case EFarmMenu::Settings: return FVector2D(660.0f, 680.0f);
+	case EFarmMenu::SaveSlots:
+	case EFarmMenu::LoadSlots: return FVector2D(560.0f, 620.0f);
+	case EFarmMenu::Confirm: return FVector2D(470.0f, 340.0f);
+	default: return FVector2D(470.0f, 560.0f);
+	}
+}
+
+APlayerController* UFarmMenuSubsystem::Controller() const
+{
+	ULocalPlayer* LocalPlayer = GetLocalPlayer<ULocalPlayer>();
+	return LocalPlayer ? LocalPlayer->GetPlayerController(LocalPlayer->GetWorld()) : nullptr;
+}
+
+void UFarmMenuSubsystem::Record(const FName& Action, int32 SlotIndex)
+{
+	LastAction = Action;
+	LastActionSlot = SlotIndex;
+}
+
+void UFarmMenuSubsystem::Open(EFarmMenu Menu)
+{
+	if (Menu == EFarmMenu::None)
+	{
+		CloseAll();
+		return;
+	}
+	const bool bWasOpen = IsOpen();
+	Stack.Reset();
+	Stack.Add(Menu);
+	if (!bWasOpen && bLiveMenus)
+	{
+		if (APlayerController* PC = Controller()) UFarmAudioSubsystem::Play(PC, EFarmSound::UIOpen);
+	}
+	ShowCurrent();
+}
+
+void UFarmMenuSubsystem::Push(EFarmMenu Menu)
+{
+	if (Menu == EFarmMenu::None) return;
+	Stack.Add(Menu);
+	ShowCurrent();
+}
+
+void UFarmMenuSubsystem::Back()
+{
+	if (Stack.Num() == 0) return;
+	Stack.Pop();
+	if (Stack.Num() == 0)
+	{
+		CloseAll();
+		return;
+	}
+	ShowCurrent();
+}
+
+void UFarmMenuSubsystem::CloseAll()
+{
+	const bool bWasOpen = IsOpen();
+	Stack.Reset();
+	PendingAccepted = nullptr;
+	if (!bLiveMenus) return;
+	if (bWasOpen)
+	{
+		if (APlayerController* PC = Controller()) UFarmAudioSubsystem::Play(PC, EFarmSound::UIClose);
+	}
+	TearDown();
+}
+
+void UFarmMenuSubsystem::TogglePauseMenu()
+{
+	// The title screen has no farm behind it to go back to, so Esc there does nothing.
+	if (Root() == EFarmMenu::MainMenu) return;
+	if (IsOpen())
+	{
+		CloseAll();
+		return;
+	}
+	Open(EFarmMenu::PauseMenu);
+}
+
+void UFarmMenuSubsystem::AskConfirm(const FText& Title, const FText& Question, const FText& AcceptLabel,
+	bool bDanger, TFunction<void()> Accepted)
+{
+	PendingTitle = Title;
+	PendingQuestion = Question;
+	PendingAccept = AcceptLabel;
+	bPendingDanger = bDanger;
+	PendingAccepted = MoveTemp(Accepted);
+	Push(EFarmMenu::Confirm);
+}
+
+void UFarmMenuSubsystem::ConfirmAccepted()
+{
+	// Take the callback off the subsystem first: Back() may close the stack, which clears it.
+	TFunction<void()> Accepted = MoveTemp(PendingAccepted);
+	PendingAccepted = nullptr;
+	// Leave the prompt before acting, so the action lands on the screen underneath it.
+	Back();
+	if (Accepted) Accepted();
+}
+
+void UFarmMenuSubsystem::ShowCurrent()
+{
+	if (!bLiveMenus) return;
+	APlayerController* PC = Controller();
+	if (!PC) return;
+
+	const EFarmMenu Menu = Current();
+	if (Menu == EFarmMenu::None)
+	{
+		TearDown();
+		return;
+	}
+
+	// The gameplay panels (inventory, shop, build mode) are not part of the stack, so drop
+	// whichever one is up before a menu takes the screen.
+	if (APlayerCharacter* Player = Cast<APlayerCharacter>(PC->GetPawn()))
+	{
+		Player->CloseGameplayPanel();
+	}
+
+	if (Screen)
+	{
+		Screen->RemoveFromParent();
+		Screen = nullptr;
+	}
+
+	UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get();
+	if (!Backdrop && Viewport)
+	{
+		Backdrop = CreateWidget<UFarmMenuBackdropWidget>(PC, UFarmMenuBackdropWidget::StaticClass());
+		if (Backdrop)
+		{
+			// The title screen all but hides the farm, so it reads as a title screen rather
+			// than a panel floating over gameplay. In-game menus only dim it.
+			Backdrop->SetShade(Root() == EFarmMenu::MainMenu ? 0.93f : 0.6f);
+			FGameViewportWidgetSlot BackdropSlot;
+			BackdropSlot.Anchors = FAnchors(0.0f, 0.0f, 1.0f, 1.0f);
+			BackdropSlot.Offsets = FMargin(0.0f);
+			// Above the HUD and the gameplay panels, which sit at 9 and 10.
+			BackdropSlot.ZOrder = 50;
+			Viewport->AddWidget(Backdrop, BackdropSlot);
+		}
+	}
+
+	Screen = CreateScreen(Menu, PC);
+	if (!Screen) return;
+
+	const FVector2D Size = MenuSize(Menu);
+	FGameViewportWidgetSlot ScreenSlot;
+	ScreenSlot.Anchors = FAnchors(0.5f, 0.5f);
+	ScreenSlot.Alignment = FVector2D(0.5f, 0.5f);
+	ScreenSlot.Offsets = FMargin(0.0f, 0.0f, Size.X, Size.Y);
+	ScreenSlot.ZOrder = 51;
+	if (Viewport)
+	{
+		Viewport->AddWidget(Screen, ScreenSlot);
+	}
+	else
+	{
+		Screen->AddToViewport(51);
+	}
+
+	FInputModeGameAndUI Mode;
+	Mode.SetWidgetToFocus(Screen->TakeWidget());
+	Mode.SetHideCursorDuringCapture(false);
+	PC->SetInputMode(Mode);
+	PC->bShowMouseCursor = true;
+	SetFarmPaused(true);
+}
+
+void UFarmMenuSubsystem::TearDown()
+{
+	if (Screen)
+	{
+		Screen->RemoveFromParent();
+		Screen = nullptr;
+	}
+	if (Backdrop)
+	{
+		Backdrop->RemoveFromParent();
+		Backdrop = nullptr;
+	}
+	if (APlayerController* PC = Controller())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
+	}
+	SetFarmPaused(false);
+}
+
+UFarmMenuWidget* UFarmMenuSubsystem::CreateScreen(EFarmMenu Menu, APlayerController* PC)
+{
+	switch (Menu)
+	{
+	case EFarmMenu::MainMenu:
+		return CreateWidget<UMainMenuWidget>(PC, UMainMenuWidget::StaticClass());
+	case EFarmMenu::PauseMenu:
+		return CreateWidget<UPauseMenuWidget>(PC, UPauseMenuWidget::StaticClass());
+	case EFarmMenu::Settings:
+		return CreateWidget<USettingsWidget>(PC, USettingsWidget::StaticClass());
+	case EFarmMenu::SaveSlots:
+	case EFarmMenu::LoadSlots:
+	{
+		USaveSlotWidget* Slots = CreateWidget<USaveSlotWidget>(PC, USaveSlotWidget::StaticClass());
+		// The rows are built when the widget takes its Slate widget, so the mode has to be
+		// set before it reaches the viewport.
+		if (Slots) Slots->Configure(Menu == EFarmMenu::SaveSlots);
+		return Slots;
+	}
+	case EFarmMenu::Confirm:
+	{
+		UFarmConfirmWidget* Prompt = CreateWidget<UFarmConfirmWidget>(PC, UFarmConfirmWidget::StaticClass());
+		if (Prompt) Prompt->Configure(PendingTitle, PendingQuestion, PendingAccept, bPendingDanger);
+		return Prompt;
+	}
+	default:
+		return nullptr;
+	}
+}
+
+void UFarmMenuSubsystem::SetFarmPaused(bool bPaused)
+{
+	if (APlayerController* PC = Controller()) PC->SetPause(bPaused);
+}
+
+void UFarmMenuSubsystem::StartNewGame()
+{
+	Record(TEXT("NewGame"));
+	CloseAll();
+}
+
+void UFarmMenuSubsystem::QuitToDesktop()
+{
+	Record(TEXT("QuitToDesktop"));
+	if (!bLiveMenus) return;
+	APlayerController* PC = Controller();
+	if (!PC) return;
+	UKismetSystemLibrary::QuitGame(PC, PC, EQuitPreference::Quit, false);
+}
+
+void UFarmMenuSubsystem::QuitToTitle()
+{
+	Record(TEXT("QuitToTitle"));
+	if (!bLiveMenus) return;
+	APlayerController* PC = Controller();
+	UWorld* World = PC ? PC->GetWorld() : nullptr;
+	if (!World) return;
+	// Reload the level rather than just swapping the screen, so the farm behind the title is a
+	// clean one and New Game really does start over. BeginPlay puts the title screen back up
+	// once the level has loaded.
+	CloseAll();
+	UGameplayStatics::OpenLevel(World, FName(*World->GetName()));
+}
+
+bool UFarmMenuSubsystem::SaveToSlot(int32 SlotIndex)
+{
+	Record(TEXT("Save"), SlotIndex);
+	if (!bLiveMenus) return true;
+	APlayerController* PC = Controller();
+	APlayerCharacter* Player = PC ? Cast<APlayerCharacter>(PC->GetPawn()) : nullptr;
+	if (!Player) return false;
+	return UFarmSaveGame::SaveToSlot(Player, SlotIndex);
+}
+
+bool UFarmMenuSubsystem::LoadSlot(int32 SlotIndex)
+{
+	Record(TEXT("Load"), SlotIndex);
+	if (!bLiveMenus) return true;
+	APlayerController* PC = Controller();
+	APlayerCharacter* Player = PC ? Cast<APlayerCharacter>(PC->GetPawn()) : nullptr;
+	const UFarmSaveGame* Save = UFarmSaveGame::Peek(SlotIndex);
+	if (!Player || !Save) return false;
+	const bool bApplied = Save->ApplyTo(Player);
+	// Hand the player their farm back whether or not every value restored, so a partial load
+	// cannot leave them stuck behind a menu.
+	CloseAll();
+	return bApplied;
+}
+
+bool UFarmMenuSubsystem::DeleteSlot(int32 SlotIndex)
+{
+	Record(TEXT("Delete"), SlotIndex);
+	if (!bLiveMenus) return true;
+	const bool bDeleted = UFarmSaveGame::DeleteSlot(SlotIndex);
+	// Rebuild the list so the row reads as empty straight away.
+	ShowCurrent();
+	return bDeleted;
+}

@@ -14,17 +14,10 @@ UCLASS()
 class ANIMALFARM_API AAnimalFarmPlayerController : public APlayerController
 {
 	GENERATED_BODY()
-	
-public:
-	void AddInputFlyingContext();
-	void RemoveInputFlyingContext();
-	
+
 protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TArray<UInputMappingContext*> DefaultMappingContexts;
-	
-	UPROPERTY(EditAnywhere, Category = "Input")
-	UInputMappingContext*	FlyingMappingContext;
-	
+
 	virtual void SetupInputComponent() override;
 };

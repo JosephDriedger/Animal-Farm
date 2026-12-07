@@ -1,13 +1,14 @@
-Name,ItemID,DisplayName,Description,ItemType,Icon,BuyPrice,SellPrice,MaxStackSize,RestoreAmount
-WheatSeed,WheatSeed,Wheat Seeds,Plant in a farmland plot.,Seed,/Engine/EngineResources/DefaultTexture.DefaultTexture,5,2,99,0
-Wheat,Wheat,Wheat,A harvested crop for sale.,Crop,/Engine/EngineResources/DefaultTexture.DefaultTexture,0,12,99,0
-SheepCrate,SheepCrate,Baby Sheep Crate,Place a baby sheep in an animal pen.,AnimalCrate,/Engine/EngineResources/DefaultTexture.DefaultTexture,50,25,1,0
-Sheep,Sheep,Grown Sheep,A fully grown sheep for sale.,GrownAnimal,/Engine/EngineResources/DefaultTexture.DefaultTexture,0,100,1,0
-Wool,Wool,Wool,An animal product for sale.,AnimalProduct,/Engine/EngineResources/DefaultTexture.DefaultTexture,0,15,99,0
-Hoe,Hoe,Hoe,A tool for working farmland.,Tool,/Engine/EngineResources/DefaultTexture.DefaultTexture,25,10,1,0
-WateringCan,WateringCan,Watering Can,A tool for watering crops.,Tool,/Engine/EngineResources/DefaultTexture.DefaultTexture,25,10,1,0
-Wood,Wood,Wood,Building material collected when clearing land.,BuildingMaterial,/Engine/EngineResources/DefaultTexture.DefaultTexture,5,2,99,0
-Stone,Stone,Stone,Building material collected when clearing land.,BuildingMaterial,/Engine/EngineResources/DefaultTexture.DefaultTexture,8,3,99,0
-BarnBlueprint,BarnBlueprint,Barn Blueprint,A blueprint for a storage building.,BuildingBlueprint,/Engine/EngineResources/DefaultTexture.DefaultTexture,150,0,1,0
-FeedTroughBlueprint,FeedTroughBlueprint,Feed Trough Blueprint,A blueprint for automated animal feeding.,BuildingBlueprint,/Engine/EngineResources/DefaultTexture.DefaultTexture,75,0,1,0
-SprinklerBlueprint,SprinklerBlueprint,Sprinkler Blueprint,A blueprint for automated crop watering.,BuildingBlueprint,/Engine/EngineResources/DefaultTexture.DefaultTexture,75,0,1,0
+Name,ItemID,DisplayName,Description,ItemType,Icon,BuyPrice,SellPrice,MaxStackSize,UnlockTilesCleared,UnlockMoneyEarned
+WheatSeed,WheatSeed,Wheat Seeds,Plant in a farmland plot.,Seed,/Game/_Main/UI/Icons/T_Icon_WheatSeed.T_Icon_WheatSeed,5,2,99,0,0
+Wheat,Wheat,Wheat,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon_Wheat.T_Icon_Wheat,0,12,99,0,0
+SheepCrate,SheepCrate,Baby Sheep Crate,Place a baby sheep in an animal pen.,AnimalCrate,/Game/_Main/UI/Icons/T_Icon_SheepCrate.T_Icon_SheepCrate,50,25,1,0,0
+Sheep,Sheep,Grown Sheep,A fully grown sheep for sale.,GrownAnimal,/Game/_Main/UI/Icons/T_Icon_Sheep.T_Icon_Sheep,0,100,1,0,0
+Wool,Wool,Wool,An animal product for sale.,AnimalProduct,/Game/_Main/UI/Icons/T_Icon_Wool.T_Icon_Wool,0,15,99,0,0
+Hoe,Hoe,Hoe,A tool for working farmland.,Tool,/Game/_Main/UI/Icons/T_Icon_Hoe.T_Icon_Hoe,25,10,1,0,0
+WateringCan,WateringCan,Watering Can,A tool for watering crops.,Tool,/Game/_Main/UI/Icons/T_Icon_WateringCan.T_Icon_WateringCan,25,10,1,0,0
+Wood,Wood,Wood,Building material collected when clearing land.,BuildingMaterial,/Game/_Main/UI/Icons/T_Icon_Wood.T_Icon_Wood,5,2,99,0,0
+Stone,Stone,Stone,Building material collected when clearing land.,BuildingMaterial,/Game/_Main/UI/Icons/T_Icon_Stone.T_Icon_Stone,8,3,99,0,0
+BarnBlueprint,BarnBlueprint,Barn Blueprint,A blueprint for a storage building.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_BarnBlueprint.T_Icon_BarnBlueprint,150,0,1,25,300
+FeedTroughBlueprint,FeedTroughBlueprint,Feed Trough Blueprint,A blueprint for automated animal feeding.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FeedTroughBlueprint.T_Icon_FeedTroughBlueprint,75,0,1,0,100
+SprinklerBlueprint,SprinklerBlueprint,Sprinkler Blueprint,A blueprint for automated crop watering.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_SprinklerBlueprint.T_Icon_SprinklerBlueprint,75,0,1,12,0
+FarmhandWorkstationBlueprint,FarmhandWorkstationBlueprint,Farmhand Workstation Blueprint,A tool crate that brings a farmhand to harvest the plots beside it.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FarmhandWorkstationBlueprint.T_Icon_FarmhandWorkstationBlueprint,250,0,1,0,0

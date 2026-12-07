@@ -12,9 +12,9 @@ These defaults follow the design document's roles. The most specific matching ro
 | --- | --- |
 | All maps (`Content/**/*.umap`, including `Content/Lvl_Main.umap`) and their external actors/objects (`__ExternalActors__`, `__ExternalObjects__`) | Quinn Thompson (`qthompson2`) |
 | `Content/_Main/Data/`, `Content/_Main/UI/`, and future inventory, storage, shop, build-mode UI, menu, item icon, or sound assets | Joey Driedger (`JosephDriedger`) |
-| `Content/_Main/Input/`, `Content/_Main/Character/`, and NPC/interaction assets (including `BP_PlayerCharacter`, `BP_Cat`, `BP_Crate`, `BP_Safe`, `BP_Shrine`, and `BP_Lecture8552PlayerController`) | Jeffrey Chou (`Jeffrey-Chou`) |
-| Environment, tile, building, growth, automation, and persistence assets (including `BP_EnergyPond`, `BP_ThermalDraft1`, `BP_ThermalDraft2`, and `Content/_Main/FX/`) | Quinn Thompson (`qthompson2`) |
-| `Content/_Main/Blueprints/BP_Lecture8552GameMode.uasset`, remaining interaction art under `Content/_Main/Mechanics/`, and any other asset without a more specific assignment | Jeffrey Chou (`Jeffrey-Chou`) |
+| `Content/_Main/Input/`, `Content/_Main/Character/`, and NPC/interaction assets (including `BP_PlayerCharacter` and `BP_AnimalFarmPlayerController`) | Jeffrey Chou (`Jeffrey-Chou`) |
+| Environment, tile, building, growth, automation, and persistence assets | Quinn Thompson (`qthompson2`) |
+| `Content/_Main/Blueprints/BP_AnimalFarmGameMode.uasset` and any other asset without a more specific assignment | Jeffrey Chou (`Jeffrey-Chou`) |
 
 ### Claiming and handing off an asset
 
@@ -50,3 +50,13 @@ Status: active | handed back (link merged PR or replacement handoff)
 3. The owner chooses the base revision, then opens that revision in Unreal and manually reapplies the other change. Blueprint Diff can help compare Blueprints, but it does not remove the need to choose and verify the final saved package. For maps, reapply placements and related external actor/object packages together.
 4. Stage only the agreed result, finish the merge, and reopen the affected map/Blueprints. Compile affected Blueprints, check references and redirectors, and run the relevant play-in-editor flow. Have the other contributor confirm their intended change survived before merging the PR.
 5. For text files, resolve the conflict normally and review both changes. Recheck asset ownership after syncing so the same binary conflict does not recur.
+
+## Credits
+
+- "Stylized farm objects (mobile game-ready)" by LOLIPOP, from [Fab](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Used for the animal pen fences and the farmhand workstation.
+- "Animated Farmer - 3D LOW POLY Cubic" by Ursa.Animation, from [Fab](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (Fab Standard License). Used for the player, the shopkeeper and the farmhands.
+- Sheep and farming animations by [Quaternius](https://quaternius.com) (CC0).
+- Interface panels, buttons and ribbons from "UI Pack - Adventure" by [Kenney](https://kenney.nl/assets/ui-pack-adventure) (CC0).
+- [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka) by the Fredoka Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
+
+Full source and licence list: `docs/asset-licenses.md`.

@@ -1,0 +1,6 @@
+UI Pack - Adventure (1.1) by Kenney (www.kenney.nl)
+Source: https://kenney.nl/assets/ui-pack-adventure
+Licence: Creative Commons Zero (CC0), see License.txt. Credit is optional.
+
+Only the PNG/Double pieces used by the game's UI are kept here. They are imported to
+Content/_Main/UI/Kit as T_UI_<name>.

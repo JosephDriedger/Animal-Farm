@@ -25,23 +25,3 @@ void AAnimalFarmPlayerController::SetupInputComponent()
 		}
 	}
 }
-
-void AAnimalFarmPlayerController::AddInputFlyingContext()
-{
-	if (!IsLocalController()) return;
-	
-	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
-	{
-		Subsystem->AddMappingContext(FlyingMappingContext, 1);
-	}
-}
-
-void AAnimalFarmPlayerController::RemoveInputFlyingContext()
-{
-	if (!IsLocalController()) return;
-	
-	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
-	{
-		Subsystem->RemoveMappingContext(FlyingMappingContext);
-	}
-}

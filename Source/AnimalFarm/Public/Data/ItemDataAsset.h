@@ -12,8 +12,6 @@ class UTexture2D;
 UENUM(BlueprintType)
 enum class EItemType : uint8
 {
-	Relic UMETA(DisplayName = "Relic"),
-	Potion UMETA(DisplayName = "Potion"),
 	Seed UMETA(DisplayName = "Seed"),
 	AnimalCrate UMETA(DisplayName = "Animal Crate"),
 	Tool UMETA(DisplayName = "Tool"),
@@ -39,7 +37,7 @@ struct ANIMALFARM_API FItemData : public FTableRowBase
 	FText Description;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	EItemType ItemType = EItemType::Relic;
+	EItemType ItemType = EItemType::Seed;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TSoftObjectPtr<UTexture2D> Icon;
@@ -53,9 +51,14 @@ struct ANIMALFARM_API FItemData : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory", meta = (ClampMin = "1", UIMin = "1"))
 	int32 MaxStackSize = 1;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float RestoreAmount = 0.0f;
+
+	// Progression (#50): the shop sells this only once the player has cleared this many tiles
+	// and earned this much from sales in total. Zero means no requirement.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Progression", meta = (ClampMin = "0", UIMin = "0"))
+	int32 UnlockTilesCleared = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Progression", meta = (ClampMin = "0", UIMin = "0"))
+	int32 UnlockMoneyEarned = 0;
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
@@ -68,6 +71,17 @@ class ANIMALFARM_API UItemDataAsset : public UPrimaryDataAsset
 	GENERATED_BODY()
 	
 public:
+	// Farm items reference DT_Items so prices, icons, and stack limits have one source.
+	// An empty handle falls back to the standalone ItemData below.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	FDataTableRowHandle ItemRow;
+
+	UFUNCTION(BlueprintPure, Category = "Item")
+	FItemData GetItemData() const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FItemData ItemData;

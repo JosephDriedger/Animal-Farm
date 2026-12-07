@@ -3,9 +3,13 @@
 
 #include "UI/MainHUD.h"
 
-#include "Components/InventoryComponent.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/CurrencyComponent.h"
+#include "Components/TextBlock.h"
 #include "GameFramework/Pawn.h"
-#include "UI/ItemSlot.h"
+#include "UI/FarmUIStyle.h"
 
 void UMainHUD::NativeConstruct()
 {
@@ -15,30 +19,46 @@ void UMainHUD::NativeConstruct()
 	{
 		if (APawn* Pawn = PC->GetPawn())
 		{
-			InventoryComponent = Pawn->FindComponentByClass<UInventoryComponent>();
+			CurrencyComponent = Pawn->FindComponentByClass<UCurrencyComponent>();
 		}
 	}
 	
-	if (InventoryComponent)
+	if (CurrencyComponent)
 	{
-		InventoryComponent->OnInventoryUpdated.AddDynamic(this, &UMainHUD::RefreshSlotQuantities);
-		RefreshSlotQuantities();
+		if (!MoneyText) CreateDefaultMoneyText();
+		CurrencyComponent->OnMoneyChanged.AddUniqueDynamic(this, &UMainHUD::RefreshMoneyText);
+		RefreshMoneyText(CurrencyComponent->GetMoney());
 	}
 }
 
-void UMainHUD::RefreshSlotQuantities()
+void UMainHUD::NativeDestruct()
 {
-	if (!InventoryComponent) return;
-	
-	if (Slot0)
+	if (CurrencyComponent)
 	{
-		int32 Count = InventoryComponent->GetQuantity(Slot0->Item);
-		Slot0->SetupSlot(Slot0->Item, Count);
+		CurrencyComponent->OnMoneyChanged.RemoveDynamic(this, &UMainHUD::RefreshMoneyText);
 	}
-	
-	if (Slot1)
-	{
-		int32 Count = InventoryComponent->GetQuantity(Slot1->Item);
-		Slot1->SetupSlot(Slot1->Item, Count);
-	}
+	Super::NativeDestruct();
+}
+
+void UMainHUD::CreateDefaultMoneyText()
+{
+	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	if (!Canvas) return;
+
+	// Gold coin and amount in a dark pill, matching the shop header.
+	UTextBlock* Amount = nullptr;
+	UWidget* Pill = FarmUI::MakeMoneyPill(WidgetTree, Amount, 22.0f);
+	MoneyText = Amount;
+	Pill->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+	UCanvasPanelSlot* CanvasSlot = Canvas->AddChildToCanvas(Pill);
+	CanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f));
+	CanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
+	CanvasSlot->SetPosition(FVector2D(-32.0f, 24.0f));
+	CanvasSlot->SetAutoSize(true);
+}
+
+void UMainHUD::RefreshMoneyText(int32 NewTotal)
+{
+	if (MoneyText) MoneyText->SetText(FText::Format(NSLOCTEXT("HUD", "Money", "${0}"), FText::AsNumber(NewTotal)));
 }

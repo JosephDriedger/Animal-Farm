@@ -4,16 +4,32 @@
 
 #include "CoreMinimal.h"
 #include "BaseCharacter.h"
+#include "Engine/TimerHandle.h"
+#include "Interactable/FarmToolTarget.h"
 #include "PlayerCharacter.generated.h"
 
+class UFarmInputConfig;
+class UStaticMeshComponent;
+class UPrimitiveComponent;
+
+class UBuildModeComponent;
+class UCurrencyComponent;
+class UFarmMenuSubsystem;
+class UFarmProgressComponent;
+class UFirstDayGuideComponent;
 class UInventoryComponent;
+class UShopComponent;
+class UStorageComponent;
+class UUserWidget;
+class UItemDataAsset;
 struct FInputActionValue;
+struct FAnchors;
 class UInputAction;
 class UCameraComponent;
 class USpringArmComponent;
 class ATileGrid;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEnergyChanged, float, CurrentEnergy, float, MaxEnergy);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHeldItemUseRequested, UItemDataAsset*, Item);
 
 UCLASS()
 class ANIMALFARM_API APlayerCharacter : public ABaseCharacter
@@ -29,84 +45,245 @@ public:
 
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void ToggleInventory();
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void DropHeldItem();
+
+	// Tile/tool handlers validate their action, then consume a held unit only on success.
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FOnHeldItemUseRequested OnHeldItemUseRequested;
 	
-	UPROPERTY(BlueprintAssignable, BlueprintCallable, Category = "Events")
-	FOnEnergyChanged OnEnergyChanged;
-	
-	UFUNCTION(BlueprintCallable, Category = "Energy")
-	void RestoreEnergy(float Amount);
-	
+	// Opens the storage panel beside the player inventory (building/container interaction).
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void OpenStorage(UStorageComponent* Storage);
+
+	// Opens the shop screen for a shop actor (stall or shopkeeper).
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	void OpenShop(UShopComponent* Shop);
+
+	// B: opens or closes the build panel (plots and unlocked buildings).
+	UFUNCTION(BlueprintCallable, Category = "Build")
+	void ToggleBuildMode();
+
+	// F1: hides the first-day prompts for the rest of the game.
+	UFUNCTION(BlueprintCallable, Category = "Guide")
+	void SkipGuide();
+
+	// F10: opens the settings menu, or closes it again. The pause and title screens open it
+	// too, and closing returns to whichever one did.
+	UFUNCTION(BlueprintCallable, Category = "Settings")
+	void ToggleSettings();
+
+	// Esc and P: opens or closes the pause menu.
+	UFUNCTION(BlueprintCallable, Category = "Menus")
+	void TogglePauseMenu();
+
+	// Shows the title screen, with the farm paused behind it.
+	UFUNCTION(BlueprintCallable, Category = "Menus")
+	void ShowMainMenu();
+
+	// Closes whatever menu is open and hands control back to the player.
+	UFUNCTION(BlueprintCallable, Category = "Menus")
+	void CloseMenus();
+
+	// Drops the inventory, shop or build panel if one is up. The menu system calls this
+	// before it takes the screen, since those panels are not part of the menu stack.
+	void CloseGameplayPanel();
+
+	// Off: drop straight into the farm without the title screen, which is easier in PIE.
+	UPROPERTY(EditAnywhere, Category = "Menus")
+	bool bShowMainMenuOnStart = true;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UInventoryComponent> InventoryComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCurrencyComponent> CurrencyComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UBuildModeComponent> BuildModeComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UFirstDayGuideComponent> GuideComponent;
+
+	// Land cleared and money earned, which unlock building blueprints in the shop (#50).
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UFarmProgressComponent> ProgressComponent;
 
 protected:
 	
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> LookAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> MoveAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> JumpAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> FlyAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> LandAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> InteractAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> UseItemAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> PlaceTileAction;
-	
-	UPROPERTY(EditAnywhere, Category = "Input Actions")
-	TObjectPtr<UInputAction> RemoveTileAction;
-	
-	void Look(const FInputActionValue& Value);
-	
-	void Move(const FInputActionValue& Value);
-	
+
+	// Sits under whatever the player would interact with: the object in front of them, or
+	// otherwise the tile in front of them.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
+	TObjectPtr<UStaticMeshComponent> TargetMarker;
+
+public:
+	// --- Camera (#13): a fixed-angle camera that follows the player. ---
+
+	// Degrees below the horizon the camera looks down at the player.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "10", ClampMax = "89"))
+	float CameraPitch = 55.0f;
+
+	// Compass direction the camera faces. Movement is relative to this.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
+	float CameraYaw = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "100"))
+	float MinZoom = 600.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "100"))
+	float MaxZoom = 1800.0f;
+
+	// Arm length at the start of the game.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "100"))
+	float DefaultZoom = 1100.0f;
+
+	// Arm length change per mouse-wheel notch.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "1"))
+	float ZoomStep = 150.0f;
+
+	// On: the point the camera looks at stays inside CameraBounds, so walking to the edge of
+	// the farm does not show the void past it. Off until a level sets bounds.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
+	bool bClampCameraToBounds = false;
+
+	// World-space XY rectangle the camera's focus point is kept inside.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (EditCondition = "bClampCameraToBounds"))
+	FBox2D CameraBounds = FBox2D(FVector2D(-5000.0f, -5000.0f), FVector2D(5000.0f, 5000.0f));
+
+	// Arm length to ease towards, after clamping. Exposed for tests.
+	float GetTargetZoom() const { return TargetZoom; }
+
+	// Zooms in (positive) or out by Notches wheel steps.
+	void ZoomCamera(float Notches);
+
+	// The camera focus for a player standing at PlayerLocation, after bounds.
+	FVector CameraFocusFor(const FVector& PlayerLocation) const;
+
+	// --- Interaction (#11) and tools (#12). ---
+
+	// How far in front of the player an object can be and still be the target.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction", meta = (ClampMin = "50"))
+	float InteractReach = 220.0f;
+
+	// The object the player would act on, or null when the tile in front is the target.
+	UFUNCTION(BlueprintPure, Category = "Interaction")
+	AActor* GetInteractTarget() const { return InteractTarget.Get(); }
+
+	// Re-picks the target now rather than waiting for the next tick.
+	void RefreshInteractTarget();
+
+	// E: interacts with the target. An object that only takes tools gets an empty-handed
+	// Harvest, so picking a ripe crop needs nothing in hand.
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	void Interact();
-	
-	void OnJumpStart();
-	void OnJumpOngoing();
-	void OnJumpCanceled();
-	void OnJumpCompleted();
-	
-	void Fly(const FInputActionValue& Value);
-	void Land();
-	
-	void UseItem(const FInputActionValue& Value);
-	void PlaceTile(const FInputActionValue& Value);
-	void RemoveTile(const FInputActionValue& Value);
+
+	// Left click: uses the held item on the target. Returns true if it did something.
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	bool UseTool();
+
+	// Applies Action with Item to Target, or to the tile in front for Clear. Consumes one
+	// Item if the action uses it up. Returns true if it happened.
+	bool ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, AActor* Target);
+
+	// Lets a test or a level hand the player its grid instead of the first one in the level.
+	void SetTileGrid(ATileGrid* InGrid) { Grid = InGrid; }
+
+	// Animation for each tool action (#21), played once on ActionSlot over the walk and idle
+	// after the action succeeds. Swing for the hoe, watering can and seeds; reach for feeding,
+	// harvesting and placing animals.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TMap<EFarmToolAction, TObjectPtr<UAnimSequenceBase>> ActionAnimations;
+
+	// Played when pressing E on something: storage, the shop, the shopkeeper, a pickup.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> InteractAnimation;
+
+	// The Farmer's hat, on the hat bone of his skeleton.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Hat;
+
+	// The slot in the animation Blueprint that action animations play on.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	FName ActionSlot = TEXT("DefaultSlot");
+
+	// Speed-up for action animations. The library clips are paced for cutscenes (watering
+	// runs almost 4 s), so they play faster in game.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.1"))
+	float ActionAnimationRate = 1.6f;
+
+	// Ignore movement input while an action animation plays.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	bool bHoldStillDuringAction = true;
+
+	UFUNCTION(BlueprintPure, Category = "Animation")
+	bool IsActionInProgress() const { return bActionInProgress; }
+
+	// Plays Animation on ActionSlot. Returns false if there is nothing to play or the mesh has
+	// no animation Blueprint running.
+	UFUNCTION(BlueprintCallable, Category = "Animation")
+	bool PlayActionAnimation(UAnimSequenceBase* Animation);
+
+protected:
+	void Move(const FInputActionValue& Value);
+
+	void Zoom(const FInputActionValue& Value);
+
+	void OnUseTool();
+
+	// Right click: puts a tile back in front of the player.
+	void PlaceTile();
 
 	UPROPERTY()
 	TObjectPtr<ATileGrid> Grid;
 
-	bool TraceFromView(FHitResult& OutHit, float Distance = 1000.f) const;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy")
-	float Energy = 20.0f;
-	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy")
-	float MaxEnergy = 100.0f;
-	
 private:
-	bool bIsPoweringUp = false;
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmInputConfig> FarmInput;
+
+	TWeakObjectPtr<AActor> InteractTarget;
+
+	// Primitives on the target that have custom depth turned on for the outline.
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> HighlightedPrimitives;
+
+	float TargetZoom = 1100.0f;
+
+	bool bActionInProgress = false;
+	FTimerHandle ActionTimer;
+
+	void ApplyCameraSettings();
+	void SetHighlight(AActor* NewTarget);
+	void UpdateTargetMarker();
+	bool ClearFacingTile();
+
+	// The inventory or storage panel currently on screen, if any.
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> OpenPanel;
+
+	// Dims the world behind panels that stop the player moving.
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> PanelBackdrop;
+
+	bool bPanelBlocksMovement = false;
+
+	// The menu system on this pawn's local player, or null for a remote or unpossessed pawn.
+	UFarmMenuSubsystem* Menus() const;
+
+	void ShowPanel(UUserWidget* Panel, const FVector2D& Size, const FAnchors& Anchors, const FVector2D& Alignment,
+		const FVector2D& Offset, bool bBlockMovement);
+	void ClosePanel();
 	
 };
