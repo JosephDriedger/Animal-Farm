@@ -5,6 +5,8 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/AnimalFarmGameInstance.h"
+#include "Core/AnimalFarmSaveGame.h"
 #include "Engine/StaticMesh.h"
 
 
@@ -19,6 +21,7 @@ ATileGrid::ATileGrid()
 void ATileGrid::BeginPlay()
 {
 	Super::BeginPlay();
+	LoadTileGrid();
 }
 
 void ATileGrid::Tick(float DeltaTime)
@@ -34,6 +37,67 @@ void ATileGrid::Tick(float DeltaTime)
 	}
 }
 
+FTileGridSaveData ATileGrid::SaveTileGrid()
+{
+	FTileGridSaveData SaveData;
+
+	for (const TSharedPtr<FPlotData>& Plot : Plots)
+	{
+		if (Plot.IsValid())
+		{
+			SaveData.Plots.Add(*Plot);
+		}
+	}
+
+	for (const TPair<FIntPoint, TSharedPtr<FTileData>>& Tile : Tiles)
+	{
+		if (Tile.Value.IsValid())
+		{
+			SaveData.Tiles.Add(Tile.Key, *Tile.Value);
+		}
+	}
+
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow, FString::Printf(TEXT("%d plots saved."), SaveData.Plots.Num()));
+		GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow, FString::Printf(TEXT("%d tiles saved."), SaveData.Tiles.Num()));
+	}
+
+	return SaveData;
+}
+
+void ATileGrid::LoadTileGrid()
+{
+	UAnimalFarmGameInstance* GI = Cast<UAnimalFarmGameInstance>(GetGameInstance());
+
+	if (!GI)
+	{
+		UE_LOG(LogTemp, Error, TEXT("LoadTileGrid: GameInstance is not UAnimalFarmGameInstance (check Project Settings > Maps & Modes)."));
+		return;
+	}
+	if (!IsValid(GI->SaveData))
+	{
+		UE_LOG(LogTemp, Error, TEXT("LoadTileGrid: SaveData is null."));
+		return;
+	}
+
+	const FTileGridSaveData& SaveData = GI->SaveData->TileGridSaveData;
+	UE_LOG(LogTemp, Warning, TEXT("LoadTileGrid: %d tiles, %d plots in save."), SaveData.Tiles.Num(), SaveData.Plots.Num());
+
+	for (const TPair<FIntPoint, FTileData>& Tile : SaveData.Tiles)
+	{
+		if (FTileData* NewTile = PlaceTile(Tile.Key, Tile.Value.Type))
+		{
+			*NewTile = Tile.Value;
+		}
+	}
+
+	for (const FPlotData& Plot : SaveData.Plots)
+	{
+		Plots.Add(MakeShared<FPlotData>(Plot));
+	}
+}
+
 FTileData* ATileGrid::GetTile(const FIntPoint Position)
 {
 	const TSharedPtr<FTileData>* Found = Tiles.Find(Position);
@@ -45,6 +109,11 @@ FTileData* ATileGrid::PlaceTile(const FIntPoint Position, const ETileType Type)
 	if (Tiles.Contains(Position))
 	{
 		return nullptr;
+	}
+	
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Green, TEXT("Placed tile at: " + Position.ToString()));
 	}
 
 	const TSharedPtr<FTileData> Tile = MakeShared<FTileData>();
@@ -70,7 +139,7 @@ void ATileGrid::RemoveTile(const FIntPoint Position)
 
 bool ATileGrid::PlotContains(const FPlotData& Plot, const FIntPoint Position)
 {
-	return Plot.Area.Key.X <= Position.X && Position.X <= Plot.Area.Value.X && Plot.Area.Key.Y <= Position.Y && Position.Y <= Plot.Area.Value.Y;
+	return Plot.Min.X <= Position.X && Position.X <= Plot.Max.X && Plot.Min.Y <= Position.Y && Position.Y <= Plot.Max.Y;
 }
 
 ETileType ATileGrid::TileTypeForPlot(const EPlotType Type)
@@ -126,7 +195,8 @@ FPlotData* ATileGrid::CreatePlot(const FIntPoint Position1, const FIntPoint Posi
 
 	const TSharedPtr<FPlotData> Plot = MakeShared<FPlotData>();
 	Plot->Type = Type;
-	Plot->Area = MakeTuple(Min, Max);
+	Plot->Min = Min;
+	Plot->Max = Max;
 	Plots.Add(Plot);
 
 	return Plot.Get();
@@ -139,9 +209,9 @@ void ATileGrid::RemovePlot(const FIntPoint Position)
 		if (PlotContains(*Plots[i], Position))
 		{
 			const FPlotData& Plot = *Plots[i];
-			for (int32 X = Plot.Area.Key.X; X <= Plot.Area.Value.X; X++)
+			for (int32 X = Plot.Min.X; X <= Plot.Max.X; X++)
 			{
-				for (int32 Y = Plot.Area.Key.Y; Y <= Plot.Area.Value.Y; Y++)
+				for (int32 Y = Plot.Min.Y; Y <= Plot.Max.Y; Y++)
 				{
 					const FIntPoint Cell(X, Y);
 					if (FTileData* Tile = GetTile(Cell))

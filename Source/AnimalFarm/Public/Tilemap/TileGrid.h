@@ -18,21 +18,52 @@ enum EPlotType : uint8 { Field, Pasture, Building };
 UENUM(BlueprintType)
 enum EBuildingType : uint8 { NoBuilding, Sprinkler, Farmhand };
 
-// Plain C++ data (not UObjects), stored behind TSharedPtr so pointers handed out stay valid
-// even when the containers resize.
+USTRUCT(BlueprintType)
 struct FTileData
 {
-	ETileType Type = PlaceholderTile;
-	EPlantType PlantType = NoPlant;
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	TEnumAsByte<ETileType> Type = PlaceholderTile;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	TEnumAsByte<EPlantType> PlantType = NoPlant;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Growth = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool bWatered = false;
 };
 
+USTRUCT(BlueprintType)
 struct FPlotData
 {
-	EPlotType Type = Field;
-	TTuple<FIntPoint, FIntPoint> Area;
-	EBuildingType BuildingType = NoBuilding;
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	TEnumAsByte<EPlotType> Type = Field;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FIntPoint Min = FIntPoint::ZeroValue;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FIntPoint Max = FIntPoint::ZeroValue;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	TEnumAsByte<EBuildingType> BuildingType = NoBuilding;
+};
+
+USTRUCT(BlueprintType)
+struct FTileGridSaveData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite)
+	TArray<FPlotData> Plots;
+
+	UPROPERTY(BlueprintReadWrite)
+	TMap<FIntPoint, FTileData> Tiles;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlantHarvested, FIntPoint, GridPosition, EPlantType, Plant);
@@ -45,7 +76,6 @@ class ANIMALFARM_API ATileGrid : public AActor
 public:
 	ATileGrid();
 
-	// --- Meshes (one per tile type) ---
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
 	TObjectPtr<UStaticMesh> PlaceholderTileMesh;
 
@@ -63,29 +93,19 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
 	float CellSize = 100.0f;
-
-	// --- Update tuning ---
-	/** Seconds between tile updates. */
+	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Update")
 	float UpdateInterval = 1.0f;
 
 	UPROPERTY(BlueprintAssignable, Category="Update")
 	FOnPlantHarvested OnPlantHarvested;
-
-	/** Fired when a plant matures so Blueprint can swap its visual. */
-	UFUNCTION(BlueprintImplementableEvent, Category="Update")
-	void OnPlantMatured(FIntPoint GridPosition);
-
-	// --- Blueprint / input friendly wrappers (world space) ---
-	/** Places a tile in the grid cell under WorldPosition. Fails if the cell is occupied. */
+	
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool PlaceTileAtWorld(FVector WorldPosition, ETileType Type = PlaceholderTile);
 
-	/** Removes the tile (and its whole plot, if any) under WorldPosition. */
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool RemoveTileAtWorld(FVector WorldPosition);
 
-	/** Merges the rectangle spanned by two world positions into a plot. All tiles must be placeholders. */
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool CreatePlotFromWorld(FVector WorldPosition1, FVector WorldPosition2, EPlotType Type);
 
@@ -98,7 +118,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	EPlantType HarvestAt(FIntPoint Position);
 
-	/** Turns a Building plot into a Sprinkler / Farmhand. */
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool SetBuilding(FIntPoint Position, EBuildingType NewBuilding);
 
@@ -108,7 +127,6 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Grid")
 	FVector GridToWorldPosition(const FIntPoint Position) const;
 
-	// --- Core API (matches the UML) ---
 	FTileData* GetTile(const FIntPoint Position);
 	FTileData* PlaceTile(const FIntPoint Position, const ETileType Type);
 	void RemoveTile(const FIntPoint Position);
@@ -117,10 +135,13 @@ public:
 	FPlotData* CreatePlot(const FIntPoint Position1, const FIntPoint Position2, const EPlotType Type);
 	void RemovePlot(const FIntPoint Position);
 
-	/** Runs one update step over every tile and building. Called automatically from Tick. */
 	void UpdateTiles(float DeltaTime);
 
 	virtual void Tick(float DeltaTime) override;
+	
+	FTileGridSaveData SaveTileGrid();
+	
+	void LoadTileGrid();
 
 protected:
 	virtual void BeginPlay() override;
@@ -128,11 +149,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category="Grid")
 	TObjectPtr<USceneComponent> Root;
 
-	// One layer: a single tile per cell.
 	TMap<FIntPoint, TSharedPtr<FTileData>> Tiles;
 	TArray<TSharedPtr<FPlotData>> Plots;
 
-	// Visual for each tile, kept in sync by RefreshTileVisual.
 	UPROPERTY()
 	TMap<FIntPoint, TObjectPtr<UStaticMeshComponent>> TileMeshes;
 
