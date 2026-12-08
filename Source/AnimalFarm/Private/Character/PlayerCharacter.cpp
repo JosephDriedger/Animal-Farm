@@ -680,11 +680,8 @@ bool APlayerCharacter::ClearFacingTile()
 {
 	if (!Grid) return false;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
-	if (!Grid->GetTile(FIntPoint(Column.X, Column.Y)))
-	{
-		return false;	
-	}
-	Grid->ClearAt(FIntPoint(Column.X, Column.Y));
+	// Only overgrown land counts, so hoeing a field again adds no progress.
+	if (!Grid->ClearAt(FIntPoint(Column.X, Column.Y))) return false;
 	if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
 	return true;
 }

@@ -107,6 +107,11 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 		}
 	}
 	if (SelectedSlotIndex != INDEX_NONE) Bags->SelectSlot(SelectedSlotIndex);
+	// Saves written before the position was captured hold the identity; leave the player where they are.
+	if (!PlayerTransform.Equals(FTransform::Identity))
+	{
+		Player->SetActorTransform(PlayerTransform, false, nullptr, ETeleportType::TeleportPhysics);
+	}
 	// Slots saved before the grid was included have nothing to restore, so leave the grid alone.
 	if (bHasTileGrid)
 	{

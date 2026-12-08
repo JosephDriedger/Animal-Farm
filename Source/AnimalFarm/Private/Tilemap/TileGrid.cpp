@@ -26,9 +26,23 @@ void ATileGrid::RefreshAllTiles()
 
 void ATileGrid::Clear()
 {
+	// Tiles outside the starting area would otherwise keep their meshes after the data is gone.
+	for (const TPair<FIntPoint, TObjectPtr<UStaticMeshComponent>>& Pair : TileMeshes)
+	{
+		if (Pair.Value) Pair.Value->DestroyComponent();
+	}
+	TileMeshes.Empty();
 	Plots.Empty();
 	Tiles.Empty();
+	UpdateAccumulator = 0.0f;
 	InitializeGrid();
+}
+
+void ATileGrid::GetGridBounds(FIntPoint& OutMin, FIntPoint& OutMax) const
+{
+	// Width x Length cells, centred on the origin.
+	OutMin = FIntPoint(-Width / 2, -Length / 2);
+	OutMax = FIntPoint(OutMin.X + Width - 1, OutMin.Y + Length - 1);
 }
 
 UMaterialInterface* ATileGrid::GetMaterialForType(const ETileType Type) const
@@ -84,6 +98,18 @@ FTileGridSaveData ATileGrid::SaveTileGrid()
 		}
 	}
 
+	// Overgrown tiles are rebuilt on load, so record the starting cells that were removed.
+	FIntPoint Min, Max;
+	GetGridBounds(Min, Max);
+	for (int32 X = Min.X; X <= Max.X; X++)
+	{
+		for (int32 Y = Min.Y; Y <= Max.Y; Y++)
+		{
+			const FIntPoint Cell(X, Y);
+			if (!Tiles.Contains(Cell)) SaveData.RemovedTiles.Add(Cell);
+		}
+	}
+
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow, FString::Printf(TEXT("%d plots saved."), SaveData.Plots.Num()));
@@ -109,13 +135,20 @@ void ATileGrid::LoadTileGrid(FTileGridSaveData TileGridSaveData)
 	{
 		Plots.Add(MakeShared<FPlotData>(Plot));
 	}
+
+	for (const FIntPoint& Cell : TileGridSaveData.RemovedTiles)
+	{
+		RemoveTile(Cell);
+	}
 }
 
 void ATileGrid::InitializeGrid()
 {
-	for (int x = -Width/2; x <= Width/2; x++)
+	FIntPoint Min, Max;
+	GetGridBounds(Min, Max);
+	for (int32 x = Min.X; x <= Max.X; x++)
 	{
-		for (int y = -Length/2; y <= Length/2; y++)
+		for (int32 y = Min.Y; y <= Max.Y; y++)
 		{
 			FIntPoint Position(x, y);
 			if (!GetTile(Position)) PlaceTile(Position, OvergrownTile);
@@ -131,14 +164,14 @@ FTileData* ATileGrid::GetTile(const FIntPoint Position) const
 
 FTileData* ATileGrid::PlaceTile(const FIntPoint Position, const ETileType Type)
 {
-	if (Tiles.Contains(Position) && !GetPlot(Position))
+	// A plot owns its tiles; replacing one would leave the plot with a tile of the wrong type.
+	if (GetPlot(Position))
+	{
+		return nullptr;
+	}
+	if (Tiles.Contains(Position))
 	{
 		RemoveTile(Position);
-	}
-	
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Green, TEXT("Placed tile at: " + Position.ToString()));
 	}
 
 	const TSharedPtr<FTileData> Tile = MakeShared<FTileData>();
