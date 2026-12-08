@@ -29,7 +29,9 @@ enum class EFarmhandState : uint8
 // the plots next to its workstation (animal products first, then ripe crops), harvests it,
 // and carries the harvest back into the workstation's storage for the player to collect.
 //
-// It walks in a straight line (pen fences have no collision), like the animals do.
+// An AI controller walks them along the navmesh (UFarmNavigationSubsystem builds one over the
+// farm at runtime), so they path around buildings. Where there is no navmesh, as in tests,
+// they walk in a straight line.
 UCLASS()
 class ANIMALFARM_API AFarmhand : public ABaseCharacter
 {
@@ -93,6 +95,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Farmhand|Animation")
 	TObjectPtr<UAnimSequenceBase> HarvestAnimation;
 
+	// Looped while standing and while walking (UFarmhandAnimInstance blends them).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Farmhand|Animation")
+	TObjectPtr<UAnimSequenceBase> IdleAnimation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Farmhand|Animation")
+	TObjectPtr<UAnimSequenceBase> WalkAnimation;
+
+	// How fast WalkAnimation's planted foot moves at play rate 1 (cm/s). The walk plays at
+	// WalkSpeed / WalkStrideSpeed so the feet don't slide. 137 matches anim_Farmer_walk.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Farmhand|Animation", meta = (ClampMin = "10", Units = "cm/s"))
+	float WalkStrideSpeed = 137.0f;
+
+	// Whether their current walk follows a navmesh path (false: a straight line, or standing).
+	UFUNCTION(BlueprintPure, Category = "Farmhand")
+	bool IsFollowingPath() const;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -105,6 +123,12 @@ private:
 	float StateTime = 0.0f;
 	float LookCooldown = 0.0f;
 
+	// The navmesh move in progress, if any.
+	FVector MoveGoal = FVector::ZeroVector;
+	bool bHasMoveGoal = false;
+	// When pathing last failed (no navmesh yet, or no route). Retried after PathRetryDelay.
+	double PathFailedTime = -1.0;
+
 	void SetState(EFarmhandState NewState);
 	void ReleaseTarget();
 	bool IsCarrying() const;
@@ -112,7 +136,10 @@ private:
 	bool IsTargetStillReady(const AFarmhandWorkstation& Station, FVector& OutLocation) const;
 	void HarvestTarget(AFarmhandWorkstation& Station);
 	bool TryDeliver();
-	void WalkTo(const FVector& Location);
+	// Walks toward Location, along the navmesh when there is one. Reach: how close is close
+	// enough, so the path ends before the target instead of pushing into it.
+	void WalkTo(const FVector& Location, float Reach);
+	void StopWalking();
 	float FlatDistanceTo(const FVector& Location) const;
 	void PlayHarvestAnimation();
 };

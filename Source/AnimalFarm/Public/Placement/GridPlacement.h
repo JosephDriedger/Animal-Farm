@@ -42,11 +42,34 @@ public:
 	virtual AActor* GetOccupant(FIntPoint Cell) const override;
 	virtual bool Remove(AActor* Placed) override;
 
+	// A building (or pen) placed in build mode, for saving.
+	struct FPlacedBuilding
+	{
+		FName ID;
+		FIntPoint Origin = FIntPoint::ZeroValue;
+		FIntPoint Size = FIntPoint::ZeroValue;
+		TWeakObjectPtr<AActor> Actor;
+	};
+
+	// Every placed building still standing. Farmland has no actor and is saved with the grid.
+	TArray<FPlacedBuilding> GetPlacedBuildings() const;
+
+	// Spawns a saved building's actor again. The grid must already hold its plot (a loaded
+	// grid does), so this skips the checks and plot creation Place does.
+	AActor* RestoreBuilding(FName ID, FIntPoint Origin, FIntPoint Size);
+
+	// Destroys every placed building's actor without touching the grid, before a load.
+	void RemoveAllBuildings();
+
 protected:
 	virtual void BeginPlay() override;
 
 private:
 	ATileGrid* ResolveGrid() const;
 
+	// Spawns the actor for a building ID over a footprint and marks its cells occupied.
+	AActor* SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size);
+
 	TMap<FIntPoint, TWeakObjectPtr<AActor>> Occupants;
+	TArray<FPlacedBuilding> Buildings;
 };

@@ -143,14 +143,47 @@ AActor* AGridPlacement::Place(const FBuildOption& Option, FIntPoint Origin, FInt
 	if (!Found->CreatePlot(Origin, Origin + Size - FIntPoint(1, 1), GridPlacement::PlotTypeFor(Option.ID))) return nullptr;
 
 	// Farmland is only tiles; everything else gets an actor on top.
-	const TSubclassOf<AActor>* Class = PlacedClasses.Find(Option.ID);
-	if (!Class || !*Class || !GetWorld()) return Found;
+	AActor* Placed = SpawnBuilding(Option.ID, Origin, Size);
+	return Placed ? Placed : Found;
+}
+
+AActor* AGridPlacement::RestoreBuilding(FName ID, FIntPoint Origin, FIntPoint Size)
+{
+	// The loaded grid already has the building's plot, so only the actor comes back.
+	return SpawnBuilding(ID, Origin, Size);
+}
+
+TArray<AGridPlacement::FPlacedBuilding> AGridPlacement::GetPlacedBuildings() const
+{
+	TArray<FPlacedBuilding> Result;
+	for (const FPlacedBuilding& Building : Buildings)
+	{
+		if (Building.Actor.IsValid()) Result.Add(Building);
+	}
+	return Result;
+}
+
+void AGridPlacement::RemoveAllBuildings()
+{
+	// Leaves the grid alone: a load replaces the plots along with everything else.
+	for (const FPlacedBuilding& Building : Buildings)
+	{
+		if (AActor* Actor = Building.Actor.Get()) Actor->Destroy();
+	}
+	Buildings.Reset();
+	Occupants.Reset();
+}
+
+AActor* AGridPlacement::SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size)
+{
+	const TSubclassOf<AActor>* Class = PlacedClasses.Find(ID);
+	if (!Class || !*Class || !GetWorld() || Size.X < 1 || Size.Y < 1) return nullptr;
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	const FVector Centre = FarmPlacement::FootprintCentre(*this, Origin, Size);
 	AActor* Placed = GetWorld()->SpawnActor<AActor>(*Class, Centre, FRotator::ZeroRotator, Params);
-	if (!Placed) return Found;
+	if (!Placed) return nullptr;
 
 	const float Cell = GetCellSize();
 	if (AAnimalPen* Pen = Cast<AAnimalPen>(Placed))
@@ -179,6 +212,7 @@ AActor* AGridPlacement::Place(const FBuildOption& Option, FIntPoint Origin, FInt
 			Occupants.Add(Origin + FIntPoint(X, Y), Placed);
 		}
 	}
+	Buildings.Add({ ID, Origin, Size, Placed });
 	return Placed;
 }
 
@@ -198,6 +232,7 @@ bool AGridPlacement::Remove(AActor* Placed)
 	}
 	if (Cells.IsEmpty()) return false;
 	for (const FIntPoint& Cell : Cells) Occupants.Remove(Cell);
+	Buildings.RemoveAll([Placed](const FPlacedBuilding& Building) { return Building.Actor.Get() == Placed; });
 	if (ATileGrid* Found = ResolveGrid()) Found->RemovePlot(Cells[0]);
 	Placed->Destroy();
 	return true;

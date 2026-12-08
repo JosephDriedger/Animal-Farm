@@ -78,6 +78,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Animal")
 	bool CollectProduct(UInventoryComponent* Inventory);
 
+	// Puts back the state a save recorded. Only an adult can have its product ready.
+	void RestoreState(EAnimalStage InStage, int32 InDaysFed, bool bInFedToday, bool bInProductReady);
+
 	// Fired after a successful Feed. The growth system listens here (#16).
 	UPROPERTY(BlueprintAssignable, Category = "Animal")
 	FOnAnimalFed OnFed;

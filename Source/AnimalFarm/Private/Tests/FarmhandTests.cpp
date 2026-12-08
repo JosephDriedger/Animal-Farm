@@ -11,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "NPC/Farmhand.h"
+#include "NPC/FarmhandAnimInstance.h"
 #include "NPC/FarmhandWorkstation.h"
 #include "Tilemap/TileGrid.h"
 
@@ -278,7 +279,9 @@ bool FFarmhandSetupTest::RunTest(const FString& Parameters)
 	using namespace FarmhandTests;
 	const AFarmhand* Hand = GetDefault<AFarmhand>();
 	TestNotNull(TEXT("Farmhands are the Farmer"), Hand->GetMesh()->GetSkeletalMeshAsset());
-	TestNotNull(TEXT("They walk with the Farmer's animation Blueprint"), Hand->GetMesh()->GetAnimClass());
+	TestTrue(TEXT("They animate with the farmhand animation instance"), Hand->GetMesh()->GetAnimClass() == UFarmhandAnimInstance::StaticClass());
+	TestNotNull(TEXT("They have an idle animation"), Hand->IdleAnimation.Get());
+	TestNotNull(TEXT("They have a walk animation"), Hand->WalkAnimation.Get());
 	TestNotNull(TEXT("They have a harvest animation"), Hand->HarvestAnimation.Get());
 
 	// The blueprint is in the shop's catalog and unlocks the building in build mode.

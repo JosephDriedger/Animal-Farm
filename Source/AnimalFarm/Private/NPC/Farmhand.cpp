@@ -1,7 +1,11 @@
 ﻿#include "NPC/Farmhand.h"
 
+#include "AIController.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "NPC/FarmhandAnimInstance.h"
+#include "VFX/FarmEffectsSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -16,8 +20,10 @@
 AFarmhand::AFarmhand()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	AutoPossessAI = EAutoPossessAI::Disabled;
-	AIControllerClass = nullptr;
+	// The AI controller follows navmesh paths. Without one (or a navmesh), movement input
+	// still drives the character in a straight line.
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	AIControllerClass = AAIController::StaticClass();
 	bUseControllerRotationYaw = false;
 	GetCapsuleComponent()->InitCapsuleSize(35.0f, 88.0f);
 
@@ -31,19 +37,22 @@ AFarmhand::AFarmhand()
 	Carried = CreateDefaultSubobject<UInventoryComponent>(TEXT("Carried"));
 
 	// The same cubic Farmer as the player and the shopkeeper (Fab "Animated Farmer", Fab
-	// Standard License), bare-headed so farmhands read apart from them. It walks with the
-	// player's locomotion Blueprint, which also has the slot the harvest animation plays on.
+	// Standard License), bare-headed so farmhands read apart from them. UFarmhandAnimInstance
+	// plays the pack's own idle and walk, matched to their speed (see FarmhandAnimInstance.h).
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> FarmerMesh(TEXT("/Game/_Main/Character/Farmer/SKM_Farmer_male.SKM_Farmer_male"));
-	static ConstructorHelpers::FClassFinder<UAnimInstance> FarmerAnim(TEXT("/Game/_Main/Character/Farmer/Animations/Locomotion/ABP_Farmer"));
 	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> GrabAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_grab_low.anim_Farmer_grab_low"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_idle_basic_01.anim_Farmer_idle_basic_01"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> WalkAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_walk.anim_Farmer_walk"));
 	if (FarmerMesh.Succeeded())
 	{
 		GetMesh()->SetSkeletalMeshAsset(FarmerMesh.Object);
 		GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -88.0f), FRotator(0.0f, -90.0f, 0.0f));
 		GetMesh()->SetRelativeScale3D(FVector(0.92f));
 	}
-	if (FarmerAnim.Succeeded()) GetMesh()->SetAnimInstanceClass(FarmerAnim.Class);
+	GetMesh()->SetAnimInstanceClass(UFarmhandAnimInstance::StaticClass());
 	if (GrabAnim.Succeeded()) HarvestAnimation = GrabAnim.Object;
+	if (IdleAnim.Succeeded()) IdleAnimation = IdleAnim.Object;
+	if (WalkAnim.Succeeded()) WalkAnimation = WalkAnim.Object;
 }
 
 void AFarmhand::BeginPlay()
@@ -102,11 +111,15 @@ void AFarmhand::HarvestTarget(AFarmhandWorkstation& Station)
 			&& Grid->HarvestAt(CropCell) != NoPlant)
 		{
 			Carried->AddItems(Crop, 1);
+			UFarmEffectsSubsystem::PlayAtLocation(this, EFarmEffect::Harvest, Grid->GridToWorldPosition(CropCell));
 		}
 		return;
 	}
 	AActor* Goal = Target.Get();
-	if (Goal && IFarmHarvestable::Execute_IsReadyToHarvest(Goal)) IFarmHarvestable::Execute_HarvestInto(Goal, Carried);
+	if (Goal && IFarmHarvestable::Execute_IsReadyToHarvest(Goal) && IFarmHarvestable::Execute_HarvestInto(Goal, Carried))
+	{
+		UFarmEffectsSubsystem::PlayAtLocation(this, EFarmEffect::Harvest, Goal->GetActorLocation());
+	}
 }
 
 bool AFarmhand::IsCarrying() const
@@ -124,10 +137,54 @@ float AFarmhand::FlatDistanceTo(const FVector& Location) const
 	return FVector::Dist2D(GetActorLocation(), Location);
 }
 
-void AFarmhand::WalkTo(const FVector& Location)
+namespace FarmhandMove
 {
+	// A target that moves less than this (a sheep shuffling in its pen) keeps the current path.
+	constexpr float RepathDistance = 50.0f;
+	// Seconds before pathing is tried again after it failed (the navmesh may still be building).
+	constexpr double PathRetryDelay = 1.0;
+}
+
+bool AFarmhand::IsFollowingPath() const
+{
+	const AAIController* AI = Cast<AAIController>(GetController());
+	return bHasMoveGoal && AI && AI->GetMoveStatus() == EPathFollowingStatus::Moving;
+}
+
+void AFarmhand::WalkTo(const FVector& Location, float Reach)
+{
+	AAIController* AI = Cast<AAIController>(GetController());
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (AI && (PathFailedTime < 0.0 || Now - PathFailedTime >= FarmhandMove::PathRetryDelay))
+	{
+		const bool bSameGoal = bHasMoveGoal && FVector::DistSquared2D(MoveGoal, Location) <= FMath::Square(FarmhandMove::RepathDistance);
+		if (bSameGoal && AI->GetMoveStatus() != EPathFollowingStatus::Idle) return;
+
+		// End the path a little inside Reach so the arrival check in StepWork passes.
+		const EPathFollowingRequestResult::Type Result = AI->MoveToLocation(Location, FMath::Max(Reach * 0.6f, 10.0f),
+			/*bStopOnOverlap*/ false, /*bUsePathfinding*/ true, /*bProjectDestinationToNavigation*/ true,
+			/*bCanStrafe*/ false, /*FilterClass*/ nullptr, /*bAllowPartialPath*/ true);
+		if (Result == EPathFollowingRequestResult::RequestSuccessful)
+		{
+			MoveGoal = Location;
+			bHasMoveGoal = true;
+			PathFailedTime = -1.0;
+			return;
+		}
+		bHasMoveGoal = false;
+		if (Result == EPathFollowingRequestResult::Failed) PathFailedTime = Now;
+	}
+
+	// No navmesh, no route yet, or already at the path's end: head straight for it.
 	const FVector Direction = FVector(Location.X - GetActorLocation().X, Location.Y - GetActorLocation().Y, 0.0f);
 	if (!Direction.IsNearlyZero()) AddMovementInput(Direction.GetSafeNormal());
+}
+
+void AFarmhand::StopWalking()
+{
+	if (AAIController* AI = Cast<AAIController>(GetController())) AI->StopMovement();
+	bHasMoveGoal = false;
+	GetCharacterMovement()->StopMovementImmediately();
 }
 
 bool AFarmhand::TryDeliver()
@@ -147,6 +204,12 @@ void AFarmhand::PlayHarvestAnimation()
 	UAnimInstance* Anim = HarvestAnimation && GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
 	if (!Anim) return;
 	const float Rate = HarvestTime > 0.0f ? FMath::Max(HarvestAnimation->GetPlayLength() / HarvestTime, 0.5f) : 1.0f;
+	if (UFarmhandAnimInstance* FarmhandAnim = Cast<UFarmhandAnimInstance>(Anim))
+	{
+		FarmhandAnim->PlayAction(HarvestAnimation, Rate);
+		return;
+	}
+	// A Blueprint with an animation Blueprint of its own: play it on that Blueprint's slot.
 	Anim->PlaySlotAnimationAsDynamicMontage(HarvestAnimation, TEXT("DefaultSlot"), 0.1f, 0.15f, Rate);
 }
 
@@ -166,7 +229,7 @@ void AFarmhand::StepWork(float DeltaTime)
 	case EFarmhandState::Idle:
 	{
 		// Stand by the workstation; look for work every LookInterval.
-		if (FlatDistanceTo(Station->GetDropOffLocation()) > DeliverReach) WalkTo(Station->GetDropOffLocation());
+		if (FlatDistanceTo(Station->GetDropOffLocation()) > DeliverReach) WalkTo(Station->GetDropOffLocation(), DeliverReach);
 		LookCooldown -= DeltaTime;
 		if (LookCooldown > 0.0f) break;
 		LookCooldown = LookInterval;
@@ -199,7 +262,7 @@ void AFarmhand::StepWork(float DeltaTime)
 		}
 		if (FlatDistanceTo(GoalLocation) <= HarvestReach)
 		{
-			GetCharacterMovement()->StopMovementImmediately();
+			StopWalking();
 			const FVector Face = GoalLocation - GetActorLocation();
 			if (!Face.IsNearlyZero()) SetActorRotation(FRotator(0.0f, Face.Rotation().Yaw, 0.0f));
 			PlayHarvestAnimation();
@@ -207,7 +270,7 @@ void AFarmhand::StepWork(float DeltaTime)
 		}
 		else
 		{
-			WalkTo(GoalLocation);
+			WalkTo(GoalLocation, HarvestReach);
 		}
 		break;
 	}
@@ -223,9 +286,10 @@ void AFarmhand::StepWork(float DeltaTime)
 	{
 		if (FlatDistanceTo(Station->GetDropOffLocation()) > DeliverReach)
 		{
-			WalkTo(Station->GetDropOffLocation());
+			WalkTo(Station->GetDropOffLocation(), DeliverReach);
 			break;
 		}
+		StopWalking();
 		SetState(TryDeliver() ? EFarmhandState::Idle : EFarmhandState::WaitingForSpace);
 		LookCooldown = 0.0f;
 		break;

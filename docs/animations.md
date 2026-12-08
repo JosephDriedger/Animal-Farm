@@ -53,6 +53,10 @@ Babies use the same model at `BabyScale`.
 
 An animal with no mesh, or a mesh with no clips, still gets `UProceduralMotionComponent` on its visible body: a breathing bob when idle, and a hop and waddle while walking.
 
+## Farmhands
+
+Farmhands use the same Farmer mesh but not `ABP_Farmer`: `UFarmhandAnimInstance` blends the pack's idle and walk in C++ and plays the walk at their real speed, so their feet don't slide. See `farmhands.md`.
+
 ## Shopkeeper (#22)
 
 The shopkeeper is the cubic low-poly **Animated Farmer** from Fab (Ursa.Animation, free, Fab Standard License), in `/Game/_Main/Character/Farmer`:

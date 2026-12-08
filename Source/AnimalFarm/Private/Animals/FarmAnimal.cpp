@@ -285,6 +285,15 @@ void AFarmAnimal::ApplyStageLook()
 	}
 }
 
+void AFarmAnimal::RestoreState(EAnimalStage InStage, int32 InDaysFed, bool bInFedToday, bool bInProductReady)
+{
+	DaysFed = FMath::Max(InDaysFed, 0);
+	bFedToday = bInFedToday;
+	bProductReady = bInProductReady && InStage == EAnimalStage::Adult;
+	SetStage(InStage);
+	RefreshNeeds();
+}
+
 void AFarmAnimal::RefreshNeeds()
 {
 	if (!NeedIndicator) return;

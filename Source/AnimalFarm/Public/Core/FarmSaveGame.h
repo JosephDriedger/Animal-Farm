@@ -8,6 +8,8 @@
 
 
 class APlayerCharacter;
+class UInventoryComponent;
+class UWorld;
 
 // One inventory stack as it sits on disk. The item is stored by asset path so a save does
 // not need the item catalog to be loaded, with the ID kept alongside it for display and
@@ -27,8 +29,63 @@ struct ANIMALFARM_API FFarmSavedStack
 	int32 Quantity = 0;
 };
 
-// A single save slot. Covers the farm state that exists today: the wallet, the player
-// inventory, where the player was standing, tiles, and plots.
+// A building or pen placed in build mode. Its plot is saved with the tile grid; this brings
+// back the actor on it and whatever its storage held.
+USTRUCT()
+struct ANIMALFARM_API FFarmSavedBuilding
+{
+	GENERATED_BODY()
+
+	// The build option it was placed as (AnimalPen, BarnBlueprint, ...).
+	UPROPERTY()
+	FName ID;
+
+	UPROPERTY()
+	FIntPoint Origin = FIntPoint::ZeroValue;
+
+	UPROPERTY()
+	FIntPoint Size = FIntPoint::ZeroValue;
+
+	// A barn's or a farmhand workstation's storage.
+	UPROPERTY()
+	TArray<FFarmSavedStack> Storage;
+};
+
+// A farm animal: where it stands, how grown it is, and today's feeding.
+USTRUCT()
+struct ANIMALFARM_API FFarmSavedAnimal
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FSoftClassPath Class;
+
+	UPROPERTY()
+	FTransform Transform = FTransform::Identity;
+
+	UPROPERTY()
+	uint8 Stage = 0;
+
+	UPROPERTY()
+	int32 DaysFed = 0;
+
+	UPROPERTY()
+	bool bFedToday = false;
+
+	UPROPERTY()
+	bool bProductReady = false;
+
+	// The centre of its pen, which finds the pen again after a load (placed pens come back
+	// in the same spot, and the level's own pens never move). Unset: it had no pen.
+	UPROPERTY()
+	bool bHasPen = false;
+
+	UPROPERTY()
+	FVector PenLocation = FVector::ZeroVector;
+};
+
+// A single save slot. Covers the farm state: the wallet, the player inventory, where the
+// player was standing, tiles, plots, placed buildings with their storage, and animals.
 UCLASS()
 class ANIMALFARM_API UFarmSaveGame : public USaveGame
 {
@@ -100,7 +157,26 @@ public:
 	UPROPERTY()
 	bool bHasTileGrid = false;
 
+	// Placed buildings and every animal (format 3). Only meaningful when bHasFarmActors is
+	// set, so older slots leave the level's pens and animals as they are.
+	UPROPERTY()
+	TArray<FFarmSavedBuilding> Buildings;
+
+	UPROPERTY()
+	TArray<FFarmSavedAnimal> Animals;
+
+	UPROPERTY()
+	bool bHasFarmActors = false;
+
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 2;
+	int32 FormatVersion = 3;
+
+	// Stacks as saved, and back into a storage or inventory (emptied first).
+	static TArray<FFarmSavedStack> SaveStacks(const UInventoryComponent* Inventory);
+	static void LoadStacks(UInventoryComponent* Inventory, const TArray<FFarmSavedStack>& Stacks);
+
+private:
+	void CaptureFarmActors(UWorld* World);
+	void ApplyFarmActors(UWorld* World) const;
 };

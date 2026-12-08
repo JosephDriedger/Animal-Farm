@@ -1,11 +1,16 @@
 #include "Core/FarmSaveGame.h"
 
+#include "Animals/AnimalPen.h"
+#include "Animals/FarmAnimal.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/CurrencyComponent.h"
 #include "Components/FarmProgressComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Components/StorageComponent.h"
 #include "Data/ItemDataAsset.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Placement/GridPlacement.h"
 #include "Tilemap/TileGrid.h"
 
 FString UFarmSaveGame::SlotName(int32 SlotIndex)
@@ -49,15 +54,7 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 	if (const UInventoryComponent* Bags = Player->InventoryComponent)
 	{
 		Save->SelectedSlotIndex = Bags->GetSelectedSlot();
-		for (const FInventoryStack& Stack : Bags->GetSlots())
-		{
-			if (!Stack.Item || Stack.Quantity <= 0) continue;
-			FFarmSavedStack Saved;
-			Saved.Item = FSoftObjectPath(Stack.Item);
-			Saved.ItemID = Stack.Item->GetItemData().ItemID;
-			Saved.Quantity = Stack.Quantity;
-			Save->Stacks.Add(Saved);
-		}
+		Save->Stacks = SaveStacks(Bags);
 	}
 	if (UWorld* World = Player->GetWorld())
 	{
@@ -66,8 +63,124 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 			Save->TileGrid = Grid->SaveTileGrid();
 			Save->bHasTileGrid = true;
 		}
+		Save->CaptureFarmActors(World);
 	}
 	return Save;
+}
+
+TArray<FFarmSavedStack> UFarmSaveGame::SaveStacks(const UInventoryComponent* Inventory)
+{
+	TArray<FFarmSavedStack> Result;
+	if (!Inventory) return Result;
+	for (const FInventoryStack& Stack : Inventory->GetSlots())
+	{
+		if (!Stack.Item || Stack.Quantity <= 0) continue;
+		FFarmSavedStack Saved;
+		Saved.Item = FSoftObjectPath(Stack.Item);
+		Saved.ItemID = Stack.Item->GetItemData().ItemID;
+		Saved.Quantity = Stack.Quantity;
+		Result.Add(Saved);
+	}
+	return Result;
+}
+
+void UFarmSaveGame::LoadStacks(UInventoryComponent* Inventory, const TArray<FFarmSavedStack>& InStacks)
+{
+	if (!Inventory) return;
+	// Empty it before refilling, so loading twice cannot stack up duplicates.
+	const TArray<FInventoryStack> Existing = Inventory->GetSlots();
+	for (int32 Index = 0; Index < Existing.Num(); ++Index)
+	{
+		if (Existing[Index].Quantity > 0) Inventory->RemoveFromSlot(Index, Existing[Index].Quantity);
+	}
+	for (const FFarmSavedStack& Saved : InStacks)
+	{
+		if (Saved.Quantity <= 0) continue;
+		// A stack whose asset has been deleted or moved since the save is skipped rather
+		// than failing the whole load.
+		if (UItemDataAsset* Item = Cast<UItemDataAsset>(Saved.Item.TryLoad()))
+		{
+			Inventory->AddItems(Item, Saved.Quantity);
+		}
+	}
+}
+
+void UFarmSaveGame::CaptureFarmActors(UWorld* World)
+{
+	if (!World) return;
+	bHasFarmActors = true;
+	if (const AGridPlacement* Placement = Cast<AGridPlacement>(UGameplayStatics::GetActorOfClass(World, AGridPlacement::StaticClass())))
+	{
+		for (const AGridPlacement::FPlacedBuilding& Placed : Placement->GetPlacedBuildings())
+		{
+			FFarmSavedBuilding Saved;
+			Saved.ID = Placed.ID;
+			Saved.Origin = Placed.Origin;
+			Saved.Size = Placed.Size;
+			if (const AActor* Actor = Placed.Actor.Get())
+			{
+				Saved.Storage = SaveStacks(Actor->FindComponentByClass<UStorageComponent>());
+			}
+			Buildings.Add(Saved);
+		}
+	}
+	for (TActorIterator<AFarmAnimal> It(World); It; ++It)
+	{
+		const AFarmAnimal* Animal = *It;
+		FFarmSavedAnimal Saved;
+		Saved.Class = FSoftClassPath(Animal->GetClass());
+		Saved.Transform = Animal->GetActorTransform();
+		Saved.Stage = static_cast<uint8>(Animal->GetStage());
+		Saved.DaysFed = Animal->GetDaysFed();
+		Saved.bFedToday = Animal->IsFedToday();
+		Saved.bProductReady = Animal->HasProductReady();
+		if (const AAnimalPen* Pen = Animal->GetPen())
+		{
+			Saved.bHasPen = true;
+			Saved.PenLocation = Pen->GetActorLocation();
+		}
+		Animals.Add(Saved);
+	}
+}
+
+void UFarmSaveGame::ApplyFarmActors(UWorld* World) const
+{
+	if (!World || !bHasFarmActors) return;
+
+	// Buildings first, so the animals' pens are standing when the animals come back.
+	if (AGridPlacement* Placement = Cast<AGridPlacement>(UGameplayStatics::GetActorOfClass(World, AGridPlacement::StaticClass())))
+	{
+		Placement->RemoveAllBuildings();
+		for (const FFarmSavedBuilding& Saved : Buildings)
+		{
+			AActor* Actor = Placement->RestoreBuilding(Saved.ID, Saved.Origin, Saved.Size);
+			if (Actor) LoadStacks(Actor->FindComponentByClass<UStorageComponent>(), Saved.Storage);
+		}
+	}
+
+	// The save lists every animal, the level's own included, so the ones there now go.
+	TArray<AFarmAnimal*> Existing;
+	for (TActorIterator<AFarmAnimal> It(World); It; ++It) Existing.Add(*It);
+	for (AFarmAnimal* Animal : Existing)
+	{
+		if (AAnimalPen* Pen = Animal->GetPen()) Pen->RemoveAnimal(Animal);
+		Animal->Destroy();
+	}
+
+	for (const FFarmSavedAnimal& Saved : Animals)
+	{
+		UClass* Class = Saved.Class.TryLoadClass<AFarmAnimal>();
+		if (!Class) continue;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		AFarmAnimal* Animal = World->SpawnActor<AFarmAnimal>(Class, Saved.Transform, Params);
+		if (!Animal) continue;
+		Animal->RestoreState(static_cast<EAnimalStage>(Saved.Stage), Saved.DaysFed, Saved.bFedToday, Saved.bProductReady);
+		if (Saved.bHasPen)
+		{
+			if (AAnimalPen* Pen = AAnimalPen::FindPenAt(World, Saved.PenLocation)) Pen->AddAnimal(Animal);
+		}
+	}
 }
 
 bool UFarmSaveGame::SaveToSlot(APlayerCharacter* Player, int32 SlotIndex)
@@ -90,22 +203,7 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 	else if (Difference < 0) Wallet->TrySpend(-Difference);
 	if (UFarmProgressComponent* Progress = Player->ProgressComponent) Progress->SetProgress(TilesCleared, MoneyEarned);
 
-	// Empty the bags before refilling them, so loading twice cannot stack up duplicates.
-	const TArray<FInventoryStack> Existing = Bags->GetSlots();
-	for (int32 Index = 0; Index < Existing.Num(); ++Index)
-	{
-		if (Existing[Index].Quantity > 0) Bags->RemoveFromSlot(Index, Existing[Index].Quantity);
-	}
-	for (const FFarmSavedStack& Saved : Stacks)
-	{
-		if (Saved.Quantity <= 0) continue;
-		// A stack whose asset has been deleted or moved since the save is skipped rather
-		// than failing the whole load.
-		if (UItemDataAsset* Item = Cast<UItemDataAsset>(Saved.Item.TryLoad()))
-		{
-			Bags->AddItems(Item, Saved.Quantity);
-		}
-	}
+	LoadStacks(Bags, Stacks);
 	if (SelectedSlotIndex != INDEX_NONE) Bags->SelectSlot(SelectedSlotIndex);
 	// Saves written before the position was captured hold the identity; leave the player where they are.
 	if (!PlayerTransform.Equals(FTransform::Identity))
@@ -121,6 +219,7 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 			Grid->LoadTileGrid(TileGrid);
 		}
 	}
+	ApplyFarmActors(Player->GetWorld());
 	return true;
 }
 
