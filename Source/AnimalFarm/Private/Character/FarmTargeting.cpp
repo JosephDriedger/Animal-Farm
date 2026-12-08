@@ -61,7 +61,7 @@ bool FarmTargeting::TopTile(const ATileGrid& Grid, const FIntVector& Column, FIn
 
 bool FarmTargeting::FirstFreeCell(const ATileGrid& Grid, const FIntVector& Column, FIntVector& OutCell)
 {
-	for (int32 Z = Grid.MaxHeight; Z < 1; ++Z)
+	for (int32 Z = 0; Z < Grid.MaxHeight; ++Z)
 	{
 		const FIntVector Cell(Column.X, Column.Y, Z);
 		if (!Grid.GetTile(FIntPoint(Cell.X, Cell.Y)))

@@ -3,6 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "Character/FarmTargeting.h"
 #include "Character/PlayerCharacter.h"
+#include "Components/FarmProgressComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/Engine.h"
@@ -195,16 +196,29 @@ bool FFarmPlayerPawnTest::RunTest(const FString& Parameters)
 	// The player stands in cell (0,0) facing +X, so the tile in front is in column (1,0).
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, Player->GetActorLocation(), Player->GetActorForwardVector());
 	TestEqual(TEXT("The facing column is the next cell forward"), Column, FIntVector(1, 0, 0));
-	//Grid->PlaceTile(FIntVector(1, 0, 0));
-	//Grid->PlaceTile(FIntVector(1, 0, 1));
-	//Grid->PlaceTile(FIntVector(0, 1, 0));
+	// The grid is flat: one tile per column, on the ground.
+	TestNotNull(TEXT("A tile is placed in front"), Grid->PlaceTile(FIntPoint(1, 0), PlaceholderTile));
 	FIntVector Top;
 	TestTrue(TEXT("The column has a top tile"), FarmTargeting::TopTile(*Grid, Column, Top));
-	TestEqual(TEXT("The top tile is the higher one"), Top, FIntVector(1, 0, 1));
+	TestEqual(TEXT("The top tile is on the ground"), Top, FIntVector(1, 0, 0));
 	FIntVector Free;
 	TestFalse(TEXT("A full column has no free cell"), FarmTargeting::FirstFreeCell(*Grid, Column, Free));
-	TestTrue(TEXT("The empty column beside has one"), FarmTargeting::FirstFreeCell(*Grid, FIntVector(2, 0, 0), Free));
-	TestEqual(TEXT("It is on the ground"), Free, FIntVector(2, 0, 0));
+	// Far outside the starting grid, so the column is empty whether or not the grid was filled.
+	const FIntVector EmptyColumn(1000, 0, 0);
+	TestTrue(TEXT("An empty column has one"), FarmTargeting::FirstFreeCell(*Grid, EmptyColumn, Free));
+	TestEqual(TEXT("It is on the ground"), Free, EmptyColumn);
+
+	// Clearing only counts overgrown land.
+	Grid->PlaceTile(FIntPoint(1, 0), OvergrownTile);
+	const int32 ClearedBefore = Player->ProgressComponent->GetTilesCleared();
+	TestTrue(TEXT("Overgrown land clears"), Player->ApplyTool(EFarmToolAction::Clear, nullptr, nullptr));
+	TestFalse(TEXT("Cleared land does not clear again"), Player->ApplyTool(EFarmToolAction::Clear, nullptr, nullptr));
+	TestEqual(TEXT("Only one tile counted"), Player->ProgressComponent->GetTilesCleared(), ClearedBefore + 1);
+
+	// A plot's tiles cannot be replaced one by one.
+	TestNotNull(TEXT("A field plot is made"), Grid->CreatePlot(FIntPoint(1, 0), FIntPoint(1, 0), Field));
+	TestNull(TEXT("Placing over the plot is refused"), Grid->PlaceTile(FIntPoint(1, 0), PlaceholderTile));
+	TestTrue(TEXT("The plot tile keeps its type"), Grid->GetTile(FIntPoint(1, 0))->Type == FieldTile);
 
 	// Seeds with nothing to plant in do nothing and are kept.
 	UItemDataAsset* Seeds = MakeItem(TEXT("WheatSeed"), EItemType::Seed);

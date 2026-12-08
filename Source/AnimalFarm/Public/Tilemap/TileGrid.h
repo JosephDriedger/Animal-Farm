@@ -65,6 +65,10 @@ struct FTileGridSaveData
 
 	UPROPERTY(BlueprintReadWrite)
 	TMap<FIntPoint, FTileData> Tiles;
+
+	// Cells of the starting grid that had no tile when saved. Older saves load this as empty.
+	UPROPERTY(BlueprintReadWrite)
+	TArray<FIntPoint> RemovedTiles;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlantHarvested, FIntPoint, GridPosition, EPlantType, Plant);
@@ -191,6 +195,9 @@ protected:
 
 private:
 	float UpdateAccumulator = 0.0f;
+
+	// Inclusive cell range InitializeGrid fills.
+	void GetGridBounds(FIntPoint& OutMin, FIntPoint& OutMax) const;
 
 	static bool PlotContains(const FPlotData& Plot, const FIntPoint Position);
 	static ETileType TileTypeForPlot(const EPlotType Type);
