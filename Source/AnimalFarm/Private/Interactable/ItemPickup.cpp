@@ -38,6 +38,20 @@ void AItemPickup::BeginPlay()
 {
 	Super::BeginPlay();
 	CollectionSphere->OnComponentBeginOverlap.AddUniqueDynamic(this, &AItemPickup::OnCollectionOverlap);
+	ApplyItemMesh();
+}
+
+void AItemPickup::ApplyItemMesh()
+{
+	UStaticMesh* WorldMesh = IsValid(Item) ? Item->WorldMesh.Get() : nullptr;
+	if (!WorldMesh || !Mesh) return;
+	Mesh->SetStaticMesh(WorldMesh);
+	// Fit the model to the same size as the old cube and centre it on the pickup.
+	const FBoxSphereBounds Bounds = WorldMesh->GetBounds();
+	const float Largest = FMath::Max(Bounds.BoxExtent.GetMax() * 2.0f, 1.0f);
+	const float Scale = PickupSize / Largest;
+	Mesh->SetRelativeScale3D(FVector(Scale));
+	Mesh->SetRelativeLocation(-Bounds.Origin * Scale);
 }
 
 void AItemPickup::Interact(AActor* Interactor, UPrimitiveComponent* HitComponent)

@@ -85,4 +85,8 @@ public:
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FItemData ItemData;
+
+	// Model shown when the item lies on the ground. Empty shows a plain cube.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	TObjectPtr<class UStaticMesh> WorldMesh;
 };

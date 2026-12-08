@@ -188,7 +188,8 @@ private:
 	UPROPERTY(VisibleInstanceOnly, Category = "Animal")
 	bool bFedToday = false;
 
-	UPROPERTY(VisibleInstanceOnly, Category = "Animal")
+	// Editable so a level can start an adult with its product ready to collect.
+	UPROPERTY(EditAnywhere, Category = "Animal")
 	bool bProductReady = false;
 
 	TWeakObjectPtr<AAnimalPen> Pen;

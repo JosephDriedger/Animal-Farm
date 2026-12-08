@@ -50,6 +50,12 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	// Shows the item's own model when it has one.
+	void ApplyItemMesh();
+
+	// Longest side of the model on the ground, in centimetres.
+	static constexpr float PickupSize = 45.0f;
+
 private:
 	UFUNCTION()
 	void OnCollectionOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp,
