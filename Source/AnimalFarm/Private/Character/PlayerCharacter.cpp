@@ -30,6 +30,7 @@
 #include "Core/FarmMenuSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "Blueprint/GameViewportSubsystem.h"
+#include "Data/ItemCatalog.h"
 #include "Data/ItemDataAsset.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Interactable/Interactable.h"
@@ -159,6 +160,9 @@ APlayerCharacter::APlayerCharacter()
 	Hat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Hat->SetGenerateOverlapEvents(false);
 	if (HatMesh.Succeeded()) Hat->SetStaticMesh(HatMesh.Object);
+
+	static ConstructorHelpers::FObjectFinder<UItemCatalog> DefaultCatalog(TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+	if (DefaultCatalog.Succeeded()) ItemCatalog = DefaultCatalog.Object;
 }
 
 bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)
@@ -184,6 +188,7 @@ bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)
 
 void APlayerCharacter::CreateField(FIntPoint Start, FIntPoint End)
 {
+	if (!Grid) return;
 	Grid->CreatePlot(Start, End, Field);
 }
 
@@ -214,15 +219,14 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	Input->BindAction(FarmInput->Zoom, ETriggerEvent::Triggered, this, &APlayerCharacter::Zoom);
 	Input->BindAction(FarmInput->Interact, ETriggerEvent::Started, this, &APlayerCharacter::Interact);
 	Input->BindAction(FarmInput->UseTool, ETriggerEvent::Started, this, &APlayerCharacter::OnUseTool);
-	Input->BindAction(FarmInput->PlaceTile, ETriggerEvent::Started, this, &APlayerCharacter::PlaceTile);
 	Input->BindAction(FarmInput->Inventory, ETriggerEvent::Started, this, &APlayerCharacter::ToggleInventory);
 	Input->BindAction(FarmInput->DropItem, ETriggerEvent::Started, this, &APlayerCharacter::DropHeldItem);
-	//Input->BindAction(FarmInput->BuildMode, ETriggerEvent::Started, this, &APlayerCharacter::ToggleBuildMode);
+	Input->BindAction(FarmInput->BuildMode, ETriggerEvent::Started, this, &APlayerCharacter::ToggleBuildMode);
 	// An open panel handles Esc itself while it has focus.
 	Input->BindAction(FarmInput->Pause, ETriggerEvent::Started, this, &APlayerCharacter::TogglePauseMenu);
 	
-	Input->BindAction(PlacePlotStart, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotStart);
-	Input->BindAction(PlacePlotEnd, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotEnd);
+	Input->BindAction(FarmInput->PlotStart, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotStart);
+	Input->BindAction(FarmInput->PlotEnd, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotEnd);
 }
 
 // Called when the game starts or when spawned
@@ -410,9 +414,10 @@ void APlayerCharacter::UpdateTargetMarker()
 		// On top of the tile in front, or on the ground where one would go.
 		const bool bHasTile = FarmTargeting::TopTile(*Grid, Column, Cell);
 		if (!bHasTile) Cell = Column;
-		const FVector Local = Grid->GridToWorldPosition(FIntPoint(Cell.X, Cell.Y)) + FVector(0.0f, 0.0f, (bHasTile ? 0.1f : -0.5f) * Grid->CellSize + 2.0f);
+		// GridToWorldPosition is already in world space.
+		const FVector World = Grid->GridToWorldPosition(FIntPoint(Cell.X, Cell.Y)) + FVector(0.0f, 0.0f, (bHasTile ? 0.1f : -0.5f) * Grid->CellSize + 2.0f);
 		const float Size = Grid->CellSize * 0.9f / 100.0f;
-		TargetMarker->SetWorldLocationAndRotation(Grid->GetActorTransform().TransformPosition(Local),
+		TargetMarker->SetWorldLocationAndRotation(World,
 			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
 		TargetMarker->SetWorldScale3D(FVector(Size, Size, 1.0f));
 		TargetMarker->SetVisibility(true);
@@ -434,9 +439,9 @@ void APlayerCharacter::UpdatePlotMarkers()
 			return;
 		}
 		// The plane mesh is 100 units square.
-		const FVector Local = Grid->GridToWorldPosition(Cell) + FVector(0.0f, 0.0f, 0.1f * Grid->CellSize + 4.0f);
+		const FVector World = Grid->GridToWorldPosition(Cell) + FVector(0.0f, 0.0f, 0.1f * Grid->CellSize + 4.0f);
 		const float Size = Grid->CellSize * 0.9f / 100.0f;
-		Marker->SetWorldLocationAndRotation(Grid->GetActorTransform().TransformPosition(Local),
+		Marker->SetWorldLocationAndRotation(World,
 			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
 		Marker->SetWorldScale3D(FVector(Size, Size, 1.0f));
 		Marker->SetVisibility(true);
@@ -449,7 +454,12 @@ void APlayerCharacter::UpdatePlotMarkers()
 void APlayerCharacter::Interact()
 {
 	AActor* Target = InteractTarget.Get();
-	if (!Target) return;
+	if (!Target)
+	{
+		// Nothing to talk to: pick the ripe crop in front, if there is one.
+		ApplyTool(EFarmToolAction::Harvest, nullptr, nullptr);
+		return;
+	}
 
 	if (IInteractable* Interactable = Cast<IInteractable>(Target))
 	{
@@ -495,6 +505,11 @@ bool APlayerCharacter::ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, A
 	if (!bDone && Action == EFarmToolAction::Clear)
 	{
 		bDone = ClearFacingTile();
+	}
+	// Seeds, the watering can and an empty hand work on the crop tile in front.
+	if (!bDone && (Action == EFarmToolAction::Plant || Action == EFarmToolAction::Water || Action == EFarmToolAction::Harvest))
+	{
+		bDone = UseToolOnFacingTile(Action, Item);
 	}
 	// A crate goes into the pen the player is facing or standing in, even with no animal in
 	// it yet to aim at. Anywhere else it fails and the crate is kept (#15).
@@ -686,12 +701,35 @@ bool APlayerCharacter::ClearFacingTile()
 	return true;
 }
 
-void APlayerCharacter::PlaceTile()
+bool APlayerCharacter::UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsset* Item)
 {
-	if (!Grid) return;
-	FIntVector Cell;
+	if (!Grid) return false;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
-	if (FarmTargeting::FirstFreeCell(*Grid, Column, Cell)) Grid->PlaceTile(FIntPoint(Cell.X, Cell.Y), PlaceholderTile);
+	const FIntPoint Cell(Column.X, Column.Y);
+
+	switch (Action)
+	{
+	case EFarmToolAction::Plant:
+	{
+		const EPlantType Plant = Item ? ATileGrid::PlantForSeed(Item->GetItemData().ItemID) : NoPlant;
+		return Plant != NoPlant && Grid->PlantAt(Cell, Plant);
+	}
+	case EFarmToolAction::Water:
+		return Grid->WaterAt(Cell);
+	case EFarmToolAction::Harvest:
+	{
+		const FTileData* Tile = Grid->GetTile(Cell);
+		if (!Tile || Tile->PlantType == NoPlant || Tile->Growth < 1.0f) return false;
+		// Leave the crop in the ground if there is nowhere to put it.
+		UItemDataAsset* Crop = ItemCatalog ? ItemCatalog->FindItem(ATileGrid::CropItemFor(Tile->PlantType)) : nullptr;
+		if (!Crop || !InventoryComponent || InventoryComponent->GetAddableQuantity(Crop) < 1) return false;
+		if (Grid->HarvestAt(Cell) == NoPlant) return false;
+		InventoryComponent->AddItems(Crop, 1);
+		return true;
+	}
+	default:
+		return false;
+	}
 }
 
 void APlayerCharacter::SetPlotStart()

@@ -133,6 +133,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	EPlantType HarvestAt(FIntPoint Position);
 
+	// The plant a seed item grows, by item ID. NoPlant for anything that is not a known seed.
+	static EPlantType PlantForSeed(FName SeedItemID);
+
+	// The item ID a ripe plant is harvested as. NAME_None when there is no item for it yet.
+	static FName CropItemFor(EPlantType Plant);
+
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool SetBuilding(FIntPoint Position, EBuildingType NewBuilding);
 

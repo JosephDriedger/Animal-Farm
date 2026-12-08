@@ -5,6 +5,7 @@
 #include "Character/PlayerCharacter.h"
 #include "Components/FarmProgressComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Data/ItemCatalog.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -215,17 +216,39 @@ bool FFarmPlayerPawnTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Cleared land does not clear again"), Player->ApplyTool(EFarmToolAction::Clear, nullptr, nullptr));
 	TestEqual(TEXT("Only one tile counted"), Player->ProgressComponent->GetTilesCleared(), ClearedBefore + 1);
 
-	// A plot's tiles cannot be replaced one by one.
-	TestNotNull(TEXT("A field plot is made"), Grid->CreatePlot(FIntPoint(1, 0), FIntPoint(1, 0), Field));
-	TestNull(TEXT("Placing over the plot is refused"), Grid->PlaceTile(FIntPoint(1, 0), PlaceholderTile));
-	TestTrue(TEXT("The plot tile keeps its type"), Grid->GetTile(FIntPoint(1, 0))->Type == FieldTile);
-
 	// Seeds with nothing to plant in do nothing and are kept.
 	UItemDataAsset* Seeds = MakeItem(TEXT("WheatSeed"), EItemType::Seed);
 	Player->InventoryComponent->AddItems(Seeds, 3);
 	Player->InventoryComponent->SelectSlot(0);
 	TestFalse(TEXT("Planting with no plot in front fails"), Player->UseTool());
 	TestEqual(TEXT("No seed is used"), Player->InventoryComponent->GetQuantity(Seeds), 3);
+
+	// A plot's tiles cannot be replaced one by one.
+	TestNotNull(TEXT("A field plot is made"), Grid->CreatePlot(FIntPoint(1, 0), FIntPoint(1, 0), Field));
+	TestNull(TEXT("Placing over the plot is refused"), Grid->PlaceTile(FIntPoint(1, 0), PlaceholderTile));
+	TestTrue(TEXT("The plot tile keeps its type"), Grid->GetTile(FIntPoint(1, 0))->Type == FieldTile);
+
+	// Seeds plant into the field in front, the can waters it, and a ripe crop is picked by hand.
+	TestTrue(TEXT("Seeds plant in the field"), Player->UseTool());
+	TestEqual(TEXT("One seed is used"), Player->InventoryComponent->GetQuantity(Seeds), 2);
+	TestTrue(TEXT("The crop is wheat"), Grid->GetTile(FIntPoint(1, 0))->PlantType == Wheat);
+	TestFalse(TEXT("A planted tile takes no more seeds"), Player->UseTool());
+	TestEqual(TEXT("No extra seed is used"), Player->InventoryComponent->GetQuantity(Seeds), 2);
+	TestTrue(TEXT("The can waters the crop"), Player->ApplyTool(EFarmToolAction::Water, nullptr, nullptr));
+	TestTrue(TEXT("The crop is watered"), Grid->GetTile(FIntPoint(1, 0))->bWatered);
+	TestFalse(TEXT("An unripe crop cannot be picked"), Player->ApplyTool(EFarmToolAction::Harvest, nullptr, nullptr));
+	if (TestNotNull(TEXT("The player has the item catalog"), Player->ItemCatalog.Get()))
+	{
+		UItemDataAsset* WheatItem = Player->ItemCatalog->FindItem(TEXT("Wheat"));
+		const int32 WheatBefore = WheatItem ? Player->InventoryComponent->GetQuantity(WheatItem) : 0;
+		Grid->GetTile(FIntPoint(1, 0))->Growth = 1.0f;
+		TestTrue(TEXT("A ripe crop is picked"), Player->ApplyTool(EFarmToolAction::Harvest, nullptr, nullptr));
+		TestTrue(TEXT("The tile is empty again"), Grid->GetTile(FIntPoint(1, 0))->PlantType == NoPlant);
+		if (TestNotNull(TEXT("The catalog has wheat"), WheatItem))
+		{
+			TestEqual(TEXT("The wheat goes in the bag"), Player->InventoryComponent->GetQuantity(WheatItem), WheatBefore + 1);
+		}
+	}
 	TestFalse(TEXT("Feeding nothing fails"), Player->ApplyTool(EFarmToolAction::Feed, Seeds, nullptr));
 	TestFalse(TEXT("No action does nothing"), Player->ApplyTool(EFarmToolAction::None, nullptr, nullptr));
 

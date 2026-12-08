@@ -286,6 +286,22 @@ void ATileGrid::RemovePlot(const FIntPoint Position)
 	}
 }
 
+EPlantType ATileGrid::PlantForSeed(const FName SeedItemID)
+{
+	// Only wheat has seed and crop items in DT_Items so far.
+	if (SeedItemID == FName(TEXT("WheatSeed"))) return Wheat;
+	return NoPlant;
+}
+
+FName ATileGrid::CropItemFor(const EPlantType Plant)
+{
+	switch (Plant)
+	{
+	case Wheat: return FName(TEXT("Wheat"));
+	default:    return NAME_None;
+	}
+}
+
 bool ATileGrid::SetBuilding(const FIntPoint Position, const EBuildingType NewBuilding)
 {
 	FPlotData* Plot = GetPlot(Position);
