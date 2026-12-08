@@ -1,0 +1,4 @@
+---,StageSeconds,WaterSeconds,StageMeshes
+Wheat,"(40.0,40.0,40.0)",60.0,()
+Carrots,"(60.0,60.0,60.0)",60.0,()
+Potatoes,"(80.0,80.0,80.0)",90.0,()
