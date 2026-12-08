@@ -1,0 +1,206 @@
+#include "Placement/GridPlacement.h"
+
+#include "Animals/AnimalPen.h"
+#include "Components/BuildModeComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Interactable/StorageContainer.h"
+#include "NPC/FarmhandWorkstation.h"
+#include "Tilemap/TileGrid.h"
+#include "UObject/ConstructorHelpers.h"
+
+#define LOCTEXT_NAMESPACE "FarmPlacement"
+
+namespace GridPlacement
+{
+	const FName Farmland(TEXT("Farmland"));
+	const FName AnimalPen(TEXT("AnimalPen"));
+	const FName Barn(TEXT("BarnBlueprint"));
+	const FName Workstation(TEXT("FarmhandWorkstationBlueprint"));
+
+	EPlotType PlotTypeFor(FName ID)
+	{
+		if (ID == Farmland) return Field;
+		if (ID == AnimalPen) return Pasture;
+		return Building;
+	}
+}
+
+AGridPlacement::AGridPlacement()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+
+	static ConstructorHelpers::FClassFinder<AActor> PenClass(TEXT("/Game/_Main/Blueprints/Animals/BP_AnimalPen"));
+	PlacedClasses.Add(GridPlacement::AnimalPen, PenClass.Succeeded() ? PenClass.Class : TSubclassOf<AActor>(AAnimalPen::StaticClass()));
+	static ConstructorHelpers::FClassFinder<AActor> WorkstationClass(TEXT("/Game/_Main/Blueprints/NPC/BP_FarmhandWorkstation"));
+	PlacedClasses.Add(GridPlacement::Workstation, WorkstationClass.Succeeded() ? WorkstationClass.Class : TSubclassOf<AActor>(AFarmhandWorkstation::StaticClass()));
+	PlacedClasses.Add(GridPlacement::Barn, AStorageContainer::StaticClass());
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Crate(TEXT("/Game/_Main/Environment/FarmProps/Crate.Crate"));
+	if (Crate.Succeeded()) BarnMesh = Crate.Object;
+}
+
+void AGridPlacement::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!Grid) Grid = ResolveGrid();
+}
+
+ATileGrid* AGridPlacement::ResolveGrid() const
+{
+	if (Grid) return Grid;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ATileGrid> It(World); It; ++It) return *It;
+	}
+	return nullptr;
+}
+
+float AGridPlacement::GetCellSize() const
+{
+	const ATileGrid* Found = ResolveGrid();
+	return Found ? Found->CellSize : 100.0f;
+}
+
+FIntPoint AGridPlacement::WorldToCell(const FVector& Location) const
+{
+	const ATileGrid* Found = ResolveGrid();
+	return Found ? Found->WorldPositionToGrid(Location) : FIntPoint::ZeroValue;
+}
+
+FVector AGridPlacement::CellToWorld(FIntPoint Cell) const
+{
+	const ATileGrid* Found = ResolveGrid();
+	if (!Found) return FVector::ZeroVector;
+	FVector World = Found->GridToWorldPosition(Cell);
+	World.Z = Found->GetSurfaceHeight(Cell);
+	return World;
+}
+
+EFarmTileState AGridPlacement::GetTileState(FIntPoint Cell) const
+{
+	const ATileGrid* Found = ResolveGrid();
+	const FTileData* Tile = Found ? Found->GetTile(Cell) : nullptr;
+	if (!Tile) return EFarmTileState::None;
+	return Tile->Type == OvergrownTile ? EFarmTileState::Overgrown : EFarmTileState::Cleared;
+}
+
+bool AGridPlacement::ClearTile(FIntPoint Cell, AActor* ByWhom)
+{
+	ATileGrid* Found = ResolveGrid();
+	return Found && Found->ClearAt(Cell);
+}
+
+bool AGridPlacement::CanPlace(const FBuildOption& Option, FIntPoint Origin, FIntPoint Size, FText& OutReason) const
+{
+	const ATileGrid* Found = ResolveGrid();
+	if (!Found || Size.X < 1 || Size.Y < 1)
+	{
+		OutReason = LOCTEXT("NoSize", "Nothing to place");
+		return false;
+	}
+	if (!Option.bIsPlot && !PlacedClasses.Contains(Option.ID))
+	{
+		OutReason = LOCTEXT("NotYet", "This building isn't available yet");
+		return false;
+	}
+	for (int32 X = 0; X < Size.X; ++X)
+	{
+		for (int32 Y = 0; Y < Size.Y; ++Y)
+		{
+			const FIntPoint Cell = Origin + FIntPoint(X, Y);
+			const FTileData* Tile = Found->GetTile(Cell);
+			if (!Tile)
+			{
+				OutReason = LOCTEXT("Outside", "Outside the farm");
+				return false;
+			}
+			if (Tile->Type == OvergrownTile)
+			{
+				OutReason = LOCTEXT("Overgrown", "Tiles are overgrown: clear them with the hoe");
+				return false;
+			}
+			if (Tile->Type != PlaceholderTile || GetOccupant(Cell))
+			{
+				OutReason = LOCTEXT("Occupied", "Something is already here");
+				return false;
+			}
+		}
+	}
+	OutReason = FText::GetEmpty();
+	return true;
+}
+
+AActor* AGridPlacement::Place(const FBuildOption& Option, FIntPoint Origin, FIntPoint Size)
+{
+	FText Reason;
+	ATileGrid* Found = ResolveGrid();
+	if (!Found || !CanPlace(Option, Origin, Size, Reason)) return nullptr;
+	if (!Found->CreatePlot(Origin, Origin + Size - FIntPoint(1, 1), GridPlacement::PlotTypeFor(Option.ID))) return nullptr;
+
+	// Farmland is only tiles; everything else gets an actor on top.
+	const TSubclassOf<AActor>* Class = PlacedClasses.Find(Option.ID);
+	if (!Class || !*Class || !GetWorld()) return Found;
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Centre = FarmPlacement::FootprintCentre(*this, Origin, Size);
+	AActor* Placed = GetWorld()->SpawnActor<AActor>(*Class, Centre, FRotator::ZeroRotator, Params);
+	if (!Placed) return Found;
+
+	const float Cell = GetCellSize();
+	if (AAnimalPen* Pen = Cast<AAnimalPen>(Placed))
+	{
+		Pen->SetHalfSize(FVector2D(Size.X, Size.Y) * Cell * 0.5f);
+	}
+	else if (AStorageContainer* Barn = Cast<AStorageContainer>(Placed))
+	{
+		// Stretch the crate model over most of the footprint, standing on the tiles.
+		if (BarnMesh && Barn->Mesh)
+		{
+			Barn->Mesh->SetStaticMesh(BarnMesh);
+			const FVector MeshSize = BarnMesh->GetBounds().BoxExtent * 2.0f;
+			const FVector Target(Size.X * Cell * 0.8f, Size.Y * Cell * 0.8f, Cell * 0.9f);
+			const FVector Scale(Target.X / FMath::Max(MeshSize.X, 1.0f), Target.Y / FMath::Max(MeshSize.Y, 1.0f), Target.Z / FMath::Max(MeshSize.Z, 1.0f));
+			Barn->SetActorScale3D(Scale);
+			const float Bottom = (BarnMesh->GetBounds().Origin.Z - BarnMesh->GetBounds().BoxExtent.Z) * Scale.Z;
+			Barn->SetActorLocation(Centre - FVector(0.0f, 0.0f, Bottom));
+		}
+	}
+
+	for (int32 X = 0; X < Size.X; ++X)
+	{
+		for (int32 Y = 0; Y < Size.Y; ++Y)
+		{
+			Occupants.Add(Origin + FIntPoint(X, Y), Placed);
+		}
+	}
+	return Placed;
+}
+
+AActor* AGridPlacement::GetOccupant(FIntPoint Cell) const
+{
+	const TWeakObjectPtr<AActor>* Found = Occupants.Find(Cell);
+	return Found ? Found->Get() : nullptr;
+}
+
+bool AGridPlacement::Remove(AActor* Placed)
+{
+	if (!Placed) return false;
+	TArray<FIntPoint> Cells;
+	for (const TPair<FIntPoint, TWeakObjectPtr<AActor>>& Pair : Occupants)
+	{
+		if (Pair.Value.Get() == Placed) Cells.Add(Pair.Key);
+	}
+	if (Cells.IsEmpty()) return false;
+	for (const FIntPoint& Cell : Cells) Occupants.Remove(Cell);
+	if (ATileGrid* Found = ResolveGrid()) Found->RemovePlot(Cells[0]);
+	Placed->Destroy();
+	return true;
+}
+
+#undef LOCTEXT_NAMESPACE

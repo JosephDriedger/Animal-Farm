@@ -37,6 +37,8 @@
 #include "Interactable/Interactable.h"
 #include "Interactable/ItemPickup.h"
 #include "Kismet/GameplayStatics.h"
+#include "Placement/FarmPlacement.h"
+#include "Placement/GridPlacement.h"
 #include "TimerManager.h"
 #include "Tilemap/TileGrid.h"
 #include "UI/BuildModeWidget.h"
@@ -122,6 +124,16 @@ APlayerCharacter::APlayerCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlotEndMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	if (PlotStartMesh.Succeeded()) PlotEndMarker->SetStaticMesh(PlotEndMesh.Object);
 	PlotEndMarker->SetMaterial(0, PlotEndMaterial);
+
+	BuildPreview = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BuildPreview"));
+	BuildPreview->SetupAttachment(RootComponent);
+	BuildPreview->SetUsingAbsoluteLocation(true);
+	BuildPreview->SetUsingAbsoluteRotation(true);
+	BuildPreview->SetUsingAbsoluteScale(true);
+	BuildPreview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BuildPreview->SetCastShadow(false);
+	BuildPreview->SetVisibility(false);
+	if (PlotStartMesh.Succeeded()) BuildPreview->SetStaticMesh(PlotStartMesh.Object);
 
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
@@ -298,6 +310,79 @@ void APlayerCharacter::BeginPlay()
 	ApplyMarkerMaterial(TargetMarker, TargetMaterial, FLinearColor(1.0f, 0.85f, 0.1f));
 	ApplyMarkerMaterial(PlotStartMarker, PlotStartMaterial, FLinearColor(0.15f, 0.55f, 1.0f));
 	ApplyMarkerMaterial(PlotEndMarker, PlotEndMaterial, FLinearColor(1.0f, 0.35f, 0.15f));
+
+	if (UMaterialInterface* Basic = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	{
+		BuildPreviewMaterial = UMaterialInstanceDynamic::Create(Basic, this);
+		if (BuildPreview) BuildPreview->SetMaterial(0, BuildPreviewMaterial);
+	}
+
+	// Build mode places through whatever placement system the level has; on the real farm
+	// that is the tile grid.
+	if (Grid && !FarmPlacement::Find(GetWorld()))
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AGridPlacement* Placement = GetWorld()->SpawnActor<AGridPlacement>(Params)) Placement->Grid = Grid;
+	}
+	if (BuildModeComponent) BuildModeComponent->OnConfirmed.AddUniqueDynamic(this, &APlayerCharacter::OnBuildConfirmed);
+}
+
+void APlayerCharacter::UpdateBuildPreview()
+{
+	IFarmPlacement* Placement = FarmPlacement::Find(GetWorld());
+	if (!BuildModeComponent || !Placement || BuildModeComponent->GetState() != EBuildModeState::Placing)
+	{
+		if (BuildPreview) BuildPreview->SetVisibility(false);
+		BuildPreviewValid = -1;
+		BuildPreviewOption = NAME_None;
+		return;
+	}
+
+	const FBuildOption Option = BuildModeComponent->GetSelectedOption();
+	const FIntPoint Size = BuildModeComponent->GetSize();
+	const float Cell = Placement->GetCellSize();
+	// Aim just past the player, far enough that a big footprint doesn't sit on top of them.
+	const float Reach = FMath::Max(Size.X, Size.Y) * Cell * 0.5f + Cell * 0.75f;
+	const FVector Aim = GetActorLocation() + GetActorForwardVector() * Reach;
+	const FIntPoint Origin = FarmPlacement::OriginFor(*Placement, Aim, Size);
+
+	// Build mode forgets the verdict whenever the size changes, so check again then too.
+	const bool bMoved = Origin != BuildOrigin || Size != BuildPreviewSize || Option.ID != BuildPreviewOption
+		|| (BuildPreviewValid == 1 && !BuildModeComponent->IsPlacementValid());
+	if (bMoved)
+	{
+		FText Reason;
+		const bool bValid = Placement->CanPlace(Option, Origin, Size, Reason);
+		BuildOrigin = Origin;
+		BuildPreviewSize = Size;
+		BuildPreviewOption = Option.ID;
+		BuildPreviewValid = bValid ? 1 : 0;
+		BuildModeComponent->SetPlacementValidity(bValid, Reason);
+		if (BuildPreviewMaterial)
+		{
+			BuildPreviewMaterial->SetVectorParameterValue(TEXT("Color"), bValid ? FLinearColor(0.2f, 0.85f, 0.25f) : FLinearColor(0.9f, 0.15f, 0.1f));
+		}
+	}
+
+	if (BuildPreview)
+	{
+		FVector Centre = FarmPlacement::FootprintCentre(*Placement, Origin, Size);
+		Centre.Z += 5.0f;
+		BuildPreview->SetWorldLocation(Centre);
+		// The engine plane is 100 units square.
+		BuildPreview->SetWorldScale3D(FVector(Size.X * Cell / 100.0f, Size.Y * Cell / 100.0f, 1.0f));
+		BuildPreview->SetVisibility(true);
+	}
+}
+
+void APlayerCharacter::OnBuildConfirmed(const FBuildOption& Option, FIntPoint Size)
+{
+	IFarmPlacement* Placement = FarmPlacement::Find(GetWorld());
+	if (!Placement || BuildOrigin == FIntPoint::NoneValue) return;
+	Placement->Place(Option, BuildOrigin, Size);
+	BuildPreviewValid = -1;
+	BuildPreviewOption = NAME_None;
 }
 
 void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -315,7 +400,11 @@ void APlayerCharacter::Tick(float DeltaTime)
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetZoom, DeltaTime, 10.0f);
 	CameraBoom->SetWorldLocation(CameraFocusFor(GetActorLocation()));
 
-	if (IsLocallyControlled()) RefreshInteractTarget();
+	if (IsLocallyControlled())
+	{
+		RefreshInteractTarget();
+		UpdateBuildPreview();
+	}
 }
 
 // --- Camera -------------------------------------------------------------------------------

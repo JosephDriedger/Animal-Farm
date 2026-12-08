@@ -6,6 +6,9 @@
 #include "Engine/World.h"
 #include "Placement/FarmPlacement.h"
 #include "Placement/FarmPlacementStub.h"
+#include "Placement/GridPlacement.h"
+#include "Components/BuildModeComponent.h"
+#include "Tilemap/TileGrid.h"
 
 // The placement contract (#4), exercised through the stub implementation.
 
@@ -87,6 +90,54 @@ bool FPlacementContractTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Removing it again does nothing"), Placement->Remove(Pen));
 
 	Stub->Destroy();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridPlacementTest, "AnimalFarm.Placement.TileGrid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridPlacementTest::RunTest(const FString& Parameters)
+{
+	using namespace PlacementTests;
+	FWorldScope Scope;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATileGrid* Grid = Scope.World->SpawnActor<ATileGrid>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	AGridPlacement* Placement = Scope.World->SpawnActor<AGridPlacement>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid) || !TestNotNull(TEXT("The placement spawns"), Placement)) return false;
+	Placement->Grid = Grid;
+	for (int32 X = 0; X < 4; ++X)
+	{
+		for (int32 Y = 0; Y < 4; ++Y) Grid->PlaceTile(FIntPoint(X, Y), PlaceholderTile);
+	}
+	Grid->PlaceTile(FIntPoint(4, 0), OvergrownTile);
+
+	FBuildOption Farmland;
+	Farmland.ID = TEXT("Farmland");
+	Farmland.bIsPlot = true;
+	FText Reason;
+	TestTrue(TEXT("Cleared tiles take a plot"), Placement->CanPlace(Farmland, FIntPoint(0, 0), FIntPoint(2, 2), Reason));
+	TestFalse(TEXT("Overgrown tiles don't"), Placement->CanPlace(Farmland, FIntPoint(3, 0), FIntPoint(2, 1), Reason));
+	TestFalse(TEXT("Nor tiles off the farm"), Placement->CanPlace(Farmland, FIntPoint(3, 3), FIntPoint(2, 2), Reason));
+	TestEqual(TEXT("Overgrown reads as overgrown"), (uint8)Placement->GetTileState(FIntPoint(4, 0)), (uint8)EFarmTileState::Overgrown);
+
+	TestNotNull(TEXT("Farmland is placed"), Placement->Place(Farmland, FIntPoint(0, 0), FIntPoint(2, 2)));
+	TestEqual(TEXT("Its tiles become field"), (uint8)Grid->GetTile(FIntPoint(1, 1))->Type, (uint8)FieldTile);
+	TestFalse(TEXT("Nothing else fits on it"), Placement->CanPlace(Farmland, FIntPoint(1, 1), FIntPoint(1, 1), Reason));
+
+	FBuildOption Pen;
+	Pen.ID = TEXT("AnimalPen");
+	Pen.bIsPlot = true;
+	AAnimalPen* Placed = Cast<AAnimalPen>(Placement->Place(Pen, FIntPoint(2, 0), FIntPoint(2, 2)));
+	TestNotNull(TEXT("A pen spawns on cleared tiles"), Placed);
+	TestEqual(TEXT("Its tiles become pasture"), (uint8)Grid->GetTile(FIntPoint(3, 1))->Type, (uint8)PastureTile);
+	TestEqual(TEXT("The pen occupies them"), Placement->GetOccupant(FIntPoint(3, 1)), (AActor*)Placed);
+
+	FBuildOption Trough;
+	Trough.ID = TEXT("FeedTroughBlueprint");
+	TestFalse(TEXT("Buildings with no model yet are refused"), Placement->CanPlace(Trough, FIntPoint(0, 2), FIntPoint(1, 1), Reason));
+	TestTrue(TEXT("Removing frees the tiles"), Placement->Remove(Placed));
+	TestEqual(TEXT("Back to cleared"), (uint8)Grid->GetTile(FIntPoint(3, 1))->Type, (uint8)PlaceholderTile);
 	return true;
 }
 

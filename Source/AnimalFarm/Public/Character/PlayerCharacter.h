@@ -13,6 +13,7 @@ class UStaticMeshComponent;
 class UPrimitiveComponent;
 
 class UBuildModeComponent;
+struct FBuildOption;
 class UCurrencyComponent;
 class UFarmMenuSubsystem;
 class UFarmProgressComponent;
@@ -154,6 +155,11 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
 	TObjectPtr<UStaticMeshComponent> PlotEndMarker;
+
+	// Footprint of the plot or building being placed in build mode: green where it fits,
+	// red where it doesn't.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
+	TObjectPtr<UStaticMeshComponent> BuildPreview;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction|Materials")
 	TObjectPtr<UMaterialInterface> TargetMaterial;
@@ -321,6 +327,18 @@ private:
 	void UpdatePlotMarkers();
 	
 	void FinishPlotIfComplete();
+
+	// Build mode: keeps the preview in front of the player and tells build mode whether it fits.
+	void UpdateBuildPreview();
+	UFUNCTION()
+	void OnBuildConfirmed(const FBuildOption& Option, FIntPoint Size);
+	FIntPoint BuildOrigin = FIntPoint::NoneValue;
+	FIntPoint BuildPreviewSize = FIntPoint::ZeroValue;
+	FName BuildPreviewOption;
+	int8 BuildPreviewValid = -1;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> BuildPreviewMaterial;
 	
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	bool ClearFacingTile();
