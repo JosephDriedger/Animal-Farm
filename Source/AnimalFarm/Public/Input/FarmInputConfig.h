@@ -28,7 +28,8 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Zoom;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Interact;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> UseTool;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> PlaceTile;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> PlotStart;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> PlotEnd;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Inventory;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> DropItem;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BuildMode;

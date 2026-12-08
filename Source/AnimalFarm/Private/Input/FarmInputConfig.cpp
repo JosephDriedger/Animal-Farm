@@ -85,9 +85,11 @@ UFarmInputConfig* UFarmInputConfig::Create(UObject* Outer)
 	Config->MapButton(Config->UseTool, { EKeys::LeftMouseButton, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Left,
 		EKeys::Gamepad_RightTrigger });
 
-	// Puts a tile back in front of the player. Kept from the tile-grid test controls.
-	Config->PlaceTile = Config->MakeAction(TEXT("IA_FarmPlaceTile"), false, false);
-	Config->MapButton(Config->PlaceTile, { EKeys::RightMouseButton, EKeys::Gamepad_LeftTrigger });
+	// Mark the two corners of a new field plot on the tile in front.
+	Config->PlotStart = Config->MakeAction(TEXT("IA_FarmPlotStart"), false, false);
+	Config->MapButton(Config->PlotStart, { EKeys::H, EKeys::Gamepad_DPad_Left });
+	Config->PlotEnd = Config->MakeAction(TEXT("IA_FarmPlotEnd"), false, false);
+	Config->MapButton(Config->PlotEnd, { EKeys::J, EKeys::Gamepad_DPad_Right });
 
 	Config->Inventory = Config->MakeAction(TEXT("IA_FarmInventory"), false, false);
 	Config->MapButton(Config->Inventory, { EKeys::I, EKeys::Tab, EKeys::Gamepad_FaceButton_Top });
@@ -118,5 +120,5 @@ TArray<FKey> UFarmInputConfig::KeysFor(const UInputAction* Action) const
 
 TArray<UInputAction*> UFarmInputConfig::ButtonActions() const
 {
-	return { Interact, UseTool, PlaceTile, Inventory, DropItem, BuildMode, Pause };
+	return { Interact, UseTool, PlotStart, PlotEnd, Inventory, DropItem, BuildMode, Pause };
 }

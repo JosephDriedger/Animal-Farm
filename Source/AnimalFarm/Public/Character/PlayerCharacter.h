@@ -22,6 +22,7 @@ class UShopComponent;
 class UStorageComponent;
 class UUserWidget;
 class UItemDataAsset;
+class UItemCatalog;
 struct FInputActionValue;
 struct FAnchors;
 class UInputAction;
@@ -118,11 +119,10 @@ public:
 	// Land cleared and money earned, which unlock building blueprints in the shop (#50).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UFarmProgressComponent> ProgressComponent;
-	
-	UPROPERTY(EditAnywhere, Category="Input Actions")
-	TObjectPtr<UInputAction> PlacePlotStart;
-	UPROPERTY(EditAnywhere, Category="Input Actions")
-	TObjectPtr<UInputAction> PlacePlotEnd;
+
+	// Where harvested crops come from: the crop item for a plant is looked up here by ID.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Items")
+	TObjectPtr<UItemCatalog> ItemCatalog;
 
 protected:
 	
@@ -273,9 +273,6 @@ protected:
 
 	void OnUseTool();
 
-	// Right click: puts a tile back in front of the player.
-	void PlaceTile();
-
 	UPROPERTY(BlueprintReadOnly, Category = "Grid")
 	TObjectPtr<ATileGrid> Grid;
 	
@@ -319,6 +316,9 @@ private:
 	
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	bool ClearFacingTile();
+
+	// Plants, waters or harvests the crop tile in front of the player.
+	bool UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsset* Item);
 
 	// The inventory or storage panel currently on screen, if any.
 	UPROPERTY(Transient)
