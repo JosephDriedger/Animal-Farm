@@ -1,0 +1,6 @@
+LowPoly Crops Pack (Nature Crops Pack - Jan 2020) by Quaternius
+Source: https://opengameart.org/content/lowpoly-crops-pack
+License: CC0 1.0 (as listed on the OpenGameArt page; the download has no license file)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Only the wheat, carrot and beet models used by the game are kept here.
