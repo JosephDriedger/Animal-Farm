@@ -14,6 +14,10 @@
 #include "Interactable/FarmHarvestable.h"
 #include "NPC/Farmhand.h"
 #include "NPC/FarmhandWorkstation.h"
+#include "NPC/FarmhandAnimInstance.h"
+#include "Core/FarmNavigationSubsystem.h"
+#include "NavigationSystem.h"
+#include "VFX/FarmEffectsSubsystem.h"
 #include "Tests/AutomationCommon.h"
 #include "Tests/AutomationEditorCommon.h"
 
@@ -30,6 +34,8 @@ namespace FarmhandPlayTests
 		FVector Start = FVector::ZeroVector;
 		float Walked = 0.0f;
 		float Closest = TNumericLimits<float>::Max();
+		bool bFollowedPath = false;
+		float MaxWalkWeight = 0.0f;
 		double StartTime = 0.0;
 		bool bSetUp = false;
 	};
@@ -116,6 +122,11 @@ bool FWatchFarmhandCommand::Update()
 	}
 	Run->Walked = FMath::Max(Run->Walked, FVector::Dist2D(Run->Start, Hand->GetActorLocation()));
 	Run->Closest = FMath::Min(Run->Closest, FVector::Dist2D(Sheep->GetActorLocation(), Hand->GetActorLocation()));
+	Run->bFollowedPath |= Hand->IsFollowingPath();
+	if (const UFarmhandAnimInstance* Anim = Cast<UFarmhandAnimInstance>(Hand->GetMesh()->GetAnimInstance()))
+	{
+		Run->MaxWalkWeight = FMath::Max(Run->MaxWalkWeight, Anim->GetWalkWeight());
+	}
 	const bool bDelivered = Sheep->ProductItem && Station->Storage->GetQuantity(Sheep->ProductItem) > 0;
 	const double Elapsed = FPlatformTime::Seconds() - Run->StartTime;
 	if (!bDelivered && Elapsed < 30.0) return false;
@@ -130,6 +141,18 @@ bool FWatchFarmhandCommand::Update()
 	Test->TestTrue(FString::Printf(TEXT("The farmhand walks (%s)"), *Trip), Run->Walked > 100.0f);
 	Test->TestTrue(FString::Printf(TEXT("They reach the sheep (%s)"), *Trip), Run->Closest <= Hand->HarvestReach + 20.0f);
 	Test->TestTrue(FString::Printf(TEXT("The wool ends up in the workstation (%s)"), *Trip), bDelivered);
+
+	// The farm gets a navmesh at runtime, and the farmhand walks along it.
+	const UFarmNavigationSubsystem* Navigation = Hand->GetWorld()->GetSubsystem<UFarmNavigationSubsystem>();
+	Test->TestTrue(TEXT("A navmesh bounds volume covers the farm"), Navigation && Navigation->GetSpawnedBounds());
+	Test->TestNotNull(TEXT("The navigation system built navmesh data"),
+		FNavigationSystem::GetCurrent<UNavigationSystemV1>(Hand->GetWorld()) ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(Hand->GetWorld())->GetDefaultNavDataInstance() : nullptr);
+	Test->TestTrue(TEXT("The farmhand followed a navmesh path"), Run->bFollowedPath);
+	Test->TestTrue(FString::Printf(TEXT("The farmhand's walk animation played (weight %.2f)"), Run->MaxWalkWeight), Run->MaxWalkWeight > 0.9f);
+
+	// Harvesting the wool played the harvest effect.
+	const UFarmEffectsSubsystem* Effects = Hand->GetWorld()->GetSubsystem<UFarmEffectsSubsystem>();
+	Test->TestTrue(TEXT("The harvest effect played"), Effects && Effects->GetPlayCount(EFarmEffect::Harvest) > 0);
 	Test->TestFalse(TEXT("The sheep's wool was taken"), Sheep->HasProductReady());
 	const UNeedIndicatorComponent* Badge = Sheep->FindComponentByClass<UNeedIndicatorComponent>();
 	Test->TestTrue(TEXT("Its badge goes back to its needs"), Badge && !Badge->IsProductReady());

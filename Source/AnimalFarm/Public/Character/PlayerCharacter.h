@@ -342,6 +342,8 @@ private:
 	
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	bool ClearFacingTile();
+	// Ground under the tile in front, where tile effects play.
+	FVector FacingTileLocation() const;
 
 	// Leaves a little wood or stone where overgrown ground was cleared.
 	void DropClearedMaterial(FIntPoint Cell);

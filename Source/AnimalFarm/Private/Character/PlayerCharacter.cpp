@@ -46,6 +46,7 @@
 #include "UI/InventoryWidget.h"
 #include "UI/ShopWidget.h"
 #include "UI/StorageWidget.h"
+#include "VFX/FarmEffectsSubsystem.h"
 
 
 // Sets default values
@@ -631,6 +632,33 @@ bool APlayerCharacter::UseTool()
 	return false;
 }
 
+namespace PlayerEffects
+{
+	// The particle effect a successful tool action plays, if any.
+	bool EffectFor(EFarmToolAction Action, EFarmEffect& OutEffect)
+	{
+		switch (Action)
+		{
+		case EFarmToolAction::Clear: OutEffect = EFarmEffect::ClearTile; return true;
+		case EFarmToolAction::Plant: OutEffect = EFarmEffect::Plant; return true;
+		case EFarmToolAction::Water: OutEffect = EFarmEffect::Water; return true;
+		case EFarmToolAction::Harvest: OutEffect = EFarmEffect::Harvest; return true;
+		case EFarmToolAction::Feed: OutEffect = EFarmEffect::Feed; return true;
+		default: return false;
+		}
+	}
+}
+
+FVector APlayerCharacter::FacingTileLocation() const
+{
+	if (!Grid) return GetActorLocation();
+	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
+	const FIntPoint Cell(Column.X, Column.Y);
+	FVector Location = Grid->GridToWorldPosition(Cell);
+	Location.Z = Grid->GetSurfaceHeight(Cell);
+	return Location;
+}
+
 bool APlayerCharacter::ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, AActor* Target)
 {
 	if (Action == EFarmToolAction::None) return false;
@@ -688,6 +716,12 @@ bool APlayerCharacter::ApplyTool(EFarmToolAction Action, UItemDataAsset* Item, A
 	default: break;
 	}
 	UFarmAudioSubsystem::PlayAtLocation(this, Sound, Target ? Target->GetActorLocation() : GetActorLocation());
+	EFarmEffect Effect;
+	if (PlayerEffects::EffectFor(Action, Effect))
+	{
+		// Tiles have no actor of their own: the effect goes on the tile in front.
+		UFarmEffectsSubsystem::PlayAtLocation(this, Effect, Target ? Target->GetActorLocation() : FacingTileLocation());
+	}
 	if (const TObjectPtr<UAnimSequenceBase>* Animation = ActionAnimations.Find(Action)) PlayActionAnimation(*Animation);
 	return true;
 }
