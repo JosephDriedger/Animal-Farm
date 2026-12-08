@@ -20,8 +20,11 @@ public:
 	AShopStall();
 	virtual void Interact(AActor* Interactor, UPrimitiveComponent* HitComponent) override;
 
+	// A market stand built from the Stylized Farm Objects pack: stacked crates for the counter,
+	// a plank top, four posts and a plank roof, with harvested crops on show. The actor's
+	// origin is the middle of the counter, BaseHeight above the ground.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> Mesh;
+	TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UShopComponent> Shop;
@@ -30,4 +33,7 @@ public:
 	// the player and their shop opens (#18). Unset: the counter opens its own shop.
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Shop")
 	TObjectPtr<AShopkeeper> Shopkeeper;
+
+	// How far the stall's origin sits above the ground, so it stands where the old 1 m cube did.
+	static constexpr float BaseHeight = 50.0f;
 };

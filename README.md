@@ -53,9 +53,10 @@ Status: active | handed back (link merged PR or replacement handoff)
 
 ## Credits
 
-- "Stylized farm objects (mobile game-ready)" by LOLIPOP, from [Fab](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Used for the animal pen fences and the farmhand workstation.
+- "Stylized farm objects (mobile game-ready)" by LOLIPOP, from [Fab](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Used for the animal pen fences, the farmhand workstation and the shop stall.
 - "Animated Farmer - 3D LOW POLY Cubic" by Ursa.Animation, from [Fab](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (Fab Standard License). Used for the player, the shopkeeper and the farmhands.
 - Sheep and farming animations by [Quaternius](https://quaternius.com) (CC0).
+- "LowPoly Crops Pack" (Nature Crops Pack) by Quaternius, from [OpenGameArt](https://opengameart.org/content/lowpoly-crops-pack) (CC0). Used for the growing crops and the produce on the shop stall.
 - Interface panels, buttons and ribbons from "UI Pack - Adventure" by [Kenney](https://kenney.nl/assets/ui-pack-adventure) (CC0).
 - [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka) by the Fredoka Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 
