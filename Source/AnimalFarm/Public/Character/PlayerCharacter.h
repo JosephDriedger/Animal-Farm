@@ -54,6 +54,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void DropHeldItem();
 
+	// Hotbar keys: hold the item in slot Index (0-based), or step to the next or previous filled slot.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void SelectHotbarSlot(int32 Index);
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void HotbarNext();
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void HotbarPrevious();
+
 	// Tile/tool handlers validate their action, then consume a held unit only on success.
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnHeldItemUseRequested OnHeldItemUseRequested;
@@ -316,6 +324,10 @@ private:
 	
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	bool ClearFacingTile();
+
+	// Leaves a little wood or stone where overgrown ground was cleared.
+	void DropClearedMaterial(FIntPoint Cell);
+	int32 ClearedDropCount = 0;
 
 	// Plants, waters or harvests the crop tile in front of the player.
 	bool UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsset* Item);

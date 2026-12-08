@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Tilemap/TileGrid.h"
 #include "FirstDayGuideComponent.generated.h"
 
 class UGuidePromptWidget;
@@ -89,6 +90,11 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGuidePromptWidget> PromptWidget;
+
+	UFUNCTION()
+	void OnCropStageChanged(FIntPoint GridPosition, EPlantType Plant, int32 Stage);
+
+	bool OwnerHasSeeds() const;
 
 	UFUNCTION()
 	void OnBuildConfirmed(const struct FBuildOption& Option, FIntPoint Size);

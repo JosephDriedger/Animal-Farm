@@ -104,6 +104,20 @@ UFarmInputConfig* UFarmInputConfig::Create(UObject* Outer)
 	Config->Pause = Config->MakeAction(TEXT("IA_FarmPause"), false, false);
 	Config->MapButton(Config->Pause, { EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right });
 
+	// Hotbar: step through the filled slots, or pick one with the number keys.
+	Config->HotbarNext = Config->MakeAction(TEXT("IA_FarmHotbarNext"), false, false);
+	Config->MapButton(Config->HotbarNext, { EKeys::R, EKeys::Gamepad_RightShoulder });
+	Config->HotbarPrevious = Config->MakeAction(TEXT("IA_FarmHotbarPrevious"), false, false);
+	Config->MapButton(Config->HotbarPrevious, { EKeys::Q, EKeys::Gamepad_LeftShoulder });
+	const FKey NumberKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six,
+		EKeys::Seven, EKeys::Eight };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(NumberKeys); ++Index)
+	{
+		UInputAction* Action = Config->MakeAction(*FString::Printf(TEXT("IA_FarmHotbar%d"), Index + 1), false, false);
+		Config->MapButton(Action, { NumberKeys[Index] });
+		Config->HotbarSlots.Add(Action);
+	}
+
 	return Config;
 }
 
@@ -120,5 +134,5 @@ TArray<FKey> UFarmInputConfig::KeysFor(const UInputAction* Action) const
 
 TArray<UInputAction*> UFarmInputConfig::ButtonActions() const
 {
-	return { Interact, UseTool, PlotStart, PlotEnd, Inventory, DropItem, BuildMode, Pause };
+	return { Interact, UseTool, PlotStart, PlotEnd, Inventory, DropItem, BuildMode, Pause, HotbarNext, HotbarPrevious };
 }

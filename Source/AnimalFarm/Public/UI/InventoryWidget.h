@@ -18,7 +18,8 @@ class ANIMALFARM_API UInventorySlotButton : public UButton
 
 public:
 	// With a TransferTarget, clicking moves the stack (Shift: one unit) instead of holding it.
-	void Setup(UInventoryComponent* InInventory, int32 InIndex, UInventoryComponent* InTransferTarget = nullptr);
+	void Setup(UInventoryComponent* InInventory, int32 InIndex, UInventoryComponent* InTransferTarget = nullptr,
+		const FVector2D& SlotSize = FVector2D(124.0f, 104.0f));
 	void Refresh();
 
 private:
@@ -35,6 +36,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UImage> Icon;
 	int32 Index = INDEX_NONE;
+	// Longest name shown before it is shortened, from the slot width.
+	int32 MaxNameLength = 12;
 
 	UFUNCTION()
 	void Select();

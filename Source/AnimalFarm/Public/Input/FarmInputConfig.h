@@ -34,7 +34,11 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> DropItem;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BuildMode;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Pause;
-	
+	UPROPERTY(Transient) TObjectPtr<UInputAction> HotbarNext;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> HotbarPrevious;
+	// Keys 1 to 8, one action per hotbar slot. Keyboard only: a gamepad steps with the shoulders.
+	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> HotbarSlots;
+
 
 	// Above the editor-made contexts the controller adds at 0, so where both map a key
 	// (WASD, E, the mouse buttons) these bindings win.

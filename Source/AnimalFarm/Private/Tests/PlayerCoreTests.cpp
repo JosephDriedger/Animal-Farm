@@ -81,9 +81,16 @@ bool FFarmInputBindingsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("W moves"), Config->KeysFor(Config->Move).Contains(EKeys::W));
 	TestTrue(TEXT("The left stick moves"), Config->KeysFor(Config->Move).Contains(EKeys::Gamepad_Left2D));
 
+	// The hotbar: 1 to 8 pick a slot, Q/R and the shoulders step through it.
+	TestEqual(TEXT("One key per hotbar slot"), Config->HotbarSlots.Num(), UInventoryComponent::HotbarSize);
+	if (Config->HotbarSlots.Num() > 0) TestTrue(TEXT("1 picks the first slot"), Config->KeysFor(Config->HotbarSlots[0]).Contains(EKeys::One));
+	TestTrue(TEXT("The right shoulder steps on"), Config->KeysFor(Config->HotbarNext).Contains(EKeys::Gamepad_RightShoulder));
+
 	// No key may fire two different buttons.
 	TMap<FKey, const UInputAction*> Owner;
-	for (const UInputAction* Action : Config->ButtonActions())
+	TArray<UInputAction*> AllButtons = Config->ButtonActions();
+	for (UInputAction* Slot : Config->HotbarSlots) AllButtons.Add(Slot);
+	for (const UInputAction* Action : AllButtons)
 	{
 		for (const FKey& Key : Config->KeysFor(Action))
 		{
