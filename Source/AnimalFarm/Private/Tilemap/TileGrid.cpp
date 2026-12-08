@@ -5,7 +5,10 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/CropGrowthData.h"
+#include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 
 
 ATileGrid::ATileGrid()
@@ -14,6 +17,11 @@ ATileGrid::ATileGrid()
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> DefaultGrowth(TEXT("/Game/_Main/Data/DT_CropGrowth.DT_CropGrowth"));
+	if (DefaultGrowth.Succeeded()) CropGrowthTable = DefaultGrowth.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DefaultCrop(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	if (DefaultCrop.Succeeded()) CropPlaceholderMesh = DefaultCrop.Object;
 }
 
 void ATileGrid::RefreshAllTiles()
@@ -32,6 +40,11 @@ void ATileGrid::Clear()
 		if (Pair.Value) Pair.Value->DestroyComponent();
 	}
 	TileMeshes.Empty();
+	for (const TPair<FIntPoint, TObjectPtr<UStaticMeshComponent>>& Pair : CropMeshes)
+	{
+		if (Pair.Value) Pair.Value->DestroyComponent();
+	}
+	CropMeshes.Empty();
 	Plots.Empty();
 	Tiles.Empty();
 	UpdateAccumulator = 0.0f;
@@ -128,6 +141,7 @@ void ATileGrid::LoadTileGrid(FTileGridSaveData TileGridSaveData)
 		if (FTileData* NewTile = PlaceTile(Tile.Key, Tile.Value.Type))
 		{
 			*NewTile = Tile.Value;
+			RefreshCropVisual(Tile.Key);
 		}
 	}
 
@@ -323,16 +337,25 @@ bool ATileGrid::PlantAt(const FIntPoint Position, const EPlantType Plant)
 	Tile->PlantType = Plant;
 	Tile->Growth = 0.0f;
 	Tile->bWatered = false;
+	Tile->WaterRemaining = 0.0f;
+	Tile->WaterReceived = 0.0f;
+	RefreshCropVisual(Position);
 	return true;
 }
 
 bool ATileGrid::WaterAt(const FIntPoint Position)
 {
 	FTileData* Tile = GetTile(Position);
-	if (!Tile || Tile->Type != FieldTile || Tile->PlantType == NoPlant)
+	// A ripe crop has nothing left to grow, so it takes no water.
+	if (!Tile || Tile->Type != FieldTile || Tile->PlantType == NoPlant || Tile->Growth >= 1.0f)
 	{
 		return false;
 	}
+	const FCropGrowthRow* Row = FindCropGrowth(Tile->PlantType);
+	const float Seconds = Row ? FMath::Max(Row->WaterSeconds, 0.1f) : 60.0f;
+	// Watering tops the crop up rather than stacking, so it cannot be soaked for days at once.
+	Tile->WaterReceived += Seconds - Tile->WaterRemaining;
+	Tile->WaterRemaining = Seconds;
 	Tile->bWatered = true;
 	return true;
 }
@@ -349,6 +372,9 @@ EPlantType ATileGrid::HarvestAt(const FIntPoint Position)
 	Tile->PlantType = NoPlant;
 	Tile->Growth = 0.0f;
 	Tile->bWatered = false;
+	Tile->WaterRemaining = 0.0f;
+	Tile->WaterReceived = 0.0f;
+	RefreshCropVisual(Position);
 
 	OnPlantHarvested.Broadcast(Position, Harvested);
 	return Harvested;
@@ -366,14 +392,65 @@ bool ATileGrid::ClearAt(const FIntPoint Position)
 	return false;
 }
 
+const FCropGrowthRow* ATileGrid::FindCropGrowth(const EPlantType Plant) const
+{
+	if (!CropGrowthTable || Plant == NoPlant) return nullptr;
+	const FName RowName(*StaticEnum<EPlantType>()->GetNameStringByValue(static_cast<int64>(Plant)));
+	return CropGrowthTable->FindRow<FCropGrowthRow>(RowName, TEXT("ATileGrid::FindCropGrowth"), false);
+}
+
+int32 ATileGrid::GetCropStage(const FIntPoint Position) const
+{
+	const FTileData* Tile = GetTile(Position);
+	if (!Tile || Tile->PlantType == NoPlant) return -1;
+	if (const FCropGrowthRow* Row = FindCropGrowth(Tile->PlantType)) return Row->StageAt(Tile->Growth);
+	return Tile->Growth >= 1.0f ? 1 : 0;
+}
+
+bool ATileGrid::IsCropRipe(const FIntPoint Position) const
+{
+	const FTileData* Tile = GetTile(Position);
+	return Tile && Tile->PlantType != NoPlant && Tile->Growth >= 1.0f;
+}
+
 void ATileGrid::UpdateTiles(const float DeltaTime)
 {
-	// TODO
+	if (DeltaTime <= 0.0f || GrowthSpeed <= 0.0f) return;
+	for (const TPair<FIntPoint, TSharedPtr<FTileData>>& Pair : Tiles)
+	{
+		if (Pair.Value.IsValid() && Pair.Value->PlantType != NoPlant)
+		{
+			UpdateTile(Pair.Key, *Pair.Value, DeltaTime);
+		}
+	}
 }
 
 void ATileGrid::UpdateTile(const FIntPoint Position, FTileData& Tile, const float DeltaTime)
 {
-	//TODO
+	if (Tile.Growth >= 1.0f) return;
+	const FCropGrowthRow* Row = FindCropGrowth(Tile.PlantType);
+	const float Total = Row ? Row->TotalSeconds() : 0.0f;
+	// A crop with no growth data, or one that has dried out, just waits. Nothing dies.
+	if (!Row || Total <= 0.0f || Tile.WaterRemaining <= 0.0f)
+	{
+		Tile.bWatered = false;
+		return;
+	}
+
+	const int32 StageBefore = Row->StageAt(Tile.Growth);
+	const float Grown = FMath::Min(DeltaTime * GrowthSpeed, Tile.WaterRemaining);
+	Tile.WaterRemaining = FMath::Max(Tile.WaterRemaining - Grown, 0.0f);
+	Tile.bWatered = Tile.WaterRemaining > 0.0f;
+	Tile.Growth = FMath::Min(Tile.Growth + Grown / Total, 1.0f);
+	// Snap to ripe so float error cannot leave a crop a hair short of harvestable.
+	if (Tile.Growth > 1.0f - KINDA_SMALL_NUMBER) Tile.Growth = 1.0f;
+
+	const int32 StageAfter = Row->StageAt(Tile.Growth);
+	if (StageAfter != StageBefore)
+	{
+		RefreshCropVisual(Position);
+		OnCropStageChanged.Broadcast(Position, Tile.PlantType, StageAfter);
+	}
 }
 
 FIntPoint ATileGrid::WorldPositionToGrid(const FVector Position) const
@@ -439,6 +516,7 @@ void ATileGrid::RefreshTileVisual(const FIntPoint Position)
 			(*Existing)->DestroyComponent();
 			TileMeshes.Remove(Position);
 		}
+		RefreshCropVisual(Position);
 		return;
 	}
 
@@ -464,4 +542,73 @@ void ATileGrid::RefreshTileVisual(const FIntPoint Position)
 			Comp->SetMaterial(0, Mat);
 		}
 	}
+
+	RefreshCropVisual(Position);
+}
+
+void ATileGrid::RefreshCropVisual(const FIntPoint Position)
+{
+	const FTileData* Tile = GetTile(Position);
+	TObjectPtr<UStaticMeshComponent>* Existing = CropMeshes.Find(Position);
+
+	if (!Tile || Tile->PlantType == NoPlant)
+	{
+		if (Existing)
+		{
+			if (*Existing) (*Existing)->DestroyComponent();
+			CropMeshes.Remove(Position);
+		}
+		return;
+	}
+
+	const FCropGrowthRow* Row = FindCropGrowth(Tile->PlantType);
+	const int32 Stage = GetCropStage(Position);
+	const int32 StageCount = Row ? Row->StageSeconds.Num() : 1;
+
+	// The table's mesh for this stage if it has one, else the placeholder grown to size.
+	UStaticMesh* Mesh = nullptr;
+	bool bPlaceholder = false;
+	if (Row && Row->StageMeshes.IsValidIndex(Stage) && !Row->StageMeshes[Stage].IsNull())
+	{
+		Mesh = Row->StageMeshes[Stage].LoadSynchronous();
+	}
+	if (!Mesh)
+	{
+		Mesh = CropPlaceholderMesh;
+		bPlaceholder = true;
+	}
+
+	UStaticMeshComponent* Comp = Existing ? Existing->Get() : nullptr;
+	if (!Comp)
+	{
+		Comp = NewObject<UStaticMeshComponent>(this);
+		Comp->SetupAttachment(Root);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetGenerateOverlapEvents(false);
+		Comp->RegisterComponent();
+		CropMeshes.Add(Position, Comp);
+	}
+	Comp->SetStaticMesh(Mesh);
+
+	// Sit on top of the tile's mesh, or on the grid plane when the tile has none.
+	float GroundZ = 0.0f;
+	if (const TObjectPtr<UStaticMeshComponent>* TileComp = TileMeshes.Find(Position))
+	{
+		if (*TileComp && (*TileComp)->GetStaticMesh())
+		{
+			GroundZ = GetActorTransform().InverseTransformPosition((*TileComp)->Bounds.GetBox().Max).Z;
+		}
+	}
+
+	FVector Scale(CellSize / 100.0f);
+	if (bPlaceholder)
+	{
+		// From a quarter of the cell at planting to most of it when ripe.
+		const float Fraction = static_cast<float>(FMath::Max(Stage, 0) + 1) / static_cast<float>(StageCount + 1);
+		Scale = FVector(0.5f * Fraction, 0.5f * Fraction, 0.8f * Fraction) * (CellSize / 100.0f);
+	}
+	Comp->SetRelativeScale3D(Scale);
+	// Basic shapes are 100 units tall around their middle; lift them so the base sits on the ground.
+	const float Lift = bPlaceholder ? 50.0f * Scale.Z : 0.0f;
+	Comp->SetRelativeLocation(FVector((Position.X + 0.5f) * CellSize, (Position.Y + 0.5f) * CellSize, GroundZ + Lift));
 }

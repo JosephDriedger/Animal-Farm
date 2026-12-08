@@ -35,6 +35,14 @@ struct FTileData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool bWatered = false;
+
+	// Seconds of water left from the last watering. Growth only advances while this lasts.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float WaterRemaining = 0.0f;
+
+	// Total seconds of water this crop has been given since it was planted.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float WaterReceived = 0.0f;
 };
 
 USTRUCT(BlueprintType)
@@ -72,6 +80,11 @@ struct FTileGridSaveData
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlantHarvested, FIntPoint, GridPosition, EPlantType, Plant);
+// Stage counts finished growth stages; it equals the row's stage count when the crop is ripe.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCropStageChanged, FIntPoint, GridPosition, EPlantType, Plant, int32, Stage);
+
+struct FCropGrowthRow;
+class UDataTable;
 
 UCLASS()
 class ANIMALFARM_API ATileGrid : public AActor, public IFarmToolTarget
@@ -111,6 +124,31 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category="Update")
 	FOnPlantHarvested OnPlantHarvested;
+
+	UPROPERTY(BlueprintAssignable, Category="Growth")
+	FOnCropStageChanged OnCropStageChanged;
+
+	// Growth rules per crop (FCropGrowthRow), one row per EPlantType name. Defaults to DT_CropGrowth.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Growth")
+	TObjectPtr<UDataTable> CropGrowthTable;
+
+	// Game seconds per real second for growth and water use. The day/night cycle (#37) can drive this.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Growth", meta=(ClampMin="0"))
+	float GrowthSpeed = 1.0f;
+
+	// Shown for a stage with no mesh in the growth table, scaled up as the crop grows.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Growth")
+	TObjectPtr<UStaticMesh> CropPlaceholderMesh;
+
+	// The growth row for a plant, or null if the table has none.
+	const FCropGrowthRow* FindCropGrowth(EPlantType Plant) const;
+
+	// Finished growth stages of the crop at Position, or -1 when nothing is planted there.
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Growth")
+	int32 GetCropStage(FIntPoint Position) const;
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Growth")
+	bool IsCropRipe(FIntPoint Position) const;
 	
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool PlaceTileAtWorld(FVector WorldPosition, ETileType Type = PlaceholderTile);
@@ -199,6 +237,9 @@ protected:
 	UPROPERTY()
 	TMap<FIntPoint, TObjectPtr<UStaticMeshComponent>> TileMeshes;
 
+	UPROPERTY()
+	TMap<FIntPoint, TObjectPtr<UStaticMeshComponent>> CropMeshes;
+
 private:
 	float UpdateAccumulator = 0.0f;
 
@@ -209,6 +250,7 @@ private:
 	static ETileType TileTypeForPlot(const EPlotType Type);
 	UStaticMesh* GetMeshForType(const ETileType Type) const;
 	void RefreshTileVisual(const FIntPoint Position);
+	void RefreshCropVisual(const FIntPoint Position);
 
 	void UpdateTile(const FIntPoint Position, FTileData& Tile, float DeltaTime);
 	void WaterAround(const FPlotData& Plot, int32 Radius);
