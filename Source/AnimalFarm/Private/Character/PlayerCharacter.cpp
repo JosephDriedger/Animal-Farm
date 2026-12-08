@@ -695,10 +695,15 @@ bool APlayerCharacter::ClearFacingTile()
 {
 	if (!Grid) return false;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
-	// Only overgrown land counts, so hoeing a field again adds no progress.
-	if (!Grid->ClearAt(FIntPoint(Column.X, Column.Y))) return false;
-	if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
-	return true;
+	const FIntPoint Cell(Column.X, Column.Y);
+	// Overgrown land clears, and only that counts toward progress.
+	if (Grid->ClearAt(Cell))
+	{
+		if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
+		return true;
+	}
+	// Cleared land tills into a one-tile field, ready for seeds.
+	return Grid->CreatePlot(Cell, Cell, Field) != nullptr;
 }
 
 bool APlayerCharacter::UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsset* Item)

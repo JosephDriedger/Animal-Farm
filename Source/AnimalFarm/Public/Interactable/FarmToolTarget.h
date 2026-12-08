@@ -12,7 +12,7 @@ UENUM(BlueprintType)
 enum class EFarmToolAction : uint8
 {
 	None,
-	// Hoe: clears overgrown land.
+	// Hoe: clears overgrown land, and tills cleared land into a field tile.
 	Clear,
 	// Watering can: waters a crop.
 	Water,

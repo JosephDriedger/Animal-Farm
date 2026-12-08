@@ -213,8 +213,12 @@ bool FFarmPlayerPawnTest::RunTest(const FString& Parameters)
 	Grid->PlaceTile(FIntPoint(1, 0), OvergrownTile);
 	const int32 ClearedBefore = Player->ProgressComponent->GetTilesCleared();
 	TestTrue(TEXT("Overgrown land clears"), Player->ApplyTool(EFarmToolAction::Clear, nullptr, nullptr));
-	TestFalse(TEXT("Cleared land does not clear again"), Player->ApplyTool(EFarmToolAction::Clear, nullptr, nullptr));
+	// The hoe tills cleared land into a field, which counts as no extra clearing.
+	TestTrue(TEXT("Cleared land tills"), Player->ApplyTool(EFarmToolAction::Clear, nullptr, nullptr));
+	TestTrue(TEXT("The tilled tile is a field"), Grid->GetTile(FIntPoint(1, 0))->Type == FieldTile);
+	TestFalse(TEXT("A field does not till again"), Player->ApplyTool(EFarmToolAction::Clear, nullptr, nullptr));
 	TestEqual(TEXT("Only one tile counted"), Player->ProgressComponent->GetTilesCleared(), ClearedBefore + 1);
+	Grid->RemovePlot(FIntPoint(1, 0));
 
 	// Seeds with nothing to plant in do nothing and are kept.
 	UItemDataAsset* Seeds = MakeItem(TEXT("WheatSeed"), EItemType::Seed);
