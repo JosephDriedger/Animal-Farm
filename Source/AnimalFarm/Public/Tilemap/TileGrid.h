@@ -136,6 +136,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Growth", meta=(ClampMin="0"))
 	float GrowthSpeed = 1.0f;
 
+	// The Farm.DemoGrowth console multiplier: growth only, water lasts as long as ever.
+	static float GetDemoGrowth();
+
 	// Shown for a stage with no mesh in the growth table, scaled up as the crop grows.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Growth")
 	TObjectPtr<UStaticMesh> CropPlaceholderMesh;
@@ -185,6 +188,11 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Grid")
 	FVector GridToWorldPosition(const FIntPoint Position) const;
+
+	// World height of the top of the tile at Position, or of the grid plane where there is none.
+	// Markers and crops sit on this.
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Grid")
+	float GetSurfaceHeight(FIntPoint Position) const;
 
 	FTileData* GetTile(const FIntPoint Position) const;
 	FTileData* PlaceTile(const FIntPoint Position, const ETileType Type);

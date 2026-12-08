@@ -8,8 +8,23 @@
 #include "Data/CropGrowthData.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "UObject/ConstructorHelpers.h"
 
+
+namespace
+{
+	// Demo speed-up: crops grow this many times faster, while a watering still lasts its real
+	// time, so one watering carries a crop to ripe. Type "Farm.DemoGrowth 10" in the console.
+	TAutoConsoleVariable<float> CVarDemoGrowth(
+		TEXT("Farm.DemoGrowth"), 1.0f,
+		TEXT("Multiplies crop growth without using water faster (1 = normal). For demos."));
+}
+
+float ATileGrid::GetDemoGrowth()
+{
+	return FMath::Max(CVarDemoGrowth.GetValueOnGameThread(), 0.0f);
+}
 
 ATileGrid::ATileGrid()
 {
@@ -438,8 +453,9 @@ void ATileGrid::UpdateTile(const FIntPoint Position, FTileData& Tile, const floa
 	}
 
 	const int32 StageBefore = Row->StageAt(Tile.Growth);
-	const float Grown = FMath::Min(DeltaTime * GrowthSpeed, Tile.WaterRemaining);
-	Tile.WaterRemaining = FMath::Max(Tile.WaterRemaining - Grown, 0.0f);
+	const float Watered = FMath::Min(DeltaTime * GrowthSpeed, Tile.WaterRemaining);
+	const float Grown = Watered * GetDemoGrowth();
+	Tile.WaterRemaining = FMath::Max(Tile.WaterRemaining - Watered, 0.0f);
 	Tile.bWatered = Tile.WaterRemaining > 0.0f;
 	Tile.Growth = FMath::Min(Tile.Growth + Grown / Total, 1.0f);
 	// Snap to ripe so float error cannot leave a crop a hair short of harvestable.
@@ -611,4 +627,13 @@ void ATileGrid::RefreshCropVisual(const FIntPoint Position)
 	// Basic shapes are 100 units tall around their middle; lift them so the base sits on the ground.
 	const float Lift = bPlaceholder ? 50.0f * Scale.Z : 0.0f;
 	Comp->SetRelativeLocation(FVector((Position.X + 0.5f) * CellSize, (Position.Y + 0.5f) * CellSize, GroundZ + Lift));
+}
+float ATileGrid::GetSurfaceHeight(const FIntPoint Position) const
+{
+	// The top of the tile's mesh, or the grid plane where there is no tile.
+	if (const TObjectPtr<UStaticMeshComponent>* TileComp = TileMeshes.Find(Position))
+	{
+		if (*TileComp && (*TileComp)->GetStaticMesh()) return (*TileComp)->Bounds.GetBox().Max.Z;
+	}
+	return GetActorLocation().Z;
 }

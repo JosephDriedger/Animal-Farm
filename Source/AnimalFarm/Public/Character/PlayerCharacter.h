@@ -325,6 +325,10 @@ private:
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	bool ClearFacingTile();
 
+	// Leaves a little wood or stone where overgrown ground was cleared.
+	void DropClearedMaterial(FIntPoint Cell);
+	int32 ClearedDropCount = 0;
+
 	// Plants, waters or harvests the crop tile in front of the player.
 	bool UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsset* Item);
 

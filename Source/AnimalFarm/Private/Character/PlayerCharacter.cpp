@@ -6,6 +6,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Character/FarmTargeting.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
@@ -34,6 +35,7 @@
 #include "Data/ItemDataAsset.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Interactable/Interactable.h"
+#include "Interactable/ItemPickup.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Tilemap/TileGrid.h"
@@ -189,7 +191,7 @@ bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)
 void APlayerCharacter::CreateField(FIntPoint Start, FIntPoint End)
 {
 	if (!Grid) return;
-	Grid->CreatePlot(Start, End, Field);
+	if (Grid->CreatePlot(Start, End, Field)) UFirstDayGuideComponent::Report(this, EGuideStep::PlacePlot);
 }
 
 // Called to bind functionality to input
@@ -276,9 +278,26 @@ void APlayerCharacter::BeginPlay()
 		GetWorldTimerManager().SetTimerForNextTick(this, &APlayerCharacter::ShowMainMenu);
 	}
 	
-	if (TargetMarker && TargetMaterial) TargetMarker->SetMaterial(0, TargetMaterial);
-	if (PlotStartMarker && PlotStartMaterial) PlotStartMarker->SetMaterial(0, PlotStartMaterial);
-	if (PlotEndMarker && PlotEndMaterial) PlotEndMarker->SetMaterial(0, PlotEndMaterial);
+	// Markers with no material set in the Blueprint get a bright colour, so they stand out
+	// from the grass instead of showing the plain grey default.
+	auto ApplyMarkerMaterial = [this](UStaticMeshComponent* Marker, UMaterialInterface* Material, const FLinearColor& Fallback)
+	{
+		if (!Marker) return;
+		if (Material)
+		{
+			Marker->SetMaterial(0, Material);
+			return;
+		}
+		UMaterialInterface* Basic = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		if (UMaterialInstanceDynamic* Tinted = Basic ? UMaterialInstanceDynamic::Create(Basic, this) : nullptr)
+		{
+			Tinted->SetVectorParameterValue(TEXT("Color"), Fallback);
+			Marker->SetMaterial(0, Tinted);
+		}
+	};
+	ApplyMarkerMaterial(TargetMarker, TargetMaterial, FLinearColor(1.0f, 0.85f, 0.1f));
+	ApplyMarkerMaterial(PlotStartMarker, PlotStartMaterial, FLinearColor(0.15f, 0.55f, 1.0f));
+	ApplyMarkerMaterial(PlotEndMarker, PlotEndMaterial, FLinearColor(1.0f, 0.35f, 0.15f));
 }
 
 void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -424,7 +443,10 @@ void APlayerCharacter::UpdateTargetMarker()
 		FVector Center, Extent;
 		Target->GetActorBounds(true, Center, Extent);
 		const float Size = FMath::Max(Extent.X, Extent.Y) * 2.0f * 1.2f / 100.0f;
-		TargetMarker->SetWorldLocationAndRotation(FVector(Center.X, Center.Y, Center.Z - Extent.Z + 2.0f),
+		// Under the target, but never down inside the ground tiles, where it would not show.
+		float Floor = Center.Z - Extent.Z;
+		if (Grid) Floor = FMath::Max(Floor, Grid->GetSurfaceHeight(Grid->WorldPositionToGrid(Center)));
+		TargetMarker->SetWorldLocationAndRotation(FVector(Center.X, Center.Y, Floor + 2.0f),
 			FRotator::ZeroRotator);
 		TargetMarker->SetWorldScale3D(FVector(Size, Size, 1.0f));
 		TargetMarker->SetVisibility(true);
@@ -438,8 +460,10 @@ void APlayerCharacter::UpdateTargetMarker()
 		// On top of the tile in front, or on the ground where one would go.
 		const bool bHasTile = FarmTargeting::TopTile(*Grid, Column, Cell);
 		if (!bHasTile) Cell = Column;
-		// GridToWorldPosition is already in world space.
-		const FVector World = Grid->GridToWorldPosition(FIntPoint(Cell.X, Cell.Y)) + FVector(0.0f, 0.0f, (bHasTile ? 0.1f : -0.5f) * Grid->CellSize + 2.0f);
+		// Just above the top of the tile (GridToWorldPosition is already in world space).
+		const FIntPoint Flat(Cell.X, Cell.Y);
+		FVector World = Grid->GridToWorldPosition(Flat);
+		World.Z = Grid->GetSurfaceHeight(Flat) + 2.0f;
 		const float Size = Grid->CellSize * 0.9f / 100.0f;
 		TargetMarker->SetWorldLocationAndRotation(World,
 			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
@@ -463,7 +487,9 @@ void APlayerCharacter::UpdatePlotMarkers()
 			return;
 		}
 		// The plane mesh is 100 units square.
-		const FVector World = Grid->GridToWorldPosition(Cell) + FVector(0.0f, 0.0f, 0.1f * Grid->CellSize + 4.0f);
+		// Just above the tile top, and above the target square so both show on the same tile.
+		FVector World = Grid->GridToWorldPosition(Cell);
+		World.Z = Grid->GetSurfaceHeight(Cell) + 4.0f;
 		const float Size = Grid->CellSize * 0.9f / 100.0f;
 		Marker->SetWorldLocationAndRotation(World,
 			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
@@ -724,10 +750,33 @@ bool APlayerCharacter::ClearFacingTile()
 	if (Grid->ClearAt(Cell))
 	{
 		if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
+		DropClearedMaterial(Cell);
+		UFirstDayGuideComponent::Report(this, EGuideStep::ClearTile);
 		return true;
 	}
 	// Cleared land tills into a one-tile field, ready for seeds.
-	return Grid->CreatePlot(Cell, Cell, Field) != nullptr;
+	if (Grid->CreatePlot(Cell, Cell, Field) == nullptr) return false;
+	UFirstDayGuideComponent::Report(this, EGuideStep::PlacePlot);
+	return true;
+}
+
+void APlayerCharacter::DropClearedMaterial(FIntPoint Cell)
+{
+	if (!Grid || !ItemCatalog || !GetWorld()) return;
+	// Alternate so both building materials turn up while clearing.
+	const FName ItemID = (ClearedDropCount++ % 2 == 0) ? FName(TEXT("Wood")) : FName(TEXT("Stone"));
+	UItemDataAsset* Material = ItemCatalog->FindItem(ItemID);
+	if (!Material) return;
+	FVector Location = Grid->GridToWorldPosition(Cell);
+	Location.Z = Grid->GetSurfaceHeight(Cell) + 30.0f;
+	const FTransform Transform(FRotator::ZeroRotator, Location);
+	AItemPickup* Pickup = GetWorld()->SpawnActorDeferred<AItemPickup>(AItemPickup::StaticClass(), Transform, nullptr, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Pickup) return;
+	Pickup->Item = Material;
+	Pickup->Quantity = 1;
+	Pickup->bCollectOnOverlap = true;
+	UGameplayStatics::FinishSpawningActor(Pickup, Transform);
 }
 
 bool APlayerCharacter::UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsset* Item)
@@ -741,10 +790,14 @@ bool APlayerCharacter::UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsse
 	case EFarmToolAction::Plant:
 	{
 		const EPlantType Plant = Item ? ATileGrid::PlantForSeed(Item->GetItemData().ItemID) : NoPlant;
-		return Plant != NoPlant && Grid->PlantAt(Cell, Plant);
+		if (Plant == NoPlant || !Grid->PlantAt(Cell, Plant)) return false;
+		UFirstDayGuideComponent::Report(this, EGuideStep::Plant);
+		return true;
 	}
 	case EFarmToolAction::Water:
-		return Grid->WaterAt(Cell);
+		if (!Grid->WaterAt(Cell)) return false;
+		UFirstDayGuideComponent::Report(this, EGuideStep::Water);
+		return true;
 	case EFarmToolAction::Harvest:
 	{
 		const FTileData* Tile = Grid->GetTile(Cell);
@@ -754,6 +807,8 @@ bool APlayerCharacter::UseToolOnFacingTile(EFarmToolAction Action, UItemDataAsse
 		if (!Crop || !InventoryComponent || InventoryComponent->GetAddableQuantity(Crop) < 1) return false;
 		if (Grid->HarvestAt(Cell) == NoPlant) return false;
 		InventoryComponent->AddItems(Crop, 1);
+		// Harvesting proves the crop grew, in case the ripening went unseen.
+		UFirstDayGuideComponent::Report(this, EGuideStep::WaitForGrowth);
 		return true;
 	}
 	default:

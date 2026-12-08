@@ -3,6 +3,11 @@
 #include "Misc/AutomationTest.h"
 #include "Components/FirstDayGuideComponent.h"
 #include "UI/GuidePromptWidget.h"
+#include "Components/InventoryComponent.h"
+#include "Data/ItemDataAsset.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFirstDayGuideOrderTest, "AnimalFarm.Guide.Order",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -48,6 +53,40 @@ bool FFirstDayGuideSkipTest::RunTest(const FString& Parameters)
 	Guide->Restart();
 	TestEqual(TEXT("Restart goes back to the first step"), (uint8)Guide->GetCurrentStep(), (uint8)EGuideStep::ClearTile);
 	TestFalse(TEXT("Report on a null actor is safe"), UFirstDayGuideComponent::Report(nullptr, EGuideStep::ClearTile));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFirstDayGuideSeedsTest, "AnimalFarm.Guide.StartingSeeds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFirstDayGuideSeedsTest::RunTest(const FString& Parameters)
+{
+	UWorld::InitializationValues Values;
+	Values.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+
+	AActor* Player = World->SpawnActor<AActor>();
+	UInventoryComponent* Inventory = NewObject<UInventoryComponent>(Player);
+	Inventory->RegisterComponent();
+	UFirstDayGuideComponent* Guide = NewObject<UFirstDayGuideComponent>(Player);
+	Guide->bShowOnStart = false;
+	Guide->RegisterComponent();
+
+	UItemDataAsset* Seed = NewObject<UItemDataAsset>();
+	Seed->ItemData.ItemID = TEXT("WheatSeed");
+	Seed->ItemData.ItemType = EItemType::Seed;
+	Seed->ItemData.MaxStackSize = 10;
+	Inventory->AddItems(Seed, 3);
+
+	Guide->Restart();
+	Guide->ReportAction(EGuideStep::ClearTile);
+	Guide->ReportAction(EGuideStep::PickUpMaterials);
+	Guide->ReportAction(EGuideStep::PlacePlot);
+	TestEqual(TEXT("Holding seeds skips the shop prompt"), (uint8)Guide->GetCurrentStep(), (uint8)EGuideStep::Plant);
+
+	World->DestroyWorld(false);
+	GEngine->DestroyWorldContext(World);
 	return true;
 }
 

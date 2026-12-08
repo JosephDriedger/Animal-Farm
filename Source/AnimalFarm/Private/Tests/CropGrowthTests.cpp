@@ -6,6 +6,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Tilemap/TileGrid.h"
 
 // Crop growth (#35) driven by the growth table (#6). The grid lives in a bare game world that
@@ -173,6 +174,30 @@ bool FCropGrowthSpeedAndSaveTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCropDemoGrowthTest, "AnimalFarm.Crops.DemoGrowth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCropDemoGrowthTest::RunTest(const FString& Parameters)
+{
+	using namespace CropGrowthTests;
+	IConsoleVariable* Demo = IConsoleManager::Get().FindConsoleVariable(TEXT("Farm.DemoGrowth"));
+	if (!TestNotNull(TEXT("The demo switch exists"), Demo)) return false;
+	FWorldScope Scope;
+	ATileGrid* Grid = MakeGrid(Scope.World, MakeTable());
+	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
+	const FIntPoint Cell(0, 0);
+	Grid->PlantAt(Cell, Wheat);
+	Grid->WaterAt(Cell);
+
+	// Ten times faster: the 20 watered seconds pass in 2, on one 15-second watering.
+	Demo->Set(10.0f, ECVF_SetByCode);
+	Grid->UpdateTiles(2.0f);
+	Demo->Set(1.0f, ECVF_SetByCode);
+	TestTrue(TEXT("One watering ripens the crop"), Grid->IsCropRipe(Cell));
+	TestEqual(TEXT("Only real time's water is used"), Grid->GetTile(Cell)->WaterRemaining, 13.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCropGrowthDataTest, "AnimalFarm.Crops.Data",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -190,6 +215,7 @@ bool FCropGrowthDataTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s has stages"), Name), Row->StageSeconds.Num() > 0);
 		TestTrue(FString::Printf(TEXT("%s takes time to grow"), Name), Row->TotalSeconds() > 0.0f);
 		TestTrue(FString::Printf(TEXT("%s's water lasts"), Name), Row->WaterSeconds > 0.0f);
+		TestTrue(FString::Printf(TEXT("%s ripens on one watering"), Name), Row->WaterSeconds >= Row->TotalSeconds());
 	}
 
 	const ATileGrid* Defaults = GetDefault<ATileGrid>();
