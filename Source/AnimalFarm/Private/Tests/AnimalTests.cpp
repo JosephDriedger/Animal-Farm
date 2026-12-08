@@ -166,6 +166,26 @@ bool FFarmAnimalGrowthTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAnimalStartPenTest, "AnimalFarm.Animals.StartInPen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmAnimalStartPenTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	FWorldScope Scope;
+	AAnimalPen* Pen = Spawn<AAnimalPen>(Scope.World, FVector(1000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("The pen spawns"), Pen)) return false;
+	AFarmAnimal* Inside = Spawn<AFarmAnimal>(Scope.World, FVector(1100.0f, 50.0f, 0.0f));
+	AFarmAnimal* Outside = Spawn<AFarmAnimal>(Scope.World, FVector(-2000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("The animals spawn"), Inside) || !TestNotNull(TEXT("The animals spawn"), Outside)) return false;
+	Inside->DispatchBeginPlay();
+	Outside->DispatchBeginPlay();
+	TestEqual(TEXT("An animal placed in a pen joins it"), Inside->GetPen(), Pen);
+	TestTrue(TEXT("The pen lists it"), Pen->GetAnimals().Contains(Inside));
+	TestNull(TEXT("An animal outside every pen has none"), Outside->GetPen());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAnimalPenTest, "AnimalFarm.Animals.Pen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

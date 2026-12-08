@@ -98,6 +98,11 @@ void AFarmAnimal::BeginPlay()
 	IdleLeft = Stream().FRandRange(0.0f, IdleTime.Y);
 	ApplyStageLook();
 	RefreshNeeds();
+	// An animal placed in the level joins the pen it starts in.
+	if (!Pen.IsValid())
+	{
+		if (AAnimalPen* StartPen = AAnimalPen::FindPenAt(GetWorld(), GetActorLocation())) StartPen->AddAnimal(this);
+	}
 }
 
 void AFarmAnimal::Tick(float DeltaTime)
