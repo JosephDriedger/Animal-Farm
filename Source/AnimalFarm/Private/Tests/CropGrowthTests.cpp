@@ -62,13 +62,12 @@ namespace CropGrowthTests
 	}
 }
 
-using namespace CropGrowthTests;
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCropGrowthStagesTest, "AnimalFarm.Crops.Growth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCropGrowthStagesTest::RunTest(const FString& Parameters)
 {
+	using namespace CropGrowthTests;
 	FWorldScope Scope;
 	ATileGrid* Grid = MakeGrid(Scope.World, MakeTable());
 	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
@@ -129,6 +128,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCropGrowthSpeedAndSaveTest, "AnimalFarm.Crops.
 
 bool FCropGrowthSpeedAndSaveTest::RunTest(const FString& Parameters)
 {
+	using namespace CropGrowthTests;
 	FWorldScope Scope;
 	UDataTable* Table = MakeTable();
 	ATileGrid* Grid = MakeGrid(Scope.World, Table);
@@ -178,6 +178,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCropGrowthDataTest, "AnimalFarm.Crops.Data",
 
 bool FCropGrowthDataTest::RunTest(const FString& Parameters)
 {
+	using namespace CropGrowthTests;
 	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/_Main/Data/DT_CropGrowth.DT_CropGrowth"));
 	if (!TestNotNull(TEXT("DT_CropGrowth exists"), Table)) return false;
 	TestTrue(TEXT("It holds growth rows"), Table->GetRowStruct() == FCropGrowthRow::StaticStruct());
