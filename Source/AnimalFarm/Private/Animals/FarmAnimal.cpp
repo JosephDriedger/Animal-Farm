@@ -174,6 +174,7 @@ bool AFarmAnimal::CollectProduct(UInventoryComponent* Inventory)
 	if (!Inventory || !HasProductReady()) return false;
 	if (!Inventory->AddItem(ProductItem)) return false;
 	bProductReady = false;
+	RefreshNeeds();
 	return true;
 }
 
@@ -286,7 +287,9 @@ void AFarmAnimal::ApplyStageLook()
 
 void AFarmAnimal::RefreshNeeds()
 {
-	if (NeedIndicator) NeedIndicator->SetNeedsFood(!bFedToday);
+	if (!NeedIndicator) return;
+	NeedIndicator->SetNeedsFood(!bFedToday);
+	NeedIndicator->SetProductReady(HasProductReady(), ProductItem ? ProductItem->GetItemData().DisplayName : FText::GetEmpty());
 }
 
 FRandomStream& AFarmAnimal::Stream()

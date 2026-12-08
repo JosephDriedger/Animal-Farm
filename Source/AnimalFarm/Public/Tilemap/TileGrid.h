@@ -152,6 +152,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="Growth")
 	bool IsCropRipe(FIntPoint Position) const;
+
+	// Every cell with a ripe crop. Farmhands pick their work from these.
+	TArray<FIntPoint> GetRipeCrops() const;
 	
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool PlaceTileAtWorld(FVector WorldPosition, ETileType Type = PlaceholderTile);

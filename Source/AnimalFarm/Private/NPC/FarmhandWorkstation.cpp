@@ -4,11 +4,13 @@
 #include "Character/PlayerCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/StorageComponent.h"
+#include "Data/ItemCatalog.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Interactable/FarmHarvestable.h"
 #include "NPC/Farmhand.h"
+#include "Tilemap/TileGrid.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -63,6 +65,9 @@ AFarmhandWorkstation::AFarmhandWorkstation()
 	Storage = CreateDefaultSubobject<UStorageComponent>(TEXT("Storage"));
 	FarmhandClass = AFarmhand::StaticClass();
 
+	static ConstructorHelpers::FObjectFinder<UItemCatalog> DefaultCatalog(TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+	if (DefaultCatalog.Succeeded()) ItemCatalog = DefaultCatalog.Object;
+
 	// A tool crate with a fork, shovel and hoe leaning on its back, all from the Stylized Farm
 	// Objects pack (CC BY 4.0, see the README credits). Farmhands come and go at the front (+X).
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrateMesh(TEXT("/Game/_Main/Environment/FarmProps/Crate.Crate"));
@@ -90,6 +95,7 @@ void AFarmhandWorkstation::Destroyed()
 	}
 	Farmhands.Reset();
 	Claims.Reset();
+	CropClaims.Reset();
 	Super::Destroyed();
 }
 
@@ -128,15 +134,85 @@ TArray<AFarmhand*> AFarmhandWorkstation::GetFarmhands() const
 	return Result;
 }
 
-bool AFarmhandWorkstation::IsNextTo(const AActor* Plot) const
+FBox2D AFarmhandWorkstation::GetFootprint() const
 {
-	if (!IsValid(Plot)) return false;
 	FVector Origin;
 	FVector Extent;
 	GetActorBounds(false, Origin, Extent);
 	if (Extent.IsNearlyZero()) Extent = FVector(50.0f);
-	const FBox2D Mine(FVector2D(Origin - Extent), FVector2D(Origin + Extent));
-	return FlatGap(Mine, PlotArea(Plot)) <= AdjacentDistance;
+	return FBox2D(FVector2D(Origin - Extent), FVector2D(Origin + Extent));
+}
+
+bool AFarmhandWorkstation::IsNextTo(const AActor* Plot) const
+{
+	if (!IsValid(Plot)) return false;
+	return FlatGap(GetFootprint(), PlotArea(Plot)) <= AdjacentDistance;
+}
+
+bool AFarmhandWorkstation::IsCropNextTo(ATileGrid* Grid, const FIntPoint Cell) const
+{
+	if (!IsValid(Grid)) return false;
+	// A crop on farmland counts when the farmland does, so the whole field gets worked. A lone
+	// tilled tile counts on its own.
+	FIntPoint Min = Cell;
+	FIntPoint Max = Cell;
+	if (const FPlotData* Plot = Grid->GetPlot(Cell))
+	{
+		if (Plot->Type == Field)
+		{
+			Min = Plot->Min;
+			Max = Plot->Max;
+		}
+	}
+	const float Half = Grid->CellSize * 0.5f;
+	const FVector A = Grid->GridToWorldPosition(Min);
+	const FVector B = Grid->GridToWorldPosition(Max);
+	const FBox2D Area(FVector2D(FMath::Min(A.X, B.X) - Half, FMath::Min(A.Y, B.Y) - Half),
+		FVector2D(FMath::Max(A.X, B.X) + Half, FMath::Max(A.Y, B.Y) + Half));
+	return FlatGap(GetFootprint(), Area) <= AdjacentDistance;
+}
+
+UItemDataAsset* AFarmhandWorkstation::FindCropItem(ATileGrid* Grid, const FIntPoint Cell) const
+{
+	const FTileData* Tile = IsValid(Grid) ? Grid->GetTile(Cell) : nullptr;
+	if (!Tile || !ItemCatalog) return nullptr;
+	return ItemCatalog->FindItem(ATileGrid::CropItemFor(Tile->PlantType));
+}
+
+bool AFarmhandWorkstation::IsCropClaimed(const FIntPoint Cell) const
+{
+	const TWeakObjectPtr<AFarmhand>* Worker = CropClaims.Find(Cell);
+	return Worker && Worker->IsValid();
+}
+
+bool AFarmhandWorkstation::ClaimCrop(AFarmhand* Worker, ATileGrid*& OutGrid, FIntPoint& OutCell)
+{
+	OutGrid = nullptr;
+	UWorld* World = GetWorld();
+	if (!World || !Worker) return false;
+	PruneClaims();
+	ReleaseWork(Worker);
+
+	const FVector From = Worker->GetActorLocation();
+	float BestDistance = TNumericLimits<float>::Max();
+	for (TActorIterator<ATileGrid> It(World); It; ++It)
+	{
+		ATileGrid* Grid = *It;
+		if (!IsValid(Grid)) continue;
+		for (const FIntPoint& Cell : Grid->GetRipeCrops())
+		{
+			if (IsCropClaimed(Cell) || !IsCropNextTo(Grid, Cell) || !FindCropItem(Grid, Cell)) continue;
+			const float Distance = FVector::DistSquared2D(From, Grid->GridToWorldPosition(Cell));
+			if (Distance < BestDistance)
+			{
+				OutGrid = Grid;
+				OutCell = Cell;
+				BestDistance = Distance;
+			}
+		}
+	}
+	if (OutGrid) CropClaims.Add(OutCell, Worker);
+	return OutGrid != nullptr;
 }
 
 FVector AFarmhandWorkstation::GetDropOffLocation() const
@@ -150,6 +226,10 @@ void AFarmhandWorkstation::PruneClaims()
 	{
 		if (!It->Key.IsValid() || !It->Value.IsValid()) It.RemoveCurrent();
 	}
+	for (auto It = CropClaims.CreateIterator(); It; ++It)
+	{
+		if (!It->Value.IsValid()) It.RemoveCurrent();
+	}
 }
 
 bool AFarmhandWorkstation::IsClaimed(const AActor* Target) const
@@ -161,6 +241,10 @@ bool AFarmhandWorkstation::IsClaimed(const AActor* Target) const
 void AFarmhandWorkstation::ReleaseWork(AFarmhand* Worker)
 {
 	for (auto It = Claims.CreateIterator(); It; ++It)
+	{
+		if (It->Value.Get() == Worker) It.RemoveCurrent();
+	}
+	for (auto It = CropClaims.CreateIterator(); It; ++It)
 	{
 		if (It->Value.Get() == Worker) It.RemoveCurrent();
 	}

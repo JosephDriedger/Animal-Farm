@@ -75,7 +75,10 @@ TArray<FBuildOption> UBuildModeComponent::GetAvailableOptions() const
 			Seen.Add(Stack.Item);
 			FBuildOption Option;
 			Option.ID = Data.ItemID;
-			Option.DisplayName = Data.DisplayName;
+			// The menu lists what gets built, so "Barn Blueprint" reads as "Barn".
+			FString Name = Data.DisplayName.ToString();
+			Name.RemoveFromEnd(TEXT(" Blueprint"));
+			Option.DisplayName = Name.IsEmpty() ? Data.DisplayName : FText::FromString(Name);
 			Option.Blueprint = Stack.Item;
 			const FIntPoint* Footprint = BuildingFootprints.Find(Data.ItemID);
 			Option.Size = Footprint ? *Footprint : FIntPoint(1, 1);

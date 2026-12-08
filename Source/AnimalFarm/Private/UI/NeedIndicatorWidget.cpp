@@ -8,6 +8,7 @@
 const FLinearColor UNeedIndicatorWidget::WaterColor(0.12f, 0.45f, 0.95f, 0.9f);
 const FLinearColor UNeedIndicatorWidget::FoodColor(0.95f, 0.55f, 0.1f, 0.9f);
 const FLinearColor UNeedIndicatorWidget::CaredForColor(0.2f, 0.7f, 0.3f, 0.9f);
+const FLinearColor UNeedIndicatorWidget::ReadyColor(0.85f, 0.65f, 0.05f, 0.95f);
 
 TSharedRef<SWidget> UNeedIndicatorWidget::RebuildWidget()
 {
@@ -36,16 +37,30 @@ void UNeedIndicatorWidget::ShowNeeds(bool bNeedsWater, bool bNeedsFood)
 	Apply();
 }
 
+void UNeedIndicatorWidget::ShowReady(bool bInReady, const FText& InProductName)
+{
+	bReady = bInReady;
+	ProductName = InProductName;
+	Apply();
+}
+
 FText UNeedIndicatorWidget::GetLabel() const
 {
-	if (bWater && bFood) return NSLOCTEXT("Needs", "Both", "Needs water + food");
-	if (bWater) return NSLOCTEXT("Needs", "Water", "Needs water");
-	if (bFood) return NSLOCTEXT("Needs", "Food", "Needs food");
-	return NSLOCTEXT("Needs", "CaredFor", "Cared for");
+	// Something to collect matters more than a need: say so first.
+	if (bReady)
+	{
+		return ProductName.IsEmpty() ? NSLOCTEXT("Needs", "Ready", "Ready to Collect")
+			: FText::Format(NSLOCTEXT("Needs", "ProductReady", "{0} Ready"), ProductName);
+	}
+	if (bWater && bFood) return NSLOCTEXT("Needs", "Both", "Needs Water + Food");
+	if (bWater) return NSLOCTEXT("Needs", "Water", "Needs Water");
+	if (bFood) return NSLOCTEXT("Needs", "Food", "Needs Food");
+	return NSLOCTEXT("Needs", "CaredFor", "Cared For");
 }
 
 FLinearColor UNeedIndicatorWidget::GetBadgeColor() const
 {
+	if (bReady) return ReadyColor;
 	if (bWater) return WaterColor;
 	if (bFood) return FoodColor;
 	return CaredForColor;

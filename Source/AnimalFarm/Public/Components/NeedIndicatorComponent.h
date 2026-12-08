@@ -37,6 +37,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Needs")
 	bool NeedsFood() const { return bNeedsFood && bTracksFood; }
 
+	// Something is ready to collect (wool, eggs...). The badge says so instead of any need.
+	UFUNCTION(BlueprintCallable, Category = "Needs")
+	void SetProductReady(bool bInReady, const FText& InProductName);
+
+	UFUNCTION(BlueprintPure, Category = "Needs")
+	bool IsProductReady() const { return bProductReady; }
+
 	UFUNCTION(BlueprintPure, Category = "Needs")
 	bool IsCaredFor() const { return !NeedsWater() && !NeedsFood(); }
 
@@ -60,6 +67,8 @@ private:
 	// Start needing care so a fresh crop/animal asks to be looked after.
 	bool bNeedsWater = true;
 	bool bNeedsFood = true;
+	bool bProductReady = false;
+	FText ProductName;
 
 	void Refresh();
 };

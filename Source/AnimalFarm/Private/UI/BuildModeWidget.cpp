@@ -40,11 +40,16 @@ void UBuildActionButton::Setup(UBuildModeWidget* InOwner, EBuildAction InAction,
 	UTextBlock* Name = NewObject<UTextBlock>(this);
 	Name->SetText(Label);
 	FarmUI::SetFont(Name, 15.0f, true);
+	// A long name ends in "..." instead of running under the size.
+	Name->SetClipping(EWidgetClipping::ClipToBounds);
+	Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
 	Row->AddChildToHorizontalBox(Name)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UTextBlock* Extra = NewObject<UTextBlock>(this);
 	Extra->SetText(Detail);
 	FarmUI::SetFont(Extra, 12.0f, false, FarmUI::Colors::Muted);
-	Row->AddChildToHorizontalBox(Extra)->SetVerticalAlignment(VAlign_Center);
+	UHorizontalBoxSlot* ExtraSlot = Row->AddChildToHorizontalBox(Extra);
+	ExtraSlot->SetVerticalAlignment(VAlign_Center);
+	ExtraSlot->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
 	SetContent(Row);
 	if (UButtonSlot* RowSlot = Cast<UButtonSlot>(GetContentSlot())) RowSlot->SetHorizontalAlignment(HAlign_Fill);
 }

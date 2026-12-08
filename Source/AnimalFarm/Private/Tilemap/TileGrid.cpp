@@ -428,6 +428,17 @@ bool ATileGrid::IsCropRipe(const FIntPoint Position) const
 	return Tile && Tile->PlantType != NoPlant && Tile->Growth >= 1.0f;
 }
 
+TArray<FIntPoint> ATileGrid::GetRipeCrops() const
+{
+	TArray<FIntPoint> Ripe;
+	for (const TPair<FIntPoint, TSharedPtr<FTileData>>& Pair : Tiles)
+	{
+		const FTileData* Tile = Pair.Value.Get();
+		if (Tile && Tile->PlantType != NoPlant && Tile->Growth >= 1.0f) Ripe.Add(Pair.Key);
+	}
+	return Ripe;
+}
+
 void ATileGrid::UpdateTiles(const float DeltaTime)
 {
 	if (DeltaTime <= 0.0f || GrowthSpeed <= 0.0f) return;

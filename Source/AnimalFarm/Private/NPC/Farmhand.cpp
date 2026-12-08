@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Interactable/FarmHarvestable.h"
 #include "NPC/FarmhandWorkstation.h"
+#include "Tilemap/TileGrid.h"
 #include "UObject/ConstructorHelpers.h"
 
 AFarmhand::AFarmhand()
@@ -74,6 +75,38 @@ void AFarmhand::ReleaseTarget()
 {
 	if (AFarmhandWorkstation* Station = Workstation.Get()) Station->ReleaseWork(this);
 	Target.Reset();
+	CropGrid.Reset();
+}
+
+bool AFarmhand::IsTargetStillReady(const AFarmhandWorkstation& Station, FVector& OutLocation) const
+{
+	if (ATileGrid* Grid = CropGrid.Get())
+	{
+		OutLocation = Grid->GridToWorldPosition(CropCell);
+		return Grid->IsCropRipe(CropCell) && Station.IsCropNextTo(Grid, CropCell);
+	}
+	AActor* Goal = Target.Get();
+	if (!Goal) return false;
+	OutLocation = Goal->GetActorLocation();
+	return IFarmHarvestable::Execute_IsReadyToHarvest(Goal)
+		&& Station.IsNextTo(IFarmHarvestable::Execute_GetHarvestPlot(Goal));
+}
+
+void AFarmhand::HarvestTarget(AFarmhandWorkstation& Station)
+{
+	if (ATileGrid* Grid = CropGrid.Get())
+	{
+		// Leave the crop in the ground if their hands are full.
+		UItemDataAsset* Crop = Station.FindCropItem(Grid, CropCell);
+		if (Crop && Carried && Grid->IsCropRipe(CropCell) && Carried->GetAddableQuantity(Crop) >= 1
+			&& Grid->HarvestAt(CropCell) != NoPlant)
+		{
+			Carried->AddItems(Crop, 1);
+		}
+		return;
+	}
+	AActor* Goal = Target.Get();
+	if (Goal && IFarmHarvestable::Execute_IsReadyToHarvest(Goal)) IFarmHarvestable::Execute_HarvestInto(Goal, Carried);
 }
 
 bool AFarmhand::IsCarrying() const
@@ -137,44 +170,51 @@ void AFarmhand::StepWork(float DeltaTime)
 		LookCooldown -= DeltaTime;
 		if (LookCooldown > 0.0f) break;
 		LookCooldown = LookInterval;
+		// Animals first: their product waits a whole day, crops are quick to regrow.
 		if (AActor* Work = Station->ClaimWork(this))
 		{
 			Target = Work;
+			SetState(EFarmhandState::GoingToHarvest);
+			break;
+		}
+		ATileGrid* Grid = nullptr;
+		FIntPoint Cell;
+		if (Station->ClaimCrop(this, Grid, Cell))
+		{
+			CropGrid = Grid;
+			CropCell = Cell;
 			SetState(EFarmhandState::GoingToHarvest);
 		}
 		break;
 	}
 	case EFarmhandState::GoingToHarvest:
 	{
-		AActor* Goal = Target.Get();
 		// Someone else (the player) got there first, it left the plot, or it's out of reach.
-		const bool bStillThere = Goal && IFarmHarvestable::Execute_IsReadyToHarvest(Goal)
-			&& Station->IsNextTo(IFarmHarvestable::Execute_GetHarvestPlot(Goal));
-		if (!bStillThere || StateTime > GiveUpTime)
+		FVector GoalLocation;
+		if (!IsTargetStillReady(*Station, GoalLocation) || StateTime > GiveUpTime)
 		{
 			ReleaseTarget();
 			SetState(IsCarrying() ? EFarmhandState::Returning : EFarmhandState::Idle);
 			break;
 		}
-		if (FlatDistanceTo(Goal->GetActorLocation()) <= HarvestReach)
+		if (FlatDistanceTo(GoalLocation) <= HarvestReach)
 		{
 			GetCharacterMovement()->StopMovementImmediately();
-			const FVector Face = Goal->GetActorLocation() - GetActorLocation();
+			const FVector Face = GoalLocation - GetActorLocation();
 			if (!Face.IsNearlyZero()) SetActorRotation(FRotator(0.0f, Face.Rotation().Yaw, 0.0f));
 			PlayHarvestAnimation();
 			SetState(EFarmhandState::Harvesting);
 		}
 		else
 		{
-			WalkTo(Goal->GetActorLocation());
+			WalkTo(GoalLocation);
 		}
 		break;
 	}
 	case EFarmhandState::Harvesting:
 	{
 		if (StateTime < HarvestTime) break;
-		AActor* Goal = Target.Get();
-		if (Goal && IFarmHarvestable::Execute_IsReadyToHarvest(Goal)) IFarmHarvestable::Execute_HarvestInto(Goal, Carried);
+		HarvestTarget(*Station);
 		ReleaseTarget();
 		SetState(IsCarrying() ? EFarmhandState::Returning : EFarmhandState::Idle);
 		break;

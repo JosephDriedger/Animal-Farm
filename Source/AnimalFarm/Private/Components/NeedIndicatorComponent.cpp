@@ -37,8 +37,20 @@ void UNeedIndicatorComponent::SetNeeds(bool bInNeedsWater, bool bInNeedsFood)
 	OnNeedsChanged.Broadcast(NeedsWater(), NeedsFood());
 }
 
+void UNeedIndicatorComponent::SetProductReady(bool bInReady, const FText& InProductName)
+{
+	if (bProductReady == bInReady && ProductName.EqualTo(InProductName)) return;
+	bProductReady = bInReady;
+	ProductName = InProductName;
+	Refresh();
+}
+
 void UNeedIndicatorComponent::Refresh()
 {
-	if (UNeedIndicatorWidget* Badge = GetIndicatorWidget()) Badge->ShowNeeds(NeedsWater(), NeedsFood());
-	SetVisibility(!(bHideWhenCaredFor && IsCaredFor()));
+	if (UNeedIndicatorWidget* Badge = GetIndicatorWidget())
+	{
+		Badge->ShowNeeds(NeedsWater(), NeedsFood());
+		Badge->ShowReady(bProductReady, ProductName);
+	}
+	SetVisibility(bProductReady || !(bHideWhenCaredFor && IsCaredFor()));
 }

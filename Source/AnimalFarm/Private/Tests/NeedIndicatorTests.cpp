@@ -47,16 +47,24 @@ bool FNeedIndicatorWidgetTest::RunTest(const FString& Parameters)
 	Widget->Initialize();
 	TSharedRef<SWidget> SlateWidget = Widget->TakeWidget();
 	Widget->ShowNeeds(true, false);
-	TestEqual(TEXT("Water label"), Widget->GetLabel().ToString(), FString(TEXT("Needs water")));
+	TestEqual(TEXT("Water label"), Widget->GetLabel().ToString(), FString(TEXT("Needs Water")));
 	TestEqual(TEXT("Water color"), Widget->GetBadgeColor(), UNeedIndicatorWidget::WaterColor);
 	Widget->ShowNeeds(false, true);
-	TestEqual(TEXT("Food label"), Widget->GetLabel().ToString(), FString(TEXT("Needs food")));
+	TestEqual(TEXT("Food label"), Widget->GetLabel().ToString(), FString(TEXT("Needs Food")));
 	TestEqual(TEXT("Food color"), Widget->GetBadgeColor(), UNeedIndicatorWidget::FoodColor);
 	Widget->ShowNeeds(true, true);
-	TestEqual(TEXT("Both label"), Widget->GetLabel().ToString(), FString(TEXT("Needs water + food")));
+	TestEqual(TEXT("Both label"), Widget->GetLabel().ToString(), FString(TEXT("Needs Water + Food")));
 	Widget->ShowNeeds(false, false);
-	TestEqual(TEXT("Cared-for label"), Widget->GetLabel().ToString(), FString(TEXT("Cared for")));
+	TestEqual(TEXT("Cared-for label"), Widget->GetLabel().ToString(), FString(TEXT("Cared For")));
 	TestEqual(TEXT("Cared-for color"), Widget->GetBadgeColor(), UNeedIndicatorWidget::CaredForColor);
+
+	// Something to collect shows over a need.
+	Widget->ShowNeeds(false, true);
+	Widget->ShowReady(true, FText::FromString(TEXT("Wool")));
+	TestEqual(TEXT("Ready beats hungry"), Widget->GetLabel().ToString(), FString(TEXT("Wool Ready")));
+	TestEqual(TEXT("Ready color"), Widget->GetBadgeColor(), UNeedIndicatorWidget::ReadyColor);
+	Widget->ShowReady(false, FText::FromString(TEXT("Wool")));
+	TestEqual(TEXT("Collected: back to the need"), Widget->GetLabel().ToString(), FString(TEXT("Needs Food")));
 	Widget->ReleaseSlateResources(true);
 	return true;
 }
