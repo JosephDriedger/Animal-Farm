@@ -6,6 +6,7 @@
 #include "Components/InventoryComponent.h"
 #include "Data/ItemDataAsset.h"
 #include "Kismet/GameplayStatics.h"
+#include "Tilemap/TileGrid.h"
 
 FString UFarmSaveGame::SlotName(int32 SlotIndex)
 {
@@ -58,6 +59,14 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 			Save->Stacks.Add(Saved);
 		}
 	}
+	if (UWorld* World = Player->GetWorld())
+	{
+		if (ATileGrid* Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(World, ATileGrid::StaticClass())))
+		{
+			Save->TileGrid = Grid->SaveTileGrid();
+			Save->bHasTileGrid = true;
+		}
+	}
 	return Save;
 }
 
@@ -98,6 +107,15 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 		}
 	}
 	if (SelectedSlotIndex != INDEX_NONE) Bags->SelectSlot(SelectedSlotIndex);
+	// Slots saved before the grid was included have nothing to restore, so leave the grid alone.
+	if (bHasTileGrid)
+	{
+		if (ATileGrid* Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(Player->GetWorld(), ATileGrid::StaticClass())))
+		{
+			Grid->Clear();
+			Grid->LoadTileGrid(TileGrid);
+		}
+	}
 	return true;
 }
 

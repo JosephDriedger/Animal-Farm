@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Interactable/FarmToolTarget.h"
 #include "TileGrid.generated.h"
 
 UENUM(BlueprintType)
@@ -69,14 +70,19 @@ struct FTileGridSaveData
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlantHarvested, FIntPoint, GridPosition, EPlantType, Plant);
 
 UCLASS()
-class ANIMALFARM_API ATileGrid : public AActor
+class ANIMALFARM_API ATileGrid : public AActor, public IFarmToolTarget
 {
 	GENERATED_BODY()
 
 public:
 	ATileGrid();
 	
-	int MaxHeight = 1;
+	const int MaxHeight = 1;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
+	int Width = 100;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
+	int Length = 100;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
 	TObjectPtr<UStaticMesh> PlaceholderTileMesh;
@@ -111,11 +117,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	bool CreatePlotFromWorld(FVector WorldPosition1, FVector WorldPosition2, EPlotType Type);
 
-	UFUNCTION(BlueprintCallable, Category="Grid")
+	UFUNCTION(BlueprintCallable, Category="Grid|Interaction")
 	bool PlantAt(FIntPoint Position, EPlantType Plant);
 
-	UFUNCTION(BlueprintCallable, Category="Grid")
+	UFUNCTION(BlueprintCallable, Category="Grid|Interaction")
 	bool WaterAt(FIntPoint Position);
+	
+	UFUNCTION(BlueprintCallable, Category="Grid|Interaction")
+	bool ClearAt(const FIntPoint Position);
 
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	EPlantType HarvestAt(FIntPoint Position);
@@ -143,7 +152,9 @@ public:
 	
 	FTileGridSaveData SaveTileGrid();
 	
-	void LoadTileGrid();
+	void LoadTileGrid(FTileGridSaveData TileGridSaveData);
+	
+	void InitializeGrid();
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Materials")
 	TObjectPtr<UMaterialInterface> PlaceholderTileMaterial;
@@ -163,6 +174,8 @@ public:
 	// Re-applies meshes/materials to every tile (call after changing properties at runtime)
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	void RefreshAllTiles();
+	
+	void Clear();
 
 protected:
 	virtual void BeginPlay() override;

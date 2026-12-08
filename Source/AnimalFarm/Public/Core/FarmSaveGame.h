@@ -1,8 +1,11 @@
 #pragma once
 
+
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "Tilemap/TileGrid.h"   // FTileGridSaveData is a by-value UPROPERTY, so it needs the full type
 #include "FarmSaveGame.generated.h"
+
 
 class APlayerCharacter;
 
@@ -25,9 +28,7 @@ struct ANIMALFARM_API FFarmSavedStack
 };
 
 // A single save slot. Covers the farm state that exists today: the wallet, the player
-// inventory and where the player was standing. Crops, animals and buildings are not in
-// here yet, so loading a slot puts the player back with their money and bags, not a
-// restored world.
+// inventory, where the player was standing, tiles, and plots.
 UCLASS()
 class ANIMALFARM_API UFarmSaveGame : public USaveGame
 {
@@ -90,8 +91,16 @@ public:
 
 	UPROPERTY()
 	FTransform PlayerTransform = FTransform::Identity;
+	
+	// The tile grid: placed tiles, plots and crop growth. Only meaningful when bHasTileGrid is
+	// set, so slots written before the grid was saved leave the current grid alone on load.
+	UPROPERTY()
+	FTileGridSaveData TileGrid;
+
+	UPROPERTY()
+	bool bHasTileGrid = false;
 
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 1;
+	int32 FormatVersion = 2;
 };

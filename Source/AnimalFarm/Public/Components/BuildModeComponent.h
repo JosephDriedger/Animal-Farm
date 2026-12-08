@@ -139,7 +139,7 @@ private:
 	EBuildModeState State = EBuildModeState::Inactive;
 	FBuildOption Selected;
 	FIntPoint Size = FIntPoint(1, 1);
-	bool bPlacementValid = false;
+	bool bPlacementValid = true;
 	FText InvalidReason;
 
 	void SetState(EBuildModeState NewState);

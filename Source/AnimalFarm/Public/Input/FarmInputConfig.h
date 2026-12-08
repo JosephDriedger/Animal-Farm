@@ -33,6 +33,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> DropItem;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BuildMode;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Pause;
+	
 
 	// Above the editor-made contexts the controller adds at 0, so where both map a key
 	// (WASD, E, the mouse buttons) these bindings win.

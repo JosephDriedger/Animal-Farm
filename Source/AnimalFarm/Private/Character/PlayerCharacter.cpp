@@ -92,8 +92,33 @@ APlayerCharacter::APlayerCharacter()
 	TargetMarker->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> MarkerMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	if (MarkerMesh.Succeeded()) TargetMarker->SetStaticMesh(MarkerMesh.Object);
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MarkerMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (MarkerMaterial.Succeeded()) TargetMarker->SetMaterial(0, MarkerMaterial.Object);
+	TargetMarker->SetMaterial(0, TargetMaterial);
+	
+	// Plot Start Marker
+	PlotStartMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlotStartMarker"));
+	PlotStartMarker->SetupAttachment(RootComponent);
+	PlotStartMarker->SetUsingAbsoluteLocation(true);
+	PlotStartMarker->SetUsingAbsoluteRotation(true);
+	PlotStartMarker->SetUsingAbsoluteScale(true);
+	PlotStartMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PlotStartMarker->SetCastShadow(false);
+	PlotStartMarker->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlotStartMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (PlotStartMesh.Succeeded()) PlotStartMarker->SetStaticMesh(PlotStartMesh.Object);
+	PlotStartMarker->SetMaterial(0, PlotStartMaterial);
+	
+	// Plot Start Marker
+	PlotEndMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlotEndMarker"));
+	PlotEndMarker->SetupAttachment(RootComponent);
+	PlotEndMarker->SetUsingAbsoluteLocation(true);
+	PlotEndMarker->SetUsingAbsoluteRotation(true);
+	PlotEndMarker->SetUsingAbsoluteScale(true);
+	PlotEndMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PlotEndMarker->SetCastShadow(false);
+	PlotEndMarker->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlotEndMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (PlotStartMesh.Succeeded()) PlotEndMarker->SetStaticMesh(PlotEndMesh.Object);
+	PlotEndMarker->SetMaterial(0, PlotEndMaterial);
 
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
@@ -157,6 +182,11 @@ bool APlayerCharacter::PlayActionAnimation(UAnimSequenceBase* Animation)
 	return true;
 }
 
+void APlayerCharacter::CreateField(FIntPoint Start, FIntPoint End)
+{
+	Grid->CreatePlot(Start, End, Field);
+}
+
 // Called to bind functionality to input
 void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
@@ -187,9 +217,12 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	Input->BindAction(FarmInput->PlaceTile, ETriggerEvent::Started, this, &APlayerCharacter::PlaceTile);
 	Input->BindAction(FarmInput->Inventory, ETriggerEvent::Started, this, &APlayerCharacter::ToggleInventory);
 	Input->BindAction(FarmInput->DropItem, ETriggerEvent::Started, this, &APlayerCharacter::DropHeldItem);
-	Input->BindAction(FarmInput->BuildMode, ETriggerEvent::Started, this, &APlayerCharacter::ToggleBuildMode);
+	//Input->BindAction(FarmInput->BuildMode, ETriggerEvent::Started, this, &APlayerCharacter::ToggleBuildMode);
 	// An open panel handles Esc itself while it has focus.
 	Input->BindAction(FarmInput->Pause, ETriggerEvent::Started, this, &APlayerCharacter::TogglePauseMenu);
+	
+	Input->BindAction(PlacePlotStart, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotStart);
+	Input->BindAction(PlacePlotEnd, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotEnd);
 }
 
 // Called when the game starts or when spawned
@@ -214,6 +247,10 @@ void APlayerCharacter::BeginPlay()
 	{
 		GetWorldTimerManager().SetTimerForNextTick(this, &APlayerCharacter::ShowMainMenu);
 	}
+	
+	if (TargetMarker && TargetMaterial) TargetMarker->SetMaterial(0, TargetMaterial);
+	if (PlotStartMarker && PlotStartMaterial) PlotStartMarker->SetMaterial(0, PlotStartMaterial);
+	if (PlotEndMarker && PlotEndMaterial) PlotEndMarker->SetMaterial(0, PlotEndMaterial);
 }
 
 void APlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -373,7 +410,7 @@ void APlayerCharacter::UpdateTargetMarker()
 		// On top of the tile in front, or on the ground where one would go.
 		const bool bHasTile = FarmTargeting::TopTile(*Grid, Column, Cell);
 		if (!bHasTile) Cell = Column;
-		const FVector Local = Grid->GridToWorldPosition(FIntPoint(Cell.X, Cell.Y)) + FVector(0.0f, 0.0f, (bHasTile ? 0.5f : -0.5f) * Grid->CellSize + 2.0f);
+		const FVector Local = Grid->GridToWorldPosition(FIntPoint(Cell.X, Cell.Y)) + FVector(0.0f, 0.0f, (bHasTile ? 0.1f : -0.5f) * Grid->CellSize + 2.0f);
 		const float Size = Grid->CellSize * 0.9f / 100.0f;
 		TargetMarker->SetWorldLocationAndRotation(Grid->GetActorTransform().TransformPosition(Local),
 			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
@@ -383,6 +420,30 @@ void APlayerCharacter::UpdateTargetMarker()
 	}
 
 	TargetMarker->SetVisibility(false);
+}
+
+void APlayerCharacter::UpdatePlotMarkers()
+{
+	// Lays a marker on the ground over one grid cell, matching UpdateTargetMarker.
+	auto PlaceMarker = [this](UStaticMeshComponent* Marker, bool bHasCell, const FIntPoint& Cell)
+	{
+		if (!Marker) return;
+		if (!Grid || !bHasCell)
+		{
+			Marker->SetVisibility(false);
+			return;
+		}
+		// The plane mesh is 100 units square.
+		const FVector Local = Grid->GridToWorldPosition(Cell) + FVector(0.0f, 0.0f, 0.1f * Grid->CellSize + 4.0f);
+		const float Size = Grid->CellSize * 0.9f / 100.0f;
+		Marker->SetWorldLocationAndRotation(Grid->GetActorTransform().TransformPosition(Local),
+			FRotator(0.0f, Grid->GetActorRotation().Yaw, 0.0f));
+		Marker->SetWorldScale3D(FVector(Size, Size, 1.0f));
+		Marker->SetVisibility(true);
+	};
+
+	PlaceMarker(PlotStartMarker, bHasPlotStart, PlotStart);
+	PlaceMarker(PlotEndMarker, bHasPlotEnd, PlotEnd);
 }
 
 void APlayerCharacter::Interact()
@@ -618,17 +679,12 @@ void APlayerCharacter::DropHeldItem()
 bool APlayerCharacter::ClearFacingTile()
 {
 	if (!Grid) return false;
-	FIntVector Cell;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
-	if (!FarmTargeting::TopTile(*Grid, Column, Cell)) return false;
-	if (!Grid->GetTile(FIntPoint(Cell.X, Cell.Y)))
+	if (!Grid->GetTile(FIntPoint(Column.X, Column.Y)))
 	{
 		return false;	
 	}
-	else
-	{
-		Grid->RemoveTile(FIntPoint(Cell.X, Cell.Y));
-	}
+	Grid->ClearAt(FIntPoint(Column.X, Column.Y));
 	if (ProgressComponent) ProgressComponent->AddTilesCleared(1);
 	return true;
 }
@@ -639,6 +695,34 @@ void APlayerCharacter::PlaceTile()
 	FIntVector Cell;
 	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
 	if (FarmTargeting::FirstFreeCell(*Grid, Column, Cell)) Grid->PlaceTile(FIntPoint(Cell.X, Cell.Y), PlaceholderTile);
+}
+
+void APlayerCharacter::SetPlotStart()
+{
+	if (!Grid) return;
+	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
+	const FIntPoint Cell(Column.X, Column.Y);
+	const FTileData* Tile = Grid->GetTile(Cell);
+	if (Tile && Tile->Type == PlaceholderTile)
+	{
+		PlotStart = Cell;
+		bHasPlotStart = true;
+		FinishPlotIfComplete();
+	}
+}
+
+void APlayerCharacter::SetPlotEnd()
+{
+	if (!Grid) return;
+	const FIntVector Column = FarmTargeting::FacingColumn(*Grid, GetActorLocation(), GetActorForwardVector());
+	const FIntPoint Cell(Column.X, Column.Y);
+	const FTileData* Tile = Grid->GetTile(Cell);
+	if (Tile && Tile->Type == PlaceholderTile)
+	{
+		PlotEnd = Cell;
+		bHasPlotEnd = true;
+		FinishPlotIfComplete();
+	}
 }
 
 void APlayerCharacter::SkipGuide()
@@ -696,4 +780,22 @@ UFarmMenuSubsystem* APlayerCharacter::Menus() const
 	if (!PC || !PC->IsLocalController()) return nullptr;
 	ULocalPlayer* LocalPlayer = PC->GetLocalPlayer();
 	return LocalPlayer ? LocalPlayer->GetSubsystem<UFarmMenuSubsystem>() : nullptr;
+}
+
+void APlayerCharacter::FinishPlotIfComplete()
+{
+	if (bHasPlotStart && bHasPlotEnd)
+	{
+		const FIntPoint Min(FMath::Min(PlotStart.X, PlotEnd.X), FMath::Min(PlotStart.Y, PlotEnd.Y));
+		const FIntPoint Max(FMath::Max(PlotStart.X, PlotEnd.X), FMath::Max(PlotStart.Y, PlotEnd.Y));
+		const int32 CellCount = (Max.X - Min.X + 1) * (Max.Y - Min.Y + 1);
+		OnPlotAreaSelected.Broadcast(Min, Max, CellCount);
+
+		// Reset after broadcasting, so listeners see the selection while handling it.
+		bHasPlotStart = false;
+		bHasPlotEnd = false;
+		PlotStart = FIntPoint::NoneValue;
+		PlotEnd = FIntPoint::NoneValue;
+	}
+	UpdatePlotMarkers();
 }

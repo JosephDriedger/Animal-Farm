@@ -5,8 +5,6 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Core/AnimalFarmGameInstance.h"
-#include "Core/AnimalFarmSaveGame.h"
 #include "Engine/StaticMesh.h"
 
 
@@ -26,6 +24,13 @@ void ATileGrid::RefreshAllTiles()
 	}
 }
 
+void ATileGrid::Clear()
+{
+	Plots.Empty();
+	Tiles.Empty();
+	InitializeGrid();
+}
+
 UMaterialInterface* ATileGrid::GetMaterialForType(const ETileType Type) const
 {
 	switch (Type)
@@ -42,7 +47,7 @@ UMaterialInterface* ATileGrid::GetMaterialForType(const ETileType Type) const
 void ATileGrid::BeginPlay()
 {
 	Super::BeginPlay();
-	LoadTileGrid();
+	InitializeGrid();
 }
 
 void ATileGrid::Tick(float DeltaTime)
@@ -74,6 +79,7 @@ FTileGridSaveData ATileGrid::SaveTileGrid()
 	{
 		if (Tile.Value.IsValid())
 		{
+			if (Tile.Value->Type == OvergrownTile) { continue; }
 			SaveData.Tiles.Add(Tile.Key, *Tile.Value);
 		}
 	}
@@ -87,25 +93,11 @@ FTileGridSaveData ATileGrid::SaveTileGrid()
 	return SaveData;
 }
 
-void ATileGrid::LoadTileGrid()
+void ATileGrid::LoadTileGrid(FTileGridSaveData TileGridSaveData)
 {
-	UAnimalFarmGameInstance* GI = Cast<UAnimalFarmGameInstance>(GetGameInstance());
+	UE_LOG(LogTemp, Warning, TEXT("LoadTileGrid: %d tiles, %d plots in save."), TileGridSaveData.Tiles.Num(), TileGridSaveData.Plots.Num());
 
-	if (!GI)
-	{
-		UE_LOG(LogTemp, Error, TEXT("LoadTileGrid: GameInstance is not UAnimalFarmGameInstance (check Project Settings > Maps & Modes)."));
-		return;
-	}
-	if (!IsValid(GI->SaveData))
-	{
-		UE_LOG(LogTemp, Error, TEXT("LoadTileGrid: SaveData is null."));
-		return;
-	}
-
-	const FTileGridSaveData& SaveData = GI->SaveData->TileGridSaveData;
-	UE_LOG(LogTemp, Warning, TEXT("LoadTileGrid: %d tiles, %d plots in save."), SaveData.Tiles.Num(), SaveData.Plots.Num());
-
-	for (const TPair<FIntPoint, FTileData>& Tile : SaveData.Tiles)
+	for (const TPair<FIntPoint, FTileData>& Tile : TileGridSaveData.Tiles)
 	{
 		if (FTileData* NewTile = PlaceTile(Tile.Key, Tile.Value.Type))
 		{
@@ -113,9 +105,21 @@ void ATileGrid::LoadTileGrid()
 		}
 	}
 
-	for (const FPlotData& Plot : SaveData.Plots)
+	for (const FPlotData& Plot : TileGridSaveData.Plots)
 	{
 		Plots.Add(MakeShared<FPlotData>(Plot));
+	}
+}
+
+void ATileGrid::InitializeGrid()
+{
+	for (int x = -Width/2; x <= Width/2; x++)
+	{
+		for (int y = -Length/2; y <= Length/2; y++)
+		{
+			FIntPoint Position(x, y);
+			if (!GetTile(Position)) PlaceTile(Position, OvergrownTile);
+		}
 	}
 }
 
@@ -127,9 +131,9 @@ FTileData* ATileGrid::GetTile(const FIntPoint Position) const
 
 FTileData* ATileGrid::PlaceTile(const FIntPoint Position, const ETileType Type)
 {
-	if (Tiles.Contains(Position))
+	if (Tiles.Contains(Position) && !GetPlot(Position))
 	{
-		return nullptr;
+		RemoveTile(Position);
 	}
 	
 	if (GEngine)
@@ -299,6 +303,18 @@ EPlantType ATileGrid::HarvestAt(const FIntPoint Position)
 
 	OnPlantHarvested.Broadcast(Position, Harvested);
 	return Harvested;
+}
+
+bool ATileGrid::ClearAt(const FIntPoint Position)
+{
+	FTileData* Tile = GetTile(Position);
+	if (Tile && Tile->Type == OvergrownTile)
+	{
+		RemoveTile(Position);
+		PlaceTile(Position, PlaceholderTile);
+		return true;
+	}
+	return false;
 }
 
 void ATileGrid::UpdateTiles(const float DeltaTime)

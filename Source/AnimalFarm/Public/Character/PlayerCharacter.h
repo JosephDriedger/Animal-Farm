@@ -30,6 +30,7 @@ class USpringArmComponent;
 class ATileGrid;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHeldItemUseRequested, UItemDataAsset*, Item);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnPlotAreaSelected, FIntPoint, Min, FIntPoint, Max, int32, CellCount);
 
 UCLASS()
 class ANIMALFARM_API APlayerCharacter : public ABaseCharacter
@@ -55,6 +56,11 @@ public:
 	// Tile/tool handlers validate their action, then consume a held unit only on success.
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnHeldItemUseRequested OnHeldItemUseRequested;
+	
+	// Fired when both plot corners have been placed. Min/Max are the inclusive corners of the
+	// rectangle (in either order of placement) and CellCount is its area in cells.
+	UPROPERTY(BlueprintAssignable, Category = "Interaction")
+	FOnPlotAreaSelected OnPlotAreaSelected;
 	
 	// Opens the storage panel beside the player inventory (building/container interaction).
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
@@ -112,6 +118,11 @@ public:
 	// Land cleared and money earned, which unlock building blueprints in the shop (#50).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UFarmProgressComponent> ProgressComponent;
+	
+	UPROPERTY(EditAnywhere, Category="Input Actions")
+	TObjectPtr<UInputAction> PlacePlotStart;
+	UPROPERTY(EditAnywhere, Category="Input Actions")
+	TObjectPtr<UInputAction> PlacePlotEnd;
 
 protected:
 	
@@ -129,6 +140,21 @@ protected:
 	// otherwise the tile in front of them.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
 	TObjectPtr<UStaticMeshComponent> TargetMarker;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
+	TObjectPtr<UStaticMeshComponent> PlotStartMarker;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
+	TObjectPtr<UStaticMeshComponent> PlotEndMarker;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction|Materials")
+	TObjectPtr<UMaterialInterface> TargetMaterial;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction|Materials")
+	TObjectPtr<UMaterialInterface> PlotStartMaterial;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction|Materials")
+	TObjectPtr<UMaterialInterface> PlotEndMaterial;
 
 public:
 	// --- Camera (#13): a fixed-angle camera that follows the player. ---
@@ -236,6 +262,9 @@ public:
 	// no animation Blueprint running.
 	UFUNCTION(BlueprintCallable, Category = "Animation")
 	bool PlayActionAnimation(UAnimSequenceBase* Animation);
+	
+	UFUNCTION(BlueprintCallable, Category = "Grid")
+	void CreateField(FIntPoint Start, FIntPoint End);
 
 protected:
 	void Move(const FInputActionValue& Value);
@@ -247,14 +276,31 @@ protected:
 	// Right click: puts a tile back in front of the player.
 	void PlaceTile();
 
-	UPROPERTY()
+	UPROPERTY(BlueprintReadOnly, Category = "Grid")
 	TObjectPtr<ATileGrid> Grid;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Interaction")
+	FIntPoint PlotStart = FIntPoint::NoneValue;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Interaction")
+	FIntPoint PlotEnd = FIntPoint::NoneValue;
+	
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	void SetPlotStart();
+	
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	void SetPlotEnd();
 
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmInputConfig> FarmInput;
 
 	TWeakObjectPtr<AActor> InteractTarget;
+	TWeakObjectPtr<AActor> PlotStartTarget;
+	TWeakObjectPtr<AActor> PlotEndTarget;
+	
+	bool bHasPlotStart = false;
+	bool bHasPlotEnd = false;
 
 	// Primitives on the target that have custom depth turned on for the outline.
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> HighlightedPrimitives;
@@ -267,6 +313,11 @@ private:
 	void ApplyCameraSettings();
 	void SetHighlight(AActor* NewTarget);
 	void UpdateTargetMarker();
+	void UpdatePlotMarkers();
+	
+	void FinishPlotIfComplete();
+	
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	bool ClearFacingTile();
 
 	// The inventory or storage panel currently on screen, if any.
