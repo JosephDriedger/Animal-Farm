@@ -5,6 +5,7 @@
 #include "Farmhand.generated.h"
 
 class AFarmhandWorkstation;
+class ATileGrid;
 class UAnimSequenceBase;
 class UInventoryComponent;
 
@@ -25,8 +26,8 @@ enum class EFarmhandState : uint8
 };
 
 // A farmhand NPC (#20). Spawned by an AFarmhandWorkstation. It walks to whatever is ready on
-// the plots next to its workstation, harvests it, and carries the harvest back into the
-// workstation's storage for the player to collect.
+// the plots next to its workstation (animal products first, then ripe crops), harvests it,
+// and carries the harvest back into the workstation's storage for the player to collect.
 //
 // It walks in a straight line (pen fences have no collision), like the animals do.
 UCLASS()
@@ -48,9 +49,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Farmhand")
 	EFarmhandState GetState() const { return State; }
 
-	// What they are walking to or harvesting, if anything.
+	// The animal they are walking to or harvesting, if anything.
 	UFUNCTION(BlueprintPure, Category = "Farmhand")
 	AActor* GetTarget() const { return Target.Get(); }
+
+	// Whether they are going for a crop rather than an animal, and which tile it grows on.
+	bool HasCropTarget() const { return CropGrid.IsValid(); }
+	FIntPoint GetCropCell() const { return CropCell; }
 
 	// Runs the work for DeltaTime seconds: picks targets, harvests and delivers. Tick calls it;
 	// tests call it directly. Moving is left to the character movement, so tests place the
@@ -94,6 +99,8 @@ protected:
 private:
 	TWeakObjectPtr<AFarmhandWorkstation> Workstation;
 	TWeakObjectPtr<AActor> Target;
+	TWeakObjectPtr<ATileGrid> CropGrid;
+	FIntPoint CropCell = FIntPoint::ZeroValue;
 	EFarmhandState State = EFarmhandState::Idle;
 	float StateTime = 0.0f;
 	float LookCooldown = 0.0f;
@@ -101,6 +108,9 @@ private:
 	void SetState(EFarmhandState NewState);
 	void ReleaseTarget();
 	bool IsCarrying() const;
+	// Whether the animal or crop they claimed is still there to harvest, and where it is.
+	bool IsTargetStillReady(const AFarmhandWorkstation& Station, FVector& OutLocation) const;
+	void HarvestTarget(AFarmhandWorkstation& Station);
 	bool TryDeliver();
 	void WalkTo(const FVector& Location);
 	float FlatDistanceTo(const FVector& Location) const;

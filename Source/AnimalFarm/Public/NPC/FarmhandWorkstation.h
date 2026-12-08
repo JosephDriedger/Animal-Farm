@@ -6,16 +6,18 @@
 #include "FarmhandWorkstation.generated.h"
 
 class AFarmhand;
+class ATileGrid;
+class UItemCatalog;
+class UItemDataAsset;
 class UStaticMeshComponent;
 class UStorageComponent;
 
 // The farmhand workstation (#20, stretch goal): a tool crate that brings farmhands to work.
-// Place it next to a plot (an animal pen now, farmland once crops exist) and its farmhands
-// harvest whatever is ready on every plot within AdjacentDistance. The harvest goes into the
-// workstation's storage; the player presses E on it to take it out.
+// Place it next to a plot (an animal pen or farmland) and its farmhands harvest whatever is
+// ready on every plot within AdjacentDistance: animal products and ripe crops. The harvest goes
+// into the workstation's storage; the player presses E on it to take it out.
 //
-// Bought as a blueprint in the shop and placed in build mode like the other buildings. Until
-// the placement system (#29) spawns buildings, drop BP_FarmhandWorkstation into a level.
+// Bought as a blueprint in the shop and placed in build mode like the other buildings.
 UCLASS()
 class ANIMALFARM_API AFarmhandWorkstation : public AActor, public IInteractable
 {
@@ -36,10 +38,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workstation")
 	TSubclassOf<AFarmhand> FarmhandClass;
 
-	// A plot counts as next to the workstation when the gap between them, measured flat, is at
-	// most this. 200 is two tiles.
+	// A plot counts as in reach when the gap between it and the workstation, measured flat, is
+	// at most this. 1000 is ten tiles, so one workstation covers the pens and fields around it.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workstation", meta = (ClampMin = "0"))
-	float AdjacentDistance = 200.0f;
+	float AdjacentDistance = 1000.0f;
 
 	// Spawns FarmhandCount farmhands beside the workstation. BeginPlay does this.
 	UFUNCTION(BlueprintCallable, Category = "Workstation")
@@ -56,11 +58,29 @@ public:
 	// has claimed. Claims it for Worker. Null when there is nothing to do.
 	AActor* ClaimWork(AFarmhand* Worker);
 
-	// Lets go of a claim so another farmhand can take it.
+	// The nearest ripe crop next to the workstation that no other farmhand has claimed: on
+	// farmland next to it, or a lone tilled tile within reach. Claims it for Worker. False when
+	// there is none.
+	bool ClaimCrop(AFarmhand* Worker, ATileGrid*& OutGrid, FIntPoint& OutCell);
+
+	// Lets go of a claim (animal or crop) so another farmhand can take it.
 	void ReleaseWork(AFarmhand* Worker);
 
 	// Whether another farmhand already claimed Target.
 	bool IsClaimed(const AActor* Target) const;
+
+	// Whether a farmhand already claimed the crop at Cell.
+	bool IsCropClaimed(FIntPoint Cell) const;
+
+	// Whether the crop at Cell (or the farmland it grows in) is close enough to work.
+	bool IsCropNextTo(ATileGrid* Grid, FIntPoint Cell) const;
+
+	// The item a crop is harvested as, from ItemCatalog. Null if there is none.
+	UItemDataAsset* FindCropItem(ATileGrid* Grid, FIntPoint Cell) const;
+
+	// Where crop items come from. Defaults to DA_ItemCatalog.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Workstation")
+	TObjectPtr<UItemCatalog> ItemCatalog;
 
 	// Where farmhands stand to drop off the harvest: just in front of the crate.
 	FVector GetDropOffLocation() const;
@@ -88,6 +108,12 @@ private:
 
 	// Target -> the farmhand going for it.
 	TMap<TWeakObjectPtr<AActor>, TWeakObjectPtr<AFarmhand>> Claims;
+
+	// Crop cell -> the farmhand going for it.
+	TMap<FIntPoint, TWeakObjectPtr<AFarmhand>> CropClaims;
+
+	// The flat box the workstation takes up.
+	FBox2D GetFootprint() const;
 
 	void PruneClaims();
 };

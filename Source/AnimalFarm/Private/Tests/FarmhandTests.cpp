@@ -6,11 +6,13 @@
 #include "Components/BuildModeComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/StorageComponent.h"
+#include "Data/ItemCatalog.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "NPC/Farmhand.h"
 #include "NPC/FarmhandWorkstation.h"
+#include "Tilemap/TileGrid.h"
 
 // Farmhands and their workstation (#20), in a bare game world. Nothing ticks, so the test
 // steps each farmhand's work and moves them by hand where they would have walked.
@@ -177,6 +179,94 @@ bool FFarmhandWorkTest::RunTest(const FString& Parameters)
 	// Removing the workstation takes its farmhands with it.
 	Station->Destroy();
 	TestFalse(TEXT("Farmhand gone with the workstation"), IsValid(Hand));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmhandCropTest, "AnimalFarm.Farmhands.Crops",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmhandCropTest::RunTest(const FString& Parameters)
+{
+	using namespace FarmhandTests;
+	FWorldScope Scope;
+	UWorld* World = Scope.World;
+	UItemDataAsset* WheatItem = MakeItem(TEXT("Wheat"), EItemType::Crop);
+	UItemCatalog* Catalog = NewObject<UItemCatalog>();
+	Catalog->Items.Add(WheatItem);
+
+	// A 3 x 1 field along X from the origin (cells are 100 wide), and a lone tilled tile far off.
+	ATileGrid* Grid = Spawn<ATileGrid>(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
+	for (int32 X = 0; X < 3; ++X) Grid->PlaceTile(FIntPoint(X, 0), PlaceholderTile);
+	Grid->CreatePlot(FIntPoint(0, 0), FIntPoint(2, 0), Field);
+	Grid->PlaceTile(FIntPoint(30, 30), FieldTile);
+	auto Ripen = [Grid](FIntPoint Cell)
+	{
+		Grid->PlantAt(Cell, Wheat);
+		Grid->GetTile(Cell)->Growth = 1.0f;
+	};
+
+	// Just past the east end of the field.
+	AFarmhandWorkstation* Station = Spawn<AFarmhandWorkstation>(World, FVector(450.0f, 50.0f, 0.0f));
+	if (!TestNotNull(TEXT("The workstation spawns"), Station)) return false;
+	Station->ItemCatalog = Catalog;
+	Station->SpawnFarmhands();
+	TArray<AFarmhand*> Hands = Station->GetFarmhands();
+	if (!TestEqual(TEXT("One farmhand"), Hands.Num(), 1)) return false;
+	AFarmhand* Hand = Hands[0];
+
+	TestTrue(TEXT("The far end of the field counts, since the field is next to it"), Station->IsCropNextTo(Grid, FIntPoint(0, 0)));
+	TestFalse(TEXT("A lone tile across the farm does not"), Station->IsCropNextTo(Grid, FIntPoint(30, 30)));
+
+	// Planted but not ripe: nothing to do.
+	Grid->PlantAt(FIntPoint(1, 0), Wheat);
+	Step(Hand, 1.1f);
+	TestEqual(TEXT("Idle while the wheat grows"), Hand->GetState(), EFarmhandState::Idle);
+
+	Ripen(FIntPoint(0, 0));
+	Ripen(FIntPoint(30, 30));
+	Step(Hand, 1.1f);
+	TestEqual(TEXT("A ripe crop sends them out"), Hand->GetState(), EFarmhandState::GoingToHarvest);
+	TestTrue(TEXT("They go for a crop"), Hand->HasCropTarget());
+	TestEqual(TEXT("The one in the field next to the workstation"), Hand->GetCropCell(), FIntPoint(0, 0));
+	TestTrue(TEXT("It is claimed"), Station->IsCropClaimed(FIntPoint(0, 0)));
+	TestFalse(TEXT("The far one is left alone"), Station->IsCropClaimed(FIntPoint(30, 30)));
+
+	Hand->SetActorLocation(Grid->GridToWorldPosition(FIntPoint(0, 0)) + FVector(60.0f, 0.0f, 90.0f));
+	Step(Hand, 0.1f);
+	TestEqual(TEXT("Next to it, they harvest"), Hand->GetState(), EFarmhandState::Harvesting);
+	Step(Hand, 1.1f);
+	TestFalse(TEXT("The crop is picked"), Grid->IsCropRipe(FIntPoint(0, 0)));
+	TestEqual(TEXT("The tile is empty"), Grid->GetCropStage(FIntPoint(0, 0)), -1);
+	TestEqual(TEXT("They carry the wheat"), Hand->Carried->GetQuantity(WheatItem), 1);
+	TestEqual(TEXT("And head back"), Hand->GetState(), EFarmhandState::Returning);
+	TestFalse(TEXT("The claim is let go"), Station->IsCropClaimed(FIntPoint(0, 0)));
+
+	Hand->SetActorLocation(Station->GetDropOffLocation());
+	Step(Hand, 0.1f);
+	TestEqual(TEXT("The wheat goes into the workstation"), Station->Storage->GetQuantity(WheatItem), 1);
+
+	// The player picks it first: the farmhand gives up.
+	Ripen(FIntPoint(2, 0));
+	Step(Hand, 1.1f);
+	TestEqual(TEXT("Off to the next crop"), Hand->GetCropCell(), FIntPoint(2, 0));
+	Grid->HarvestAt(FIntPoint(2, 0));
+	Step(Hand, 0.1f);
+	TestEqual(TEXT("Gone: back to idle"), Hand->GetState(), EFarmhandState::Idle);
+	TestFalse(TEXT("No crop target"), Hand->HasCropTarget());
+
+	// Animals come before crops.
+	AAnimalPen* Pen = Spawn<AAnimalPen>(World, FVector(450.0f, 350.0f, 0.0f));
+	Pen->SetHalfSize(FVector2D(150.0f, 150.0f));
+	UItemDataAsset* Wool = MakeItem(TEXT("Wool"), EItemType::AnimalProduct);
+	AFarmAnimal* Sheep = ReadyAnimal(World, Pen, FVector(450.0f, 350.0f, 0.0f), Wool, WheatItem);
+	Ripen(FIntPoint(2, 0));
+	Step(Hand, 1.1f);
+	TestEqual(TEXT("The sheep first"), Hand->GetTarget(), static_cast<AActor*>(Sheep));
+	TestFalse(TEXT("Not the crop"), Hand->HasCropTarget());
+
+	Station->Destroy();
+	Grid->Destroy();
 	return true;
 }
 
