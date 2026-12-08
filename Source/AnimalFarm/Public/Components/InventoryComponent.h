@@ -85,6 +85,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void ClearSelection();
 
+	// The first slots, shown on the HUD hotbar and picked with the number keys.
+	static constexpr int32 HotbarSize = 8;
+
+	// Holds what is in hotbar slot HotbarIndex, or nothing when it is empty. False when out of range.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool SelectHotbarSlot(int32 HotbarIndex);
+
+	// Holds the next (Direction > 0) or previous filled hotbar slot, wrapping around. False when
+	// the hotbar is empty.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool CycleHotbar(int32 Direction);
+
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	int32 GetSelectedSlot() const { return SelectedSlot; }
 

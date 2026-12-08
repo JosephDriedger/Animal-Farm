@@ -182,6 +182,28 @@ void UInventoryComponent::ClearSelection()
 	OnHeldItemChanged.Broadcast(INDEX_NONE, nullptr, 0);
 }
 
+bool UInventoryComponent::SelectHotbarSlot(int32 HotbarIndex)
+{
+	if (HotbarIndex < 0 || HotbarIndex >= FMath::Min(HotbarSize, GetCapacity())) return false;
+	if (!SelectSlot(HotbarIndex)) ClearSelection();
+	return true;
+}
+
+bool UInventoryComponent::CycleHotbar(int32 Direction)
+{
+	const int32 Count = FMath::Min(HotbarSize, GetCapacity());
+	if (Count <= 0) return false;
+	const int32 Step = Direction < 0 ? -1 : 1;
+	// From the held hotbar slot, or from just outside the bar when nothing in it is held.
+	int32 Index = (SelectedSlot >= 0 && SelectedSlot < Count) ? SelectedSlot : (Step > 0 ? -1 : Count);
+	for (int32 Tries = 0; Tries < Count; ++Tries)
+	{
+		Index = (Index + Step + Count) % Count;
+		if (GetSlot(Index).Item) return SelectSlot(Index);
+	}
+	return false;
+}
+
 bool UInventoryComponent::ConsumeHeldItem(int32 Quantity)
 {
 	return RemoveFromSlot(SelectedSlot, Quantity);

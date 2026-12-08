@@ -227,6 +227,30 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	
 	Input->BindAction(FarmInput->PlotStart, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotStart);
 	Input->BindAction(FarmInput->PlotEnd, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotEnd);
+
+	// Hotbar: the number keys pick a slot, Q and R (or the shoulders) step through the filled ones.
+	Input->BindAction(FarmInput->HotbarNext, ETriggerEvent::Started, this, &APlayerCharacter::HotbarNext);
+	Input->BindAction(FarmInput->HotbarPrevious, ETriggerEvent::Started, this, &APlayerCharacter::HotbarPrevious);
+	for (int32 Index = 0; Index < FarmInput->HotbarSlots.Num(); ++Index)
+	{
+		Input->BindActionValueLambda(FarmInput->HotbarSlots[Index], ETriggerEvent::Started,
+			[this, Index](const FInputActionValue&) { SelectHotbarSlot(Index); });
+	}
+}
+
+void APlayerCharacter::SelectHotbarSlot(int32 Index)
+{
+	if (InventoryComponent && InventoryComponent->SelectHotbarSlot(Index)) UFarmAudioSubsystem::Play(this, EFarmSound::UIClick);
+}
+
+void APlayerCharacter::HotbarNext()
+{
+	if (InventoryComponent && InventoryComponent->CycleHotbar(1)) UFarmAudioSubsystem::Play(this, EFarmSound::UIClick);
+}
+
+void APlayerCharacter::HotbarPrevious()
+{
+	if (InventoryComponent && InventoryComponent->CycleHotbar(-1)) UFarmAudioSubsystem::Play(this, EFarmSound::UIClick);
 }
 
 // Called when the game starts or when spawned

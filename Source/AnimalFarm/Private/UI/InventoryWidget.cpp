@@ -21,15 +21,16 @@
 #include "InputCoreTypes.h"
 #include "UI/FarmUIStyle.h"
 
-void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex, UInventoryComponent* InTransferTarget)
+void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex, UInventoryComponent* InTransferTarget,
+	const FVector2D& SlotSize)
 {
 	Inventory = InInventory;
 	Index = InIndex;
 	TransferTarget = InTransferTarget;
 	OnClicked.AddUniqueDynamic(this, &UInventorySlotButton::Select);
 	USizeBox* Size = NewObject<USizeBox>(this);
-	Size->SetWidthOverride(124.0f);
-	Size->SetHeightOverride(104.0f);
+	Size->SetWidthOverride(SlotSize.X);
+	Size->SetHeightOverride(SlotSize.Y);
 	// Slot number top-left, icon in the middle, name along the bottom, count bottom-right.
 	UOverlay* Layers = NewObject<UOverlay>(this);
 	NumberLabel = NewObject<UTextBlock>(this);
@@ -39,7 +40,8 @@ void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex
 	NumberSlot->SetVerticalAlignment(VAlign_Top);
 
 	Icon = NewObject<UImage>(this);
-	Icon->SetDesiredSizeOverride(FVector2D(60.0f, 60.0f));
+	const float IconSize = FMath::Min(60.0f, SlotSize.Y * 0.55f);
+	Icon->SetDesiredSizeOverride(FVector2D(IconSize, IconSize));
 	UOverlaySlot* IconSlot = Layers->AddChildToOverlay(Icon);
 	IconSlot->SetHorizontalAlignment(HAlign_Center);
 	IconSlot->SetVerticalAlignment(VAlign_Center);
@@ -50,7 +52,8 @@ void UInventorySlotButton::Setup(UInventoryComponent* InInventory, int32 InIndex
 	Label->SetJustification(ETextJustify::Center);
 	// A fixed width keeps names inside the slot; Refresh shortens long ones.
 	USizeBox* LabelWidth = NewObject<USizeBox>(this);
-	LabelWidth->SetWidthOverride(108.0f);
+	LabelWidth->SetWidthOverride(SlotSize.X - 16.0f);
+	MaxNameLength = FMath::Max(4, FMath::FloorToInt((SlotSize.X - 16.0f) / 9.0f));
 	LabelWidth->SetClipping(EWidgetClipping::ClipToBounds);
 	LabelWidth->SetContent(Label);
 	UOverlaySlot* LabelSlot = Layers->AddChildToOverlay(LabelWidth);
@@ -90,7 +93,7 @@ void UInventorySlotButton::Refresh()
 	const FItemData Data = Stack.Item->GetItemData();
 	// Slots are narrow: shorten long names by hand (Slate ellipsis ignores centred text).
 	FString Name = Data.DisplayName.ToString();
-	if (Name.Len() > 12) Name = Name.Left(11).TrimEnd() + TEXT("…");
+	if (Name.Len() > MaxNameLength) Name = Name.Left(MaxNameLength - 1).TrimEnd() + TEXT("…");
 	Label->SetText(FText::FromString(Name));
 	Label->SetColorAndOpacity(FSlateColor(FarmUI::Colors::Text));
 	if (CountLabel)

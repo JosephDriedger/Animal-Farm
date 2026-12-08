@@ -124,6 +124,44 @@ bool FInventorySelectionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryHotbarTest, "AnimalFarm.Inventory.Hotbar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FInventoryHotbarTest::RunTest(const FString& Parameters)
+{
+	UInventoryComponent* Inventory = NewObject<UInventoryComponent>();
+	UItemDataAsset* Hoe = InventoryTests::MakeItem(TEXT("Hoe"), 1);
+	UItemDataAsset* Can = InventoryTests::MakeItem(TEXT("Can"), 1);
+	UItemDataAsset* Seeds = InventoryTests::MakeItem(TEXT("Seeds"), 10);
+	Inventory->AddItem(Hoe);
+	Inventory->AddItem(Can);
+	Inventory->AddItems(Seeds, 5);
+	TestTrue(TEXT("The first item is held"), Inventory->GetHeldItem() == Hoe);
+
+	// The number keys pick a slot; an empty one leaves the hands empty.
+	TestTrue(TEXT("Slot 3 is picked"), Inventory->SelectHotbarSlot(2));
+	TestTrue(TEXT("The seeds are held"), Inventory->GetHeldItem() == Seeds);
+	TestTrue(TEXT("An empty slot is picked"), Inventory->SelectHotbarSlot(5));
+	TestNull(TEXT("Nothing is held"), Inventory->GetHeldItem());
+	TestFalse(TEXT("Past the hotbar is refused"), Inventory->SelectHotbarSlot(UInventoryComponent::HotbarSize));
+	TestFalse(TEXT("A negative slot is refused"), Inventory->SelectHotbarSlot(-1));
+
+	// Stepping skips empty slots and wraps around.
+	TestTrue(TEXT("Next from empty hands"), Inventory->CycleHotbar(1));
+	TestEqual(TEXT("Goes to the first filled slot"), Inventory->GetSelectedSlot(), 0);
+	Inventory->CycleHotbar(1);
+	TestEqual(TEXT("Then the second"), Inventory->GetSelectedSlot(), 1);
+	Inventory->CycleHotbar(1);
+	Inventory->CycleHotbar(1);
+	TestEqual(TEXT("Wraps past the empty slots to the start"), Inventory->GetSelectedSlot(), 0);
+	Inventory->CycleHotbar(-1);
+	TestEqual(TEXT("Back wraps to the last filled slot"), Inventory->GetSelectedSlot(), 2);
+
+	UInventoryComponent* Empty = NewObject<UInventoryComponent>();
+	TestFalse(TEXT("An empty hotbar has nothing to step to"), Empty->CycleHotbar(1));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryPickupTest, "AnimalFarm.Inventory.DropAndPickup",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

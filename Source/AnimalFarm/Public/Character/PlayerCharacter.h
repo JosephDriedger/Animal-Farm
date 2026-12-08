@@ -54,6 +54,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void DropHeldItem();
 
+	// Hotbar keys: hold the item in slot Index (0-based), or step to the next or previous filled slot.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void SelectHotbarSlot(int32 Index);
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void HotbarNext();
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void HotbarPrevious();
+
 	// Tile/tool handlers validate their action, then consume a held unit only on success.
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnHeldItemUseRequested OnHeldItemUseRequested;
