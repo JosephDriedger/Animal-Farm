@@ -15,6 +15,15 @@ enum class EBuildModeState : uint8
 	Placing UMETA(ToolTip = "An option is chosen; the placement preview is showing.")
 };
 
+// What confirming an option does (#30, #31).
+UENUM(BlueprintType)
+enum class EBuildTool : uint8
+{
+	Build UMETA(ToolTip = "Place a new plot or building."),
+	Move UMETA(ToolTip = "Pick up a plot or building and set it down somewhere else."),
+	Remove UMETA(ToolTip = "Take down a plot or building and free its tiles.")
+};
+
 // Something the player can build. Plots are always available and resizable; buildings
 // come from blueprint items the player owns and have a fixed footprint.
 USTRUCT(BlueprintType)
@@ -39,6 +48,11 @@ struct ANIMALFARM_API FBuildOption
 	// The blueprint item that unlocks this building; null for plots.
 	UPROPERTY(BlueprintReadOnly, Category = "Build")
 	TObjectPtr<UItemDataAsset> Blueprint = nullptr;
+
+	// Build for plots and buildings. The Move and Remove tools act on what is already built;
+	// while something is carried, the option is that thing with Tool set to Move.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
+	EBuildTool Tool = EBuildTool::Build;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBuildModeStateChanged, EBuildModeState, NewState);
@@ -118,8 +132,30 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Build")
 	void Cancel();
 
+	// With the Move tool chosen, picks up What (a plot or building whose footprint starts at
+	// From) so the preview carries it. Confirming then fires OnConfirmed with What (Tool Move)
+	// while GetCarryFrom still says where it came from. Its size can't change on the way.
+	UFUNCTION(BlueprintCallable, Category = "Build")
+	bool StartCarrying(const FBuildOption& What, FIntPoint InSize, FIntPoint From);
+
+	UFUNCTION(BlueprintPure, Category = "Build")
+	bool IsCarrying() const { return bCarrying; }
+
+	// Where the carried thing's footprint started.
+	UFUNCTION(BlueprintPure, Category = "Build")
+	FIntPoint GetCarryFrom() const { return CarryFrom; }
+
+	// The build option for an ID, as the menu would offer it, or a bare one if it isn't on offer
+	// (a blueprint the player no longer holds). Used to name what the Move tool picks up.
+	UFUNCTION(BlueprintPure, Category = "Build")
+	FBuildOption FindOption(FName OptionID) const;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
 	TArray<FBuildOption> PlotOptions;
+
+	// Move and Remove, listed after the plots and buildings.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
+	TArray<FBuildOption> ToolOptions;
 
 	// Footprints for blueprint buildings, by item ID. Unlisted buildings use 1x1.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
@@ -141,6 +177,8 @@ private:
 	FIntPoint Size = FIntPoint(1, 1);
 	bool bPlacementValid = true;
 	FText InvalidReason;
+	bool bCarrying = false;
+	FIntPoint CarryFrom = FIntPoint::NoneValue;
 
 	void SetState(EBuildModeState NewState);
 	void ClearSelection();

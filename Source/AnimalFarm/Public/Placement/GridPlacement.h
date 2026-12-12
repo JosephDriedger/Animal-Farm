@@ -41,6 +41,11 @@ public:
 	virtual AActor* Place(const FBuildOption& Option, FIntPoint Origin, FIntPoint Size) override;
 	virtual AActor* GetOccupant(FIntPoint Cell) const override;
 	virtual bool Remove(AActor* Placed) override;
+	virtual bool FindPlaced(FIntPoint Cell, FName& OutID, FIntPoint& OutOrigin, FIntPoint& OutSize) const override;
+	virtual bool CanRemoveAt(FIntPoint Cell, FText& OutReason) const override;
+	virtual bool RemoveAt(FIntPoint Cell) override;
+	virtual bool CanMove(FIntPoint From, FIntPoint NewOrigin, FText& OutReason) const override;
+	virtual bool Move(FIntPoint From, FIntPoint NewOrigin) override;
 
 	// A building (or pen) placed in build mode, for saving.
 	struct FPlacedBuilding
@@ -69,6 +74,9 @@ private:
 
 	// Spawns the actor for a building ID over a footprint and marks its cells occupied.
 	AActor* SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size);
+
+	// The building record covering Cell, or null for farmland and empty tiles.
+	const FPlacedBuilding* FindBuilding(FIntPoint Cell) const;
 
 	TMap<FIntPoint, TWeakObjectPtr<AActor>> Occupants;
 	TArray<FPlacedBuilding> Buildings;
