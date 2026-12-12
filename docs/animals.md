@@ -32,7 +32,7 @@ The animal's need indicator (#52) only tracks food. It shows "hungry" until the 
 - A fed adult has its product ready to collect.
 - Every animal is then hungry again.
 
-There is no day/night cycle yet (#37). Until there is, type `Farm.NextDay` in the console (`~`) to advance every animal. Once the cycle exists, it should call `AFarmAnimal::AdvanceDayForAll(World)` at the start of each day.
+The day/night cycle (#37) calls `AFarmAnimal::AdvanceDayForAll(World)` at midnight. To skip ahead, type `Farm.NextDay` in the console (`~`). Feed troughs can feed animals automatically (see `day-cycle-and-automation.md`).
 
 ### Hooks for the growth system (#36)
 

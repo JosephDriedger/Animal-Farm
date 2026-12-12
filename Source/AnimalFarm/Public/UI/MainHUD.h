@@ -11,9 +11,10 @@ class UInventoryComponent;
 class UInventorySlotButton;
 class UItemDataAsset;
 class UTextBlock;
+class UWidget;
 
 /**
- * Always-on HUD: the money total and the hotbar.
+ * Always-on HUD: the money total, the day and clock, and the hotbar.
  */
 UCLASS()
 class ANIMALFARM_API UMainHUD : public UUserWidget
@@ -24,6 +25,7 @@ protected:
 
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void RefreshMoneyText(int32 NewTotal);
@@ -46,6 +48,37 @@ private:
 
 	UFUNCTION()
 	void RefreshHotbarHeld(int32 SlotIndex, UItemDataAsset* Item, int32 Quantity);
+
+	/** Adds the day number and clock to the top-left, and the new-day banner (#37, #41). */
+	void CreateDayClock();
+
+	void RefreshDayClock();
+
+	UFUNCTION()
+	void HandleNewDay(int32 Day);
+
+	UFUNCTION()
+	void HandleAutosaved(int32 SlotIndex);
+
+	void ShowBanner(const FText& Title, const FText& Subtitle);
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> DayText;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ClockText;
+
+	UPROPERTY()
+	TObjectPtr<UWidget> Banner;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> BannerTitle;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> BannerSubtitle;
+
+	// Seconds left before the banner hides.
+	float BannerTimeLeft = 0.0f;
 
 	UPROPERTY()
 	TObjectPtr<UCurrencyComponent> CurrencyComponent;
