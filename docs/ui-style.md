@@ -47,3 +47,9 @@ If the textures or fonts are missing, the helpers fall back to plain rounded box
 ```powershell
 & "C:/UE_5.8.0/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "D:\Animal-Farm\AnimalFarm.uproject" '-ExecCmds=Automation RunTests AnimalFarm.UI.Gallery; Quit' -unattended -nopause -nosplash -NoSound -RenderOffscreen -UIGallery
 ```
+
+## Branding
+
+- `Content/Splash/Splash.bmp` is the window Unreal shows while the game boots, and `EdSplash.bmp` the one it shows while the editor loads. Both are the farm painting with the logo on it, at 960×540.
+- The title screen draws the splash painting (`/Game/_Main/UI/Branding/T_AnimalFarm_Splash`, which has the logo on its left) across the whole screen and moves the menus to the right. The first time it appears after boot it fades in from black. Without that texture it falls back to the plain dark shade.
+- The source images are in `Art/Branding/`. Re-import them as UI textures (UserInterface2D compression, UI texture group, no mipmaps) when they change.

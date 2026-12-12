@@ -154,8 +154,8 @@ public:
 	bool HasWanderGoal() const { return bHasGoal; }
 	FVector GetWanderGoal() const { return WanderGoal; }
 
-	// Every animal in World moves on a day. Until the day/night cycle (#37) exists, the
-	// Farm.NextDay console command calls this.
+	// Every animal in World moves on a day. The day/night cycle (#37) calls this at midnight
+	// and on Farm.NextDay.
 	static void AdvanceDayForAll(UWorld* World);
 
 	// IFarmToolTarget: Feed eats the food, Harvest collects the product, and a crate used on an

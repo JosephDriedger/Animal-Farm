@@ -36,11 +36,6 @@ namespace
 	{
 		return Item ? Item->GetItemData().ItemID : NAME_None;
 	}
-
-	FAutoConsoleCommandWithWorld GFarmNextDayCommand(
-		TEXT("Farm.NextDay"),
-		TEXT("Starts a new day for every animal: fed days count towards growing up, then they are hungry again."),
-		FConsoleCommandWithWorldDelegate::CreateStatic(&AFarmAnimal::AdvanceDayForAll));
 }
 
 FVector2D FarmAnimals::RandomPointInPen(const FBox2D& Area, float Margin, FRandomStream& Stream)

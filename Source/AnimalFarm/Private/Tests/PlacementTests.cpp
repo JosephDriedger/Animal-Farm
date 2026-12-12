@@ -133,9 +133,16 @@ bool FGridPlacementTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Its tiles become pasture"), (uint8)Grid->GetTile(FIntPoint(3, 1))->Type, (uint8)PastureTile);
 	TestEqual(TEXT("The pen occupies them"), Placement->GetOccupant(FIntPoint(3, 1)), (AActor*)Placed);
 
+	FBuildOption Unknown;
+	Unknown.ID = TEXT("WindmillBlueprint");
+	TestFalse(TEXT("Buildings with no model yet are refused"), Placement->CanPlace(Unknown, FIntPoint(0, 2), FIntPoint(1, 1), Reason));
+
 	FBuildOption Trough;
 	Trough.ID = TEXT("FeedTroughBlueprint");
-	TestFalse(TEXT("Buildings with no model yet are refused"), Placement->CanPlace(Trough, FIntPoint(0, 2), FIntPoint(1, 1), Reason));
+	TestTrue(TEXT("A feed trough can be placed"), Placement->CanPlace(Trough, FIntPoint(0, 2), FIntPoint(2, 1), Reason));
+	FBuildOption Sprinkler;
+	Sprinkler.ID = TEXT("SprinklerBlueprint");
+	TestTrue(TEXT("A sprinkler can be placed"), Placement->CanPlace(Sprinkler, FIntPoint(0, 2), FIntPoint(1, 1), Reason));
 	TestTrue(TEXT("Removing frees the tiles"), Placement->Remove(Placed));
 	TestEqual(TEXT("Back to cleared"), (uint8)Grid->GetTile(FIntPoint(3, 1))->Type, (uint8)PlaceholderTile);
 	return true;

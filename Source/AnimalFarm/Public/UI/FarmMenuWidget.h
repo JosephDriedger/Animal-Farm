@@ -91,9 +91,28 @@ public:
 	// 0 leaves the farm fully visible, 1 hides it. Set before the widget is built.
 	void SetShade(float InShade) { Shade = FMath::Clamp(InShade, 0.0f, 1.0f); }
 
+	// On: the title screen's look, the splash art (with the game's logo on its left) filling
+	// the screen, faded in from black the first time the game boots. Falls back to the shade
+	// when the splash texture is missing. Set before the widget is built.
+	void SetTitleArt(bool bInTitleArt) { bTitleArt = bInTitleArt; }
+
+	// The splash texture, or null when it is not in the project.
+	static UTexture2D* LoadSplashArt();
+
+	// Whether the title art is up, for tests.
+	bool IsShowingTitleArt() const { return bShowingTitleArt; }
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
 	float Shade = 0.6f;
+	bool bTitleArt = false;
+	bool bShowingTitleArt = false;
+
+	// The black cover the boot fade lifts, and how far it has got.
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> BootCover;
+	float BootFade = 0.0f;
 };

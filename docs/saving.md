@@ -19,7 +19,7 @@ Loading twice gives the same farm, with nothing doubled.
 
 ## Older slots
 
-The format is versioned (`FormatVersion`, now 3). A slot from before buildings and animals were saved has `bHasFarmActors` unset, so loading it leaves the level's pens and animals as they are, as before. Slots from before the tile grid was saved likewise leave the grid alone.
+The format is versioned (`FormatVersion`, now 4: version 4 adds the day and the time of day, see `day-cycle-and-automation.md`). A slot from before buildings and animals were saved has `bHasFarmActors` unset, so loading it leaves the level's pens and animals as they are, as before. Slots from before the tile grid was saved likewise leave the grid alone.
 
 ## Tests
 

@@ -127,6 +127,10 @@ public:
 	UPROPERTY()
 	int32 Day = 1;
 
+	// Hours since midnight (#37). Only restored from format 4 on; older slots keep the clock.
+	UPROPERTY()
+	float TimeOfDay = 7.0f;
+
 	// Progression (#50): what unlocks blueprints in the shop. Older saves load these as zero.
 	UPROPERTY()
 	int32 TilesCleared = 0;
@@ -170,7 +174,7 @@ public:
 
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 3;
+	int32 FormatVersion = 4;
 
 	// Stacks as saved, and back into a storage or inventory (emptied first).
 	static TArray<FFarmSavedStack> SaveStacks(const UInventoryComponent* Inventory);

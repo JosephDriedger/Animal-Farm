@@ -9,6 +9,7 @@
 #include "Components/StorageComponent.h"
 #include "Data/ItemDataAsset.h"
 #include "EngineUtils.h"
+#include "Environment/FarmDayCycleSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Placement/GridPlacement.h"
 #include "Tilemap/TileGrid.h"
@@ -43,8 +44,11 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 	Save->SavedAtUtc = FDateTime::UtcNow();
 	Save->PlayerTransform = Player->GetActorTransform();
 	if (const UWorld* World = Player->GetWorld()) Save->PlayTimeSeconds = World->GetTimeSeconds();
-	// There is no day counter in the game yet, so Day stays at its default of 1 and the
-	// slot list reads "Day 1" until one exists.
+	if (const UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(Player))
+	{
+		Save->Day = Cycle->GetDay();
+		Save->TimeOfDay = Cycle->GetTimeOfDay();
+	}
 	if (const UCurrencyComponent* Wallet = Player->CurrencyComponent) Save->Money = Wallet->GetMoney();
 	if (const UFarmProgressComponent* Progress = Player->ProgressComponent)
 	{
@@ -220,6 +224,11 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 		}
 	}
 	ApplyFarmActors(Player->GetWorld());
+	// Slots from before the day/night cycle (format 3 and older) never had a real clock.
+	if (FormatVersion >= 4)
+	{
+		if (UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(Player)) Cycle->RestoreTime(Day, TimeOfDay);
+	}
 	return true;
 }
 

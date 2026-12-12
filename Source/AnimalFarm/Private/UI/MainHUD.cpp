@@ -13,6 +13,7 @@
 #include "Components/InventoryComponent.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Environment/FarmDayCycleSubsystem.h"
 #include "UI/InventoryWidget.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/Pawn.h"
@@ -45,10 +46,111 @@ void UMainHUD::NativeConstruct()
 		CurrencyComponent->OnMoneyChanged.AddUniqueDynamic(this, &UMainHUD::RefreshMoneyText);
 		RefreshMoneyText(CurrencyComponent->GetMoney());
 	}
+
+	if (UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(this))
+	{
+		CreateDayClock();
+		Cycle->OnNewDay.AddUniqueDynamic(this, &UMainHUD::HandleNewDay);
+		Cycle->OnAutosaved.AddUniqueDynamic(this, &UMainHUD::HandleAutosaved);
+		RefreshDayClock();
+	}
+}
+
+void UMainHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	RefreshDayClock();
+	if (Banner && BannerTimeLeft > 0.0f)
+	{
+		BannerTimeLeft -= InDeltaTime;
+		// Fade out over the last half second.
+		Banner->SetRenderOpacity(FMath::Clamp(BannerTimeLeft / 0.5f, 0.0f, 1.0f));
+		if (BannerTimeLeft <= 0.0f) Banner->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UMainHUD::CreateDayClock()
+{
+	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	if (!Canvas || DayText) return;
+
+	// "Day 3" over the clock, in a pill matching the money total on the other side.
+	UBorder* Pill = WidgetTree->ConstructWidget<UBorder>();
+	Pill->SetBrush(FarmUI::Rounded(FarmUI::Colors::CardHover, 22.0f, FarmUI::Colors::PanelOutline, 2.0f));
+	Pill->SetPadding(FMargin(18.0f, 6.0f, 18.0f, 8.0f));
+	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+	DayText = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 20.0f, true, FarmUI::Colors::Text);
+	ClockText = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 14.0f, false, FarmUI::Colors::Muted);
+	Column->AddChildToVerticalBox(DayText)->SetHorizontalAlignment(HAlign_Center);
+	Column->AddChildToVerticalBox(ClockText)->SetHorizontalAlignment(HAlign_Center);
+	Pill->SetContent(Column);
+	Pill->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+	UCanvasPanelSlot* PillSlot = Canvas->AddChildToCanvas(Pill);
+	PillSlot->SetAnchors(FAnchors(0.0f, 0.0f));
+	PillSlot->SetPosition(FVector2D(32.0f, 24.0f));
+	PillSlot->SetAutoSize(true);
+
+	// The banner announcing a new day, hidden until one starts.
+	UBorder* BannerPanel = FarmUI::MakePanel(WidgetTree, FMargin(36.0f, 16.0f));
+	UVerticalBox* BannerColumn = WidgetTree->ConstructWidget<UVerticalBox>();
+	BannerTitle = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 30.0f, true, FarmUI::Colors::Text);
+	BannerSubtitle = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 15.0f, false, FarmUI::Colors::Muted);
+	BannerColumn->AddChildToVerticalBox(BannerTitle)->SetHorizontalAlignment(HAlign_Center);
+	BannerColumn->AddChildToVerticalBox(BannerSubtitle)->SetHorizontalAlignment(HAlign_Center);
+	BannerPanel->SetContent(BannerColumn);
+	BannerPanel->SetVisibility(ESlateVisibility::Collapsed);
+	Banner = BannerPanel;
+
+	UCanvasPanelSlot* BannerSlot = Canvas->AddChildToCanvas(BannerPanel);
+	// Above the middle, clear of the first-day guide along the top.
+	BannerSlot->SetAnchors(FAnchors(0.5f, 0.32f));
+	BannerSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+	BannerSlot->SetPosition(FVector2D::ZeroVector);
+	BannerSlot->SetAutoSize(true);
+}
+
+void UMainHUD::RefreshDayClock()
+{
+	const UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(this);
+	if (!Cycle || !DayText || !ClockText) return;
+	const FText Day = FText::Format(NSLOCTEXT("HUD", "Day", "Day {0}"), FText::AsNumber(Cycle->GetDay()));
+	if (!DayText->GetText().EqualTo(Day)) DayText->SetText(Day);
+	const FText Clock = Cycle->GetClockText();
+	if (!ClockText->GetText().EqualTo(Clock)) ClockText->SetText(Clock);
+}
+
+void UMainHUD::HandleNewDay(int32 Day)
+{
+	ShowBanner(FText::Format(NSLOCTEXT("HUD", "NewDay", "Day {0}"), FText::AsNumber(Day)),
+		NSLOCTEXT("HUD", "NewDaySubtitle", "A new day on the farm"));
+}
+
+void UMainHUD::HandleAutosaved(int32 SlotIndex)
+{
+	if (BannerSubtitle)
+	{
+		BannerSubtitle->SetText(FText::Format(NSLOCTEXT("HUD", "Autosaved", "Farm saved to slot {0}"), FText::AsNumber(SlotIndex + 1)));
+	}
+}
+
+void UMainHUD::ShowBanner(const FText& Title, const FText& Subtitle)
+{
+	if (!Banner || !BannerTitle || !BannerSubtitle) return;
+	BannerTitle->SetText(Title);
+	BannerSubtitle->SetText(Subtitle);
+	Banner->SetRenderOpacity(1.0f);
+	Banner->SetVisibility(ESlateVisibility::HitTestInvisible);
+	BannerTimeLeft = 4.0f;
 }
 
 void UMainHUD::NativeDestruct()
 {
+	if (UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(this))
+	{
+		Cycle->OnNewDay.RemoveDynamic(this, &UMainHUD::HandleNewDay);
+		Cycle->OnAutosaved.RemoveDynamic(this, &UMainHUD::HandleAutosaved);
+	}
 	if (CurrencyComponent)
 	{
 		CurrencyComponent->OnMoneyChanged.RemoveDynamic(this, &UMainHUD::RefreshMoneyText);

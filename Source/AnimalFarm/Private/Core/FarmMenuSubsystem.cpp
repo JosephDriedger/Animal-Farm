@@ -155,9 +155,11 @@ void UFarmMenuSubsystem::ShowCurrent()
 		Backdrop = CreateWidget<UFarmMenuBackdropWidget>(PC, UFarmMenuBackdropWidget::StaticClass());
 		if (Backdrop)
 		{
-			// The title screen all but hides the farm, so it reads as a title screen rather
-			// than a panel floating over gameplay. In-game menus only dim it.
+			// The title screen shows the splash art and logo, so it reads as a title screen
+			// rather than a panel floating over gameplay (without the art it all but hides
+			// the farm). In-game menus only dim it.
 			Backdrop->SetShade(Root() == EFarmMenu::MainMenu ? 0.93f : 0.6f);
+			Backdrop->SetTitleArt(Root() == EFarmMenu::MainMenu);
 			FGameViewportWidgetSlot BackdropSlot;
 			BackdropSlot.Anchors = FAnchors(0.0f, 0.0f, 1.0f, 1.0f);
 			BackdropSlot.Offsets = FMargin(0.0f);
@@ -172,7 +174,8 @@ void UFarmMenuSubsystem::ShowCurrent()
 
 	const FVector2D Size = MenuSize(Menu);
 	FGameViewportWidgetSlot ScreenSlot;
-	ScreenSlot.Anchors = FAnchors(0.5f, 0.5f);
+	// Over the title art the menus stand to the right, clear of the logo on the left.
+	ScreenSlot.Anchors = Backdrop && Backdrop->IsShowingTitleArt() ? FAnchors(0.72f, 0.5f) : FAnchors(0.5f, 0.5f);
 	ScreenSlot.Alignment = FVector2D(0.5f, 0.5f);
 	ScreenSlot.Offsets = FMargin(0.0f, 0.0f, Size.X, Size.Y);
 	ScreenSlot.ZOrder = 51;
@@ -251,6 +254,7 @@ void UFarmMenuSubsystem::SetFarmPaused(bool bPaused)
 void UFarmMenuSubsystem::StartNewGame()
 {
 	Record(TEXT("NewGame"));
+	ActiveSlot = INDEX_NONE;
 	CloseAll();
 }
 
@@ -266,6 +270,7 @@ void UFarmMenuSubsystem::QuitToDesktop()
 void UFarmMenuSubsystem::QuitToTitle()
 {
 	Record(TEXT("QuitToTitle"));
+	ActiveSlot = INDEX_NONE;
 	if (!bLiveMenus) return;
 	APlayerController* PC = Controller();
 	UWorld* World = PC ? PC->GetWorld() : nullptr;
@@ -280,22 +285,57 @@ void UFarmMenuSubsystem::QuitToTitle()
 bool UFarmMenuSubsystem::SaveToSlot(int32 SlotIndex)
 {
 	Record(TEXT("Save"), SlotIndex);
-	if (!bLiveMenus) return true;
+	if (!bLiveMenus)
+	{
+		ActiveSlot = SlotIndex;
+		return true;
+	}
 	APlayerController* PC = Controller();
 	APlayerCharacter* Player = PC ? Cast<APlayerCharacter>(PC->GetPawn()) : nullptr;
 	if (!Player) return false;
-	return UFarmSaveGame::SaveToSlot(Player, SlotIndex);
+	const bool bSaved = UFarmSaveGame::SaveToSlot(Player, SlotIndex);
+	if (bSaved) ActiveSlot = SlotIndex;
+	return bSaved;
+}
+
+int32 UFarmMenuSubsystem::Autosave()
+{
+	int32 Slot = ActiveSlot;
+	if (Slot == INDEX_NONE)
+	{
+		for (int32 Index = 0; Index < UFarmSaveGame::NumSlots; ++Index)
+		{
+			if (!UFarmSaveGame::SlotExists(Index))
+			{
+				Slot = Index;
+				break;
+			}
+		}
+	}
+	Record(TEXT("Autosave"), Slot);
+	if (Slot == INDEX_NONE) return INDEX_NONE;
+	if (!bLiveMenus)
+	{
+		ActiveSlot = Slot;
+		return Slot;
+	}
+	return SaveToSlot(Slot) ? Slot : INDEX_NONE;
 }
 
 bool UFarmMenuSubsystem::LoadSlot(int32 SlotIndex)
 {
 	Record(TEXT("Load"), SlotIndex);
-	if (!bLiveMenus) return true;
+	if (!bLiveMenus)
+	{
+		ActiveSlot = SlotIndex;
+		return true;
+	}
 	APlayerController* PC = Controller();
 	APlayerCharacter* Player = PC ? Cast<APlayerCharacter>(PC->GetPawn()) : nullptr;
 	const UFarmSaveGame* Save = UFarmSaveGame::Peek(SlotIndex);
 	if (!Player || !Save) return false;
 	const bool bApplied = Save->ApplyTo(Player);
+	ActiveSlot = SlotIndex;
 	// Hand the player their farm back whether or not every value restored, so a partial load
 	// cannot leave them stuck behind a menu.
 	CloseAll();
@@ -307,6 +347,8 @@ bool UFarmMenuSubsystem::DeleteSlot(int32 SlotIndex)
 	Record(TEXT("Delete"), SlotIndex);
 	if (!bLiveMenus) return true;
 	const bool bDeleted = UFarmSaveGame::DeleteSlot(SlotIndex);
+	// The farm in play no longer has a slot; its next autosave finds a free one.
+	if (bDeleted && SlotIndex == ActiveSlot) ActiveSlot = INDEX_NONE;
 	// Rebuild the list so the row reads as empty straight away.
 	ShowCurrent();
 	return bDeleted;

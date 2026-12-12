@@ -4,7 +4,13 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Engine/Texture2D.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Core/FarmMenuSubsystem.h"
@@ -110,10 +116,80 @@ UFarmMenuEntryButton* UFarmMenuWidget::AddMenuEntry(UVerticalBox* Body, int32 Co
 	return Button;
 }
 
+namespace
+{
+	// The boot fade from black, played once per run of the game, the first time the title
+	// screen comes up.
+	bool GBootFadePlayed = false;
+	constexpr float BootFadeSeconds = 1.4f;
+}
+
+UTexture2D* UFarmMenuBackdropWidget::LoadSplashArt()
+{
+	return LoadObject<UTexture2D>(nullptr, TEXT("/Game/_Main/UI/Branding/T_AnimalFarm_Splash.T_AnimalFarm_Splash"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+void UFarmMenuBackdropWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (!BootCover || BootFade >= 1.0f) return;
+	BootFade = FMath::Min(BootFade + InDeltaTime / BootFadeSeconds, 1.0f);
+	BootCover->SetRenderOpacity(1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, BootFade, 2.0f));
+	if (BootFade >= 1.0f) BootCover->SetVisibility(ESlateVisibility::Collapsed);
+}
+
 TSharedRef<SWidget> UFarmMenuBackdropWidget::RebuildWidget()
 {
 	if (!WidgetTree) WidgetTree = NewObject<UWidgetTree>(this);
 	IntroSlide = 0.0f;
+	bShowingTitleArt = false;
+	BootCover = nullptr;
+
+	// The splash painting has the logo on its left, so the menus stand on the right.
+	UTexture2D* Splash = bTitleArt ? LoadSplashArt() : nullptr;
+	if (Splash)
+	{
+		bShowingTitleArt = true;
+		UOverlay* Layers = WidgetTree->ConstructWidget<UOverlay>();
+
+		// The farm painting, scaled to cover the screen whatever its shape.
+		UScaleBox* Cover = WidgetTree->ConstructWidget<UScaleBox>();
+		Cover->SetStretch(EStretch::ScaleToFill);
+		UImage* Art = WidgetTree->ConstructWidget<UImage>();
+		Art->SetBrushFromTexture(Splash, true);
+		Cover->SetContent(Art);
+		UOverlaySlot* ArtSlot = Layers->AddChildToOverlay(Cover);
+		ArtSlot->SetHorizontalAlignment(HAlign_Fill);
+		ArtSlot->SetVerticalAlignment(VAlign_Fill);
+
+		// A light shade so the menu panel stands off the painting.
+		UBorder* Tint = WidgetTree->ConstructWidget<UBorder>();
+		FLinearColor TintColor = FarmUI::Colors::Dark;
+		TintColor.A = 0.18f;
+		Tint->SetBrushColor(TintColor);
+		UOverlaySlot* TintSlot = Layers->AddChildToOverlay(Tint);
+		TintSlot->SetHorizontalAlignment(HAlign_Fill);
+		TintSlot->SetVerticalAlignment(VAlign_Fill);
+
+		// The first time the game boots, the title fades up out of black.
+		if (!GBootFadePlayed && GetWorld())
+		{
+			GBootFadePlayed = true;
+			UBorder* Black = WidgetTree->ConstructWidget<UBorder>();
+			Black->SetBrushColor(FLinearColor::Black);
+			Black->SetVisibility(ESlateVisibility::HitTestInvisible);
+			UOverlaySlot* BlackSlot = Layers->AddChildToOverlay(Black);
+			BlackSlot->SetHorizontalAlignment(HAlign_Fill);
+			BlackSlot->SetVerticalAlignment(VAlign_Fill);
+			BootCover = Black;
+			BootFade = 0.0f;
+		}
+
+		WidgetTree->RootWidget = Layers;
+		SetVisibility(ESlateVisibility::Visible);
+		return Super::RebuildWidget();
+	}
+
 	UBorder* ShadeBorder = WidgetTree->ConstructWidget<UBorder>();
 	FLinearColor Fill = FarmUI::Colors::Dark;
 	Fill.A = Shade;

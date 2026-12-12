@@ -1,6 +1,8 @@
 #include "Placement/GridPlacement.h"
 
 #include "Animals/AnimalPen.h"
+#include "Buildings/FarmSprinkler.h"
+#include "Buildings/FeedTrough.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -20,6 +22,8 @@ namespace GridPlacement
 	const FName AnimalPen(TEXT("AnimalPen"));
 	const FName Barn(TEXT("BarnBlueprint"));
 	const FName Workstation(TEXT("FarmhandWorkstationBlueprint"));
+	const FName Sprinkler(TEXT("SprinklerBlueprint"));
+	const FName FeedTrough(TEXT("FeedTroughBlueprint"));
 
 	EPlotType PlotTypeFor(FName ID)
 	{
@@ -39,6 +43,9 @@ AGridPlacement::AGridPlacement()
 	static ConstructorHelpers::FClassFinder<AActor> WorkstationClass(TEXT("/Game/_Main/Blueprints/NPC/BP_FarmhandWorkstation"));
 	PlacedClasses.Add(GridPlacement::Workstation, WorkstationClass.Succeeded() ? WorkstationClass.Class : TSubclassOf<AActor>(AFarmhandWorkstation::StaticClass()));
 	PlacedClasses.Add(GridPlacement::Barn, AStorageContainer::StaticClass());
+	// Automation (#33): sprinklers water the crops around them, troughs feed the pens beside them.
+	PlacedClasses.Add(GridPlacement::Sprinkler, AFarmSprinkler::StaticClass());
+	PlacedClasses.Add(GridPlacement::FeedTrough, AFeedTrough::StaticClass());
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Crate(TEXT("/Game/_Main/Environment/FarmProps/Crate.Crate"));
 	if (Crate.Succeeded()) BarnMesh = Crate.Object;

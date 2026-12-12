@@ -69,6 +69,15 @@ public:
 	bool LoadSlot(int32 SlotIndex);
 	bool DeleteSlot(int32 SlotIndex);
 
+	// The end-of-day autosave (#41). Writes the slot this farm was last saved to or loaded
+	// from; a farm that has neither takes the first empty slot, so an autosave never writes
+	// over a different farm. Returns the slot written, or INDEX_NONE when there was none free
+	// or the write failed.
+	int32 Autosave();
+
+	// The slot this farm belongs to, or INDEX_NONE for a new farm that was never saved.
+	int32 GetActiveSlot() const { return ActiveSlot; }
+
 	// Off: move through the stack without creating widgets, pausing, changing the input mode
 	// or touching the disk. Tests set this and then assert on the stack.
 	bool bLiveMenus = true;
@@ -82,6 +91,8 @@ public:
 
 private:
 	TArray<EFarmMenu> Stack;
+
+	int32 ActiveSlot = INDEX_NONE;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmMenuWidget> Screen;
