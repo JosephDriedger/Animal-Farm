@@ -21,7 +21,17 @@ UBuildModeComponent::UBuildModeComponent()
 	Pen.Size = FIntPoint(4, 4);
 	PlotOptions = { Farmland, Pen };
 
-	// Provisional until the placement rules (#32) settle building sizes.
+	FBuildOption Move;
+	Move.ID = TEXT("Move");
+	Move.DisplayName = NSLOCTEXT("Build", "MoveTool", "Move");
+	Move.Tool = EBuildTool::Move;
+	FBuildOption Remove;
+	Remove.ID = TEXT("Remove");
+	Remove.DisplayName = NSLOCTEXT("Build", "RemoveTool", "Remove");
+	Remove.Tool = EBuildTool::Remove;
+	ToolOptions = { Move, Remove };
+
+	// Fixed footprints (#32): buildings never resize, moved or not.
 	BuildingFootprints.Add(TEXT("BarnBlueprint"), FIntPoint(4, 3));
 	BuildingFootprints.Add(TEXT("FeedTroughBlueprint"), FIntPoint(2, 1));
 	BuildingFootprints.Add(TEXT("SprinklerBlueprint"), FIntPoint(1, 1));
@@ -47,6 +57,8 @@ void UBuildModeComponent::ClearSelection()
 	Size = FIntPoint(1, 1);
 	bPlacementValid = false;
 	InvalidReason = FText::GetEmpty();
+	bCarrying = false;
+	CarryFrom = FIntPoint::NoneValue;
 }
 
 void UBuildModeComponent::Enter()
@@ -85,7 +97,39 @@ TArray<FBuildOption> UBuildModeComponent::GetAvailableOptions() const
 			Result.Add(Option);
 		}
 	}
+	Result.Append(ToolOptions);
 	return Result;
+}
+
+FBuildOption UBuildModeComponent::FindOption(FName OptionID) const
+{
+	for (const FBuildOption& Option : GetAvailableOptions())
+	{
+		if (Option.ID == OptionID && Option.Tool == EBuildTool::Build) return Option;
+	}
+	FBuildOption Bare;
+	Bare.ID = OptionID;
+	FString Name = OptionID.ToString();
+	Name.RemoveFromEnd(TEXT("Blueprint"));
+	Bare.DisplayName = FText::FromString(FName::NameToDisplayString(Name, false));
+	Bare.bIsPlot = OptionID == TEXT("Farmland") || OptionID == TEXT("AnimalPen");
+	return Bare;
+}
+
+bool UBuildModeComponent::StartCarrying(const FBuildOption& What, FIntPoint InSize, FIntPoint From)
+{
+	if (State != EBuildModeState::Placing || bCarrying || Selected.Tool != EBuildTool::Move) return false;
+	if (What.ID.IsNone() || InSize.X < 1 || InSize.Y < 1) return false;
+	Selected = What;
+	Selected.Tool = EBuildTool::Move;
+	Size = InSize;
+	bCarrying = true;
+	CarryFrom = From;
+	bPlacementValid = false;
+	InvalidReason = FText::GetEmpty();
+	UFarmAudioSubsystem::Play(this, EFarmSound::PickUp);
+	OnPreviewChanged.Broadcast(Selected, Size);
+	return true;
 }
 
 bool UBuildModeComponent::SelectOption(FName OptionID)
@@ -108,7 +152,8 @@ bool UBuildModeComponent::SelectOption(FName OptionID)
 
 bool UBuildModeComponent::SetPlotSize(FIntPoint NewSize)
 {
-	if (State != EBuildModeState::Placing || !Selected.bIsPlot) return false;
+	// A carried plot keeps its size (#32): resizing would mean dropping or squeezing its crops.
+	if (State != EBuildModeState::Placing || !Selected.bIsPlot || bCarrying) return false;
 	const FIntPoint Clamped = NewSize.ComponentMax(MinPlotSize).ComponentMin(MaxPlotSize);
 	if (Clamped == Size) return true;
 	Size = Clamped;
@@ -129,6 +174,28 @@ void UBuildModeComponent::SetPlacementValidity(bool bValid, FText Reason)
 bool UBuildModeComponent::Confirm()
 {
 	if (State != EBuildModeState::Placing || !bPlacementValid) return false;
+	if (bCarrying)
+	{
+		// Listeners read GetCarryFrom, so set it down before forgetting where it came from.
+		const FBuildOption Moved = Selected;
+		const FIntPoint MovedSize = Size;
+		UFarmAudioSubsystem::Play(this, EFarmSound::PlacePlot);
+		OnConfirmed.Broadcast(Moved, MovedSize);
+		ClearSelection();
+		SetState(EBuildModeState::Selecting);
+		return true;
+	}
+	if (Selected.Tool != EBuildTool::Build)
+	{
+		// Tools stay chosen so the player can take down one thing after another. The Move
+		// tool's listener answers by calling StartCarrying.
+		const FBuildOption ToolOption = Selected;
+		const FIntPoint ToolSize = Size;
+		bPlacementValid = false;
+		if (ToolOption.Tool == EBuildTool::Remove) UFarmAudioSubsystem::Play(this, EFarmSound::ClearTile);
+		OnConfirmed.Broadcast(ToolOption, ToolSize);
+		return true;
+	}
 	const FBuildOption Placed = Selected;
 	const FIntPoint PlacedSize = Size;
 	ClearSelection();

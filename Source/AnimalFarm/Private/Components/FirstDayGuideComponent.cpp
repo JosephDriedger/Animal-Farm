@@ -134,7 +134,7 @@ void UFirstDayGuideComponent::OnCropStageChanged(FIntPoint GridPosition, EPlantT
 
 void UFirstDayGuideComponent::OnBuildConfirmed(const FBuildOption& Option, FIntPoint Size)
 {
-	if (Option.bIsPlot) ReportAction(EGuideStep::PlacePlot);
+	if (Option.bIsPlot && Option.Tool == EBuildTool::Build) ReportAction(EGuideStep::PlacePlot);
 }
 
 void UFirstDayGuideComponent::ShowWidget()

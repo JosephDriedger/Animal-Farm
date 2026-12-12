@@ -333,6 +333,8 @@ private:
 	UFUNCTION()
 	void OnBuildConfirmed(const FBuildOption& Option, FIntPoint Size);
 	FIntPoint BuildOrigin = FIntPoint::NoneValue;
+	// The tile the Move or Remove tool faces.
+	FIntPoint BuildTargetCell = FIntPoint::NoneValue;
 	FIntPoint BuildPreviewSize = FIntPoint::ZeroValue;
 	FName BuildPreviewOption;
 	int8 BuildPreviewValid = -1;
