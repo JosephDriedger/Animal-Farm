@@ -10,6 +10,8 @@ class UItemDataAsset;
 class UTextBlock;
 class UImage;
 class UUniformGridPanel;
+class UCanvasPanel;
+class UInventoryWidget;
 
 UCLASS()
 class ANIMALFARM_API UInventorySlotButton : public UButton
@@ -20,9 +22,16 @@ public:
 	// With a TransferTarget, clicking moves the stack (Shift: one unit) instead of holding it.
 	void Setup(UInventoryComponent* InInventory, int32 InIndex, UInventoryComponent* InTransferTarget = nullptr,
 		const FVector2D& SlotSize = FVector2D(124.0f, 104.0f));
+	// In the player's inventory panel, clicks go to the panel (pick up, put down, split).
+	void SetPanel(UInventoryWidget* InPanel) { Panel = InPanel; }
+	// The slot number in the top-left corner (hotbar slots show theirs).
+	void SetShowNumber(bool bShow) { bShowNumber = bShow; Refresh(); }
+	int32 GetIndex() const { return Index; }
 	void Refresh();
 
 private:
+	TWeakObjectPtr<UInventoryWidget> Panel;
+	bool bShowNumber = true;
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> Inventory;
 	UPROPERTY()
@@ -58,13 +67,48 @@ public:
 	void SetSubtitle(const FText& InSubtitle) { Subtitle = InSubtitle; }
 	void SetColumns(int32 InColumns) { Columns = FMath::Max(1, InColumns); }
 
+	// The player's own inventory (no transfer target): the bag above, the hotbar row below, and
+	// stacks are picked up and put down with the mouse.
+	//   Click: pick up a stack / put the carried stack down (merging, or swapping with another item).
+	//   Right-click: pick up half / put one down.
+	//   Shift-click: send a stack between the hotbar and the bag.
+	//   1-8 over a slot: swap it with that hotbar slot.
+	void ClickSlot(int32 SlotIndex, bool bRightClick, bool bShift);
+	bool SendToHotbar(int32 SlotIndex, int32 HotbarIndex);
+	// Puts the carried stack back where it came from.
+	void CancelCarry();
+	bool IsCarrying() const { return CarrySlot != INDEX_NONE; }
+	int32 GetCarrySlot() const { return CarrySlot; }
+	// Never more than its slot still holds (an item used up or dropped while carried).
+	int32 GetCarryQuantity() const;
+	// Units picked up from SlotIndex (shown as gone from it while carried).
+	int32 GetLifted(int32 SlotIndex) const { return SlotIndex == CarrySlot ? GetCarryQuantity() : 0; }
+	bool IsPlayerLayout() const { return !TransferTarget; }
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& Geometry, float DeltaTime) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 
 private:
+	int32 CarrySlot = INDEX_NONE;
+	int32 CarryQuantity = 0;
+	UPROPERTY()
+	TObjectPtr<UCanvasPanel> CarryLayer;
+	UPROPERTY()
+	TObjectPtr<UWidget> CarryVisual;
+	UPROPERTY()
+	TObjectPtr<UImage> CarryIcon;
+	UPROPERTY()
+	TObjectPtr<UTextBlock> CarryCount;
+
+	UInventorySlotButton* HoveredSlot() const;
+	void RefreshCarry();
+	UUniformGridPanel* MakeGrid(int32 First, int32 Last, int32 GridColumns, const FVector2D& SlotSize, bool bNumbers);
+
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> Inventory;
 	UPROPERTY()

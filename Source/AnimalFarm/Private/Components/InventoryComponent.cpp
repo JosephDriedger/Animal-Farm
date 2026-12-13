@@ -142,6 +142,102 @@ int32 UInventoryComponent::TransferTo(UInventoryComponent* Target, int32 SlotInd
 	return Moved;
 }
 
+namespace InventorySlots
+{
+	int32 MaxStack(const UItemDataAsset* Item)
+	{
+		return Item ? FMath::Max(1, Item->GetItemData().MaxStackSize) : 0;
+	}
+}
+
+int32 UInventoryComponent::MoveSlot(int32 From, int32 To, int32 Quantity)
+{
+	InitializeSlots();
+	if (!Slots.IsValidIndex(From) || !Slots.IsValidIndex(To) || From == To || Quantity <= 0) return 0;
+	FInventoryStack& Source = Slots[From];
+	FInventoryStack& Target = Slots[To];
+	if (!Source.Item) return 0;
+	const int32 Wanted = FMath::Min(Quantity, Source.Quantity);
+	const bool bWhole = Wanted == Source.Quantity;
+	int32 Moved = 0;
+	if (!Target.Item || Target.Item == Source.Item)
+	{
+		const int32 Room = InventorySlots::MaxStack(Source.Item) - Target.Quantity;
+		Moved = FMath::Clamp(Wanted, 0, Room);
+		if (Moved == 0) return 0;
+		Target.Item = Source.Item;
+		Target.Quantity += Moved;
+		Source.Quantity -= Moved;
+		if (Source.Quantity == 0) Source = FInventoryStack();
+		if (SelectedSlot == From && Source.Quantity == 0) SelectedSlot = To;
+	}
+	else if (bWhole)
+	{
+		// A different item: the two stacks change places, and the hand follows the held one.
+		Swap(Source, Target);
+		Moved = Target.Quantity;
+		if (SelectedSlot == From) SelectedSlot = To;
+		else if (SelectedSlot == To) SelectedSlot = From;
+	}
+	if (Moved > 0) NotifyChanged();
+	return Moved;
+}
+
+int32 UInventoryComponent::QuickMove(int32 SlotIndex)
+{
+	InitializeSlots();
+	if (!Slots.IsValidIndex(SlotIndex) || !Slots[SlotIndex].Item) return 0;
+	const int32 HotbarEnd = FMath::Min(HotbarSize, Slots.Num());
+	// The other part of the inventory: the bag for a hotbar slot, the hotbar for a bag slot.
+	const int32 First = IsHotbarSlot(SlotIndex) ? HotbarEnd : 0;
+	const int32 Last = IsHotbarSlot(SlotIndex) ? Slots.Num() : HotbarEnd;
+	UItemDataAsset* Item = Slots[SlotIndex].Item;
+	const int32 Start = Slots[SlotIndex].Quantity;
+	// Matching stacks first, then empty slots.
+	for (int32 Pass = 0; Pass < 2 && Slots[SlotIndex].Item == Item; ++Pass)
+	{
+		for (int32 Index = First; Index < Last && Slots[SlotIndex].Item == Item; ++Index)
+		{
+			const bool bMatch = Slots[Index].Item == Item;
+			if ((Pass == 0 && bMatch) || (Pass == 1 && !Slots[Index].Item)) MoveSlot(SlotIndex, Index, Slots[SlotIndex].Quantity);
+		}
+	}
+	return Start - (Slots[SlotIndex].Item == Item ? Slots[SlotIndex].Quantity : 0);
+}
+
+bool UInventoryComponent::SwapWithHotbar(int32 SlotIndex, int32 HotbarIndex)
+{
+	InitializeSlots();
+	if (!Slots.IsValidIndex(SlotIndex) || !IsHotbarSlot(HotbarIndex) || !Slots.IsValidIndex(HotbarIndex)) return false;
+	if (SlotIndex == HotbarIndex) return true;
+	if (!Slots[SlotIndex].Item && !Slots[HotbarIndex].Item) return false;
+	Swap(Slots[SlotIndex], Slots[HotbarIndex]);
+	if (SelectedSlot == SlotIndex) SelectedSlot = HotbarIndex;
+	else if (SelectedSlot == HotbarIndex) SelectedSlot = SlotIndex;
+	NotifyChanged();
+	return true;
+}
+
+int32 UInventoryComponent::AddItemsToSlot(int32 SlotIndex, UItemDataAsset* Item, int32 Quantity)
+{
+	InitializeSlots();
+	if (!IsValid(Item) || Quantity <= 0 || !Slots.IsValidIndex(SlotIndex)) return 0;
+	if (Item->GetItemData().ItemID.IsNone()) return 0;
+	FInventoryStack& Stack = Slots[SlotIndex];
+	if (Stack.Item && Stack.Item != Item) return 0;
+	const int32 Added = FMath::Clamp(Quantity, 0, InventorySlots::MaxStack(Item) - Stack.Quantity);
+	if (Added == 0) return 0;
+	Stack.Item = Item;
+	Stack.Quantity += Added;
+	NotifyChanged();
+	return Added;
+}
+
+void UInventoryComponent::SetCapacity(int32 NewCapacity)
+{
+	if (Slots.IsEmpty()) Capacity = FMath::Clamp(NewCapacity, 0, 200);
+}
+
 TArray<FInventoryStack> UInventoryComponent::GetSlots() const
 {
 	TArray<FInventoryStack> Result = Slots;

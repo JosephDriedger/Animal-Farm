@@ -85,13 +85,16 @@ TArray<FFarmSavedStack> UFarmSaveGame::SaveStacks(const UInventoryComponent* Inv
 {
 	TArray<FFarmSavedStack> Result;
 	if (!Inventory) return Result;
-	for (const FInventoryStack& Stack : Inventory->GetSlots())
+	const TArray<FInventoryStack> Slots = Inventory->GetSlots();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
+		const FInventoryStack& Stack = Slots[Index];
 		if (!Stack.Item || Stack.Quantity <= 0) continue;
 		FFarmSavedStack Saved;
 		Saved.Item = FSoftObjectPath(Stack.Item);
 		Saved.ItemID = Stack.Item->GetItemData().ItemID;
 		Saved.Quantity = Stack.Quantity;
+		Saved.Slot = Index;
 		Result.Add(Saved);
 	}
 	return Result;
@@ -106,16 +109,20 @@ void UFarmSaveGame::LoadStacks(UInventoryComponent* Inventory, const TArray<FFar
 	{
 		if (Existing[Index].Quantity > 0) Inventory->RemoveFromSlot(Index, Existing[Index].Quantity);
 	}
+	// Stacks go back into their own slots first; anything without a slot, or that no longer
+	// fits there, then fills the first room as before.
+	TArray<TPair<UItemDataAsset*, int32>> Leftover;
 	for (const FFarmSavedStack& Saved : InStacks)
 	{
 		if (Saved.Quantity <= 0) continue;
 		// A stack whose asset has been deleted or moved since the save is skipped rather
 		// than failing the whole load.
-		if (UItemDataAsset* Item = Cast<UItemDataAsset>(Saved.Item.TryLoad()))
-		{
-			Inventory->AddItems(Item, Saved.Quantity);
-		}
+		UItemDataAsset* Item = Cast<UItemDataAsset>(Saved.Item.TryLoad());
+		if (!Item) continue;
+		const int32 Placed = Saved.Slot >= 0 ? Inventory->AddItemsToSlot(Saved.Slot, Item, Saved.Quantity) : 0;
+		if (Placed < Saved.Quantity) Leftover.Emplace(Item, Saved.Quantity - Placed);
 	}
+	for (const TPair<UItemDataAsset*, int32>& Rest : Leftover) Inventory->AddItems(Rest.Key, Rest.Value);
 }
 
 void UFarmSaveGame::CaptureFarmActors(UWorld* World)

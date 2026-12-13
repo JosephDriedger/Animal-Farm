@@ -66,6 +66,32 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	int32 TransferTo(UInventoryComponent* Target, int32 SlotIndex, int32 Quantity);
 
+	// Puts up to Quantity units from slot From onto slot To: into an empty slot, onto the same
+	// item (up to its stack size), or, when the whole stack moves onto a different item, swaps
+	// the two slots. Returns the units that left From (a swap counts the whole stack). A held
+	// stack that moves whole stays in the player's hand.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	int32 MoveSlot(int32 From, int32 To, int32 Quantity);
+
+	// Shift-click: sends a stack from the hotbar to the bag or from the bag to the hotbar,
+	// topping up matching stacks before using empty slots. Returns the units moved.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	int32 QuickMove(int32 SlotIndex);
+
+	// Number key over a slot: swaps it with hotbar slot HotbarIndex.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool SwapWithHotbar(int32 SlotIndex, int32 HotbarIndex);
+
+	// Adds into one slot only (empty, or holding the same item). Returns the units accepted.
+	// Used to put saved stacks back where they were.
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	int32 AddItemsToSlot(int32 SlotIndex, UItemDataAsset* Item, int32 Quantity);
+
+	// Sets how many slots there are. Only before the slots are made (before BeginPlay or any add).
+	void SetCapacity(int32 NewCapacity);
+
+	static bool IsHotbarSlot(int32 SlotIndex) { return SlotIndex >= 0 && SlotIndex < HotbarSize; }
+
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	TArray<FInventoryStack> GetSlots() const;
 

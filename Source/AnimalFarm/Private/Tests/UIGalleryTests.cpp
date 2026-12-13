@@ -139,6 +139,7 @@ bool FUIGalleryTest::RunTest(const FString& Parameters)
 
 	// A player a few days in: tools, seeds, a harvest and some money.
 	UInventoryComponent* Bags = NewObject<UInventoryComponent>();
+	Bags->SetCapacity(UInventoryComponent::HotbarSize * 3);
 	Bags->AddItems(Item(TEXT("Hoe")), 1);
 	Bags->AddItems(Item(TEXT("WateringCan")), 1);
 	Bags->AddItems(Item(TEXT("WheatSeed")), 24);
@@ -147,6 +148,12 @@ bool FUIGalleryTest::RunTest(const FString& Parameters)
 	Bags->AddItems(Item(TEXT("Wood")), 12);
 	Bags->AddItems(Item(TEXT("Stone")), 7);
 	Bags->AddItems(Item(TEXT("SheepCrate")), 1);
+	Bags->AddItems(Item(TEXT("Carrot")), 14);
+	Bags->AddItems(Item(TEXT("Flour")), 4);
+	// Some of it put away in the bag, as a player would arrange it.
+	Bags->MoveSlot(4, 9, 3);
+	Bags->MoveSlot(6, 12, 7);
+	Bags->MoveSlot(5, 10, 12);
 	Bags->SelectSlot(0);
 	UCurrencyComponent* Wallet = NewObject<UCurrencyComponent>();
 	Wallet->AddMoney(245);
@@ -162,7 +169,7 @@ bool FUIGalleryTest::RunTest(const FString& Parameters)
 	{
 		UInventoryWidget* Panel = Make<UInventoryWidget>();
 		Panel->SetInventory(Bags);
-		Shots.Add({TEXT("Inventory"), Panel, FVector2D(720.0f, 600.0f)});
+		Shots.Add({TEXT("Inventory"), Panel, FVector2D(940.0f, 560.0f)});
 	}
 	{
 		UStorageWidget* Panel = Make<UStorageWidget>();
