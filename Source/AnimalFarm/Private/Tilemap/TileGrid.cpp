@@ -2,6 +2,7 @@
 
 
 #include "Tilemap/TileGrid.h"
+#include "Tilemap/TileWildernessComponent.h"
 
 #include "Components/FarmMilestonesComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -35,6 +36,8 @@ ATileGrid::ATileGrid()
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
+	Wilderness = CreateDefaultSubobject<UTileWildernessComponent>(TEXT("Wilderness"));
+	Wilderness->SetupAttachment(Root);
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> DefaultGrowth(TEXT("/Game/_Main/Data/DT_CropGrowth.DT_CropGrowth"));
 	if (DefaultGrowth.Succeeded()) CropGrowthTable = DefaultGrowth.Object;
@@ -261,6 +264,16 @@ void ATileGrid::InitializeGrid()
 			FIntPoint Position(x, y);
 			if (!GetTile(Position)) PlaceTile(Position, StartsCleared(Position) ? PlaceholderTile : OvergrownTile);
 		}
+	}
+	if (bGrowWilderness && Wilderness && GetWorld() && GetWorld()->IsGameWorld())
+	{
+		// Plants stand on top of the overgrown tiles.
+		const float Top = OvergrownTileMesh ? OvergrownTileMesh->GetBoundingBox().Max.Z : 0.0f;
+		Wilderness->Populate(Min, Max, CellSize, Top, [this](FIntPoint Cell)
+		{
+			const FTileData* Tile = GetTile(Cell);
+			return Tile && Tile->Type == OvergrownTile;
+		});
 	}
 }
 
@@ -705,6 +718,8 @@ void ATileGrid::RefreshTileVisual(const FIntPoint Position)
 {
 	TObjectPtr<UStaticMeshComponent>* Existing = TileMeshes.Find(Position);
 	const TSharedPtr<FTileData>* Tile = Tiles.Find(Position);
+	// Clearing a tile clears what grew on it.
+	if (Wilderness) Wilderness->SetCellWild(Position, Tile && (*Tile)->Type == OvergrownTile);
 
 	// No tile -> no visual.
 	if (!Tile)

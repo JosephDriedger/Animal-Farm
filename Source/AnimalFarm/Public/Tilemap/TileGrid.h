@@ -98,6 +98,15 @@ public:
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
 	int Width = 100;
+
+	// Grass, weeds, rocks and trees on overgrown tiles, and a tree line around the grid.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Wilderness")
+	TObjectPtr<class UTileWildernessComponent> Wilderness;
+
+	// Grow the wilderness when play starts. Off by default so small grids (tests) stay light;
+	// the main level's grid turns it on.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Wilderness")
+	bool bGrowWilderness = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
 	int Length = 100;
 

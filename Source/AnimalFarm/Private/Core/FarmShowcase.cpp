@@ -68,6 +68,34 @@ namespace FarmShowcase
 		Player->ZoomCamera((Player->GetTargetZoom() - Player->MinZoom) / FMath::Max(Player->ZoomStep, 1.0f));
 	}
 
+	// Puts the player at X, Y (on the grid) with the menus away and the camera at Zoom notches in.
+	void StandAt(UWorld* World, float X, float Y, float ZoomNotches)
+	{
+		APlayerCharacter* Player = FindPlayer(World);
+		if (!Player) return;
+		Player->CloseMenus();
+		Player->SkipGuide();
+		Player->SetActorLocation(FVector(X, Y, 250.0f), false, nullptr, ETeleportType::TeleportPhysics);
+		Player->ZoomCamera(ZoomNotches);
+	}
+
+	// The land: the starting clearing, the wild around it close up and from further out, and
+	// the tree line at the edge of the map.
+	void Landscape(UWorld* World, bool bQuit)
+	{
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World]() { StandAt(World, -200.0f, -210.0f, 0.0f); } });
+		Steps.Add({ 4.0f, []() { Shot(TEXT("LandFarm")); } });
+		Steps.Add({ 0.5f, [World]() { StandAt(World, -1700.0f, 1900.0f, 3.0f); } });
+		Steps.Add({ 4.0f, []() { Shot(TEXT("LandWild")); } });
+		Steps.Add({ 0.5f, [World]() { StandAt(World, -1700.0f, 1900.0f, -8.0f); } });
+		Steps.Add({ 4.0f, []() { Shot(TEXT("LandWide")); } });
+		Steps.Add({ 0.5f, [World]() { StandAt(World, 22800.0f, 1500.0f, -8.0f); } });
+		Steps.Add({ 5.0f, []() { Shot(TEXT("LandEdge")); } });
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
 	void Orders(UWorld* World, bool bQuit)
 	{
 		AOrderBoard* Board = nullptr;
@@ -123,13 +151,14 @@ namespace FarmShowcase
 
 	FAutoConsoleCommandWithWorldAndArgs GShowcaseCommand(
 		TEXT("Farm.Showcase"),
-		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones."),
+		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const FString Scene = Args.IsValidIndex(0) ? Args[0] : FString();
 			const bool bQuit = Args.Contains(TEXT("quit"));
 			if (Scene.Equals(TEXT("Orders"), ESearchCase::IgnoreCase)) Orders(World, bQuit);
 			else if (Scene.Equals(TEXT("Milestones"), ESearchCase::IgnoreCase)) Milestones(World, bQuit);
+			else if (Scene.Equals(TEXT("Landscape"), ESearchCase::IgnoreCase)) Landscape(World, bQuit);
 			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
 		}));
 }
