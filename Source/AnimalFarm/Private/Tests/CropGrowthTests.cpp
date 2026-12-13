@@ -3,6 +3,8 @@
 #include "Misc/AutomationTest.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/CropGrowthData.h"
+#include "Data/ItemCatalog.h"
+#include "Data/ItemDataAsset.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -221,6 +223,53 @@ bool FCropGrowthDataTest::RunTest(const FString& Parameters)
 	const ATileGrid* Defaults = GetDefault<ATileGrid>();
 	TestTrue(TEXT("The grid uses DT_CropGrowth by default"), Defaults->CropGrowthTable == Table);
 	TestNotNull(TEXT("The grid has a placeholder crop mesh"), Defaults->CropPlaceholderMesh.Get());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAllCropsTest, "AnimalFarm.Crops.AllCrops",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAllCropsTest::RunTest(const FString& Parameters)
+{
+	using namespace CropGrowthTests;
+	UItemCatalog* Catalog = LoadObject<UItemCatalog>(nullptr, TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+	UDataTable* Growth = LoadObject<UDataTable>(nullptr, TEXT("/Game/_Main/Data/DT_CropGrowth.DT_CropGrowth"));
+	if (!TestNotNull(TEXT("The item catalog loads"), Catalog) || !TestNotNull(TEXT("The growth table loads"), Growth)) return false;
+
+	struct FCrop { const TCHAR* Seed; EPlantType Plant; const TCHAR* Crop; };
+	const FCrop Crops[] = { { TEXT("WheatSeed"), Wheat, TEXT("Wheat") }, { TEXT("CarrotSeed"), Carrots, TEXT("Carrot") },
+		{ TEXT("PotatoSeed"), Potatoes, TEXT("Potato") } };
+	FWorldScope Scope;
+	ATileGrid* Grid = MakeGrid(Scope.World, Growth);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
+	const FIntPoint Cell(0, 0);
+
+	for (const FCrop& Crop : Crops)
+	{
+		const FString Name = Crop.Crop;
+		UItemDataAsset* Seed = Catalog->FindItem(Crop.Seed);
+		UItemDataAsset* Harvest = Catalog->FindItem(Crop.Crop);
+		if (!TestNotNull(*(Name + TEXT(" seeds are an item")), Seed) || !TestNotNull(*(Name + TEXT(" is an item")), Harvest)) continue;
+		TestEqual(*(Name + TEXT(" seeds are seeds")), Seed->GetItemData().ItemType, EItemType::Seed);
+		TestEqual(*(Name + TEXT(" is a crop")), Harvest->GetItemData().ItemType, EItemType::Crop);
+		TestNotNull(*(Name + TEXT(" seeds have an icon")), Seed->GetItemData().Icon.LoadSynchronous());
+		TestNotNull(*(Name + TEXT(" has an icon")), Harvest->GetItemData().Icon.LoadSynchronous());
+		TestTrue(*(Name + TEXT(" sells for more than its seeds cost")), Harvest->GetItemData().SellPrice > Seed->GetItemData().BuyPrice);
+		TestEqual(*(Name + TEXT(" seeds plant it")), static_cast<int32>(ATileGrid::PlantForSeed(Crop.Seed)), static_cast<int32>(Crop.Plant));
+		TestEqual(*(Name + TEXT(" harvests into its item")), ATileGrid::CropItemFor(Crop.Plant), FName(Crop.Crop));
+
+		// Planted, watered and grown with the shipped table, it ripens and harvests.
+		if (!TestTrue(*(Name + TEXT(" plants")), Grid->PlantAt(Cell, Crop.Plant))) continue;
+		for (int32 Step = 0; Step < 600 && !Grid->IsCropRipe(Cell); ++Step)
+		{
+			Grid->WaterAt(Cell);
+			Grid->UpdateTiles(1.0f);
+		}
+		TestTrue(*(Name + TEXT(" ripens")), Grid->IsCropRipe(Cell));
+		TestEqual(*(Name + TEXT(" harvests")), static_cast<int32>(Grid->HarvestAt(Cell)), static_cast<int32>(Crop.Plant));
+	}
+	TestEqual(TEXT("Unknown seeds plant nothing"), static_cast<int32>(ATileGrid::PlantForSeed(TEXT("Hoe"))), static_cast<int32>(NoPlant));
+	Grid->Destroy();
 	return true;
 }
 
