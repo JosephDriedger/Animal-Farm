@@ -141,6 +141,8 @@ APlayerCharacter::APlayerCharacter()
 	if (PlotStartMesh.Succeeded()) BuildPreview->SetStaticMesh(PlotStartMesh.Object);
 
 	InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
+	// The hotbar row plus two full rows of bag.
+	InventoryComponent->SetCapacity(UInventoryComponent::HotbarSize * 3);
 	CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
@@ -831,7 +833,7 @@ void APlayerCharacter::ToggleInventory()
 	UInventoryWidget* Widget = CreateWidget<UInventoryWidget>(PC, UInventoryWidget::StaticClass());
 	if (!Widget) return;
 	Widget->SetInventory(InventoryComponent);
-	ShowPanel(Widget, FVector2D(720.0f, 600.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+	ShowPanel(Widget, FVector2D(940.0f, 560.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::OpenStorage(UStorageComponent* Storage)

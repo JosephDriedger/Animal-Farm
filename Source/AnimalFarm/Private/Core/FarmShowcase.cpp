@@ -4,6 +4,15 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Character/PlayerCharacter.h"
+#include "Components/InventoryComponent.h"
+#include "Data/ItemCatalog.h"
+#include "Data/ItemDataAsset.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
+#include "UI/InventoryWidget.h"
+#include "UObject/UObjectIterator.h"
+#include "Widgets/SWindow.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -81,6 +90,66 @@ namespace FarmShowcase
 
 	// The land: the starting clearing, the wild around it close up and from further out, and
 	// the tree line at the edge of the map.
+	// The inventory: the panel with the bag and hotbar rows, then half a stack picked up and
+	// carried over the hotbar.
+	void Inventory(UWorld* World, bool bQuit)
+	{
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World]()
+		{
+			APlayerCharacter* Player = FindPlayer(World);
+			UItemCatalog* Catalog = LoadObject<UItemCatalog>(nullptr, TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+			if (!Player || !Player->InventoryComponent || !Catalog) return;
+			Player->CloseMenus();
+			Player->SkipGuide();
+			UInventoryComponent* Bag = Player->InventoryComponent;
+			for (const TPair<const TCHAR*, int32>& Give : TArray<TPair<const TCHAR*, int32>>{
+				{ TEXT("WheatSeed"), 24 }, { TEXT("CarrotSeed"), 12 }, { TEXT("Wheat"), 18 }, { TEXT("Carrot"), 14 },
+				{ TEXT("Wool"), 6 }, { TEXT("Wood"), 30 }, { TEXT("Stone"), 16 }, { TEXT("Flour"), 4 }, { TEXT("Milk"), 3 } })
+			{
+				if (UItemDataAsset* Item = Catalog->FindItem(FName(Give.Key))) Bag->AddItems(Item, Give.Value);
+			}
+			// Harvest and materials put away in the bag; tools and seeds kept on the hotbar.
+			for (int32 Slot = 0; Slot < Bag->GetCapacity(); ++Slot)
+			{
+				const FInventoryStack Stack = Bag->GetSlot(Slot);
+				if (!UInventoryComponent::IsHotbarSlot(Slot) || !Stack.Item) continue;
+				const FName ID = Stack.Item->GetItemData().ItemID;
+				if (ID == TEXT("Wheat") || ID == TEXT("Carrot") || ID == TEXT("Wool") || ID == TEXT("Wood") || ID == TEXT("Stone")) Bag->QuickMove(Slot);
+			}
+			Bag->SelectHotbarSlot(0);
+			Player->ToggleInventory();
+		} });
+		Steps.Add({ 1.0f, []() { Shot(TEXT("InventoryPanel")); } });
+		Steps.Add({ 0.3f, [World]()
+		{
+			UInventoryWidget* Panel = nullptr;
+			for (TObjectIterator<UInventoryWidget> It; It; ++It)
+			{
+				if (It->GetWorld() == World && It->IsInViewport()) { Panel = *It; break; }
+			}
+			APlayerCharacter* Player = FindPlayer(World);
+			if (!Panel || !Player) return;
+			// Half of the wood, carried with the pointer over the hotbar row.
+			for (int32 Slot = UInventoryComponent::HotbarSize; Slot < Player->InventoryComponent->GetCapacity(); ++Slot)
+			{
+				const FInventoryStack Stack = Player->InventoryComponent->GetSlot(Slot);
+				if (Stack.Item && Stack.Item->GetItemData().ItemID == TEXT("Wood")) { Panel->ClickSlot(Slot, true, false); break; }
+			}
+			if (GEngine && GEngine->GameViewport && FSlateApplication::IsInitialized())
+			{
+				if (const TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow())
+				{
+					const FVector2D Size = Window->GetClientSizeInScreen();
+					FSlateApplication::Get().SetCursorPos(Window->GetPositionInScreen() + FVector2D(Size.X * 0.68f, Size.Y * 0.62f));
+				}
+			}
+		} });
+		Steps.Add({ 1.0f, []() { Shot(TEXT("InventoryCarry")); } });
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
 	void Landscape(UWorld* World, bool bQuit)
 	{
 		TArray<FStep> Steps;
@@ -151,7 +220,7 @@ namespace FarmShowcase
 
 	FAutoConsoleCommandWithWorldAndArgs GShowcaseCommand(
 		TEXT("Farm.Showcase"),
-		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape."),
+		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape, Inventory."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const FString Scene = Args.IsValidIndex(0) ? Args[0] : FString();
@@ -159,6 +228,7 @@ namespace FarmShowcase
 			if (Scene.Equals(TEXT("Orders"), ESearchCase::IgnoreCase)) Orders(World, bQuit);
 			else if (Scene.Equals(TEXT("Milestones"), ESearchCase::IgnoreCase)) Milestones(World, bQuit);
 			else if (Scene.Equals(TEXT("Landscape"), ESearchCase::IgnoreCase)) Landscape(World, bQuit);
+			else if (Scene.Equals(TEXT("Inventory"), ESearchCase::IgnoreCase)) Inventory(World, bQuit);
 			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
 		}));
 }

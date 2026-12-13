@@ -225,7 +225,7 @@ bool FInventoryCatalogTest::RunTest(const FString& Parameters)
 	{
 		if (UInventorySlotButton* Button = Cast<UInventorySlotButton>(Child))
 		{
-			if (ButtonCount == 2) ToolButton = Button;
+			if (Button->GetIndex() == 2) ToolButton = Button;
 			++ButtonCount;
 		}
 	}
@@ -233,7 +233,9 @@ bool FInventoryCatalogTest::RunTest(const FString& Parameters)
 	if (TestNotNull(TEXT("Tool has a selectable slot"), ToolButton))
 	{
 		ToolButton->OnClicked.Broadcast();
-		TestTrue(TEXT("Click selects the displayed item"), Inventory->GetHeldItem() == Tool);
+		TestEqual(TEXT("Click picks up the displayed stack"), Widget->GetCarrySlot(), 2);
+		Widget->CancelCarry();
+		TestTrue(TEXT("A hotbar number holds the item"), Inventory->SelectHotbarSlot(2) && Inventory->GetHeldItem() == Tool);
 	}
 	// Optional render check: omit -nullrhi and add -InventoryScreenshot.
 	if (FParse::Param(FCommandLine::Get(), TEXT("InventoryScreenshot")))

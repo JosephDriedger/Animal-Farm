@@ -29,6 +29,11 @@ struct ANIMALFARM_API FFarmSavedStack
 
 	UPROPERTY()
 	int32 Quantity = 0;
+
+	// The slot it was in, so the hotbar layout comes back as it was. -1 (saves before format 8):
+	// put it wherever it fits.
+	UPROPERTY()
+	int32 Slot = INDEX_NONE;
 };
 
 // A building or pen placed in build mode. Its plot is saved with the tile grid; this brings
@@ -208,7 +213,7 @@ public:
 
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 7;
+	int32 FormatVersion = 8;
 
 	// Stacks as saved, and back into a storage or inventory (emptied first).
 	static TArray<FFarmSavedStack> SaveStacks(const UInventoryComponent* Inventory);
