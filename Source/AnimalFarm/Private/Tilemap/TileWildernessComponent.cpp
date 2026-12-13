@@ -1,0 +1,278 @@
+#include "Tilemap/TileWildernessComponent.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace Wilderness
+{
+	// "/Game/_Main/Environment/Nature/<Folder>/<asset>/StaticMeshes/<Mesh>": where the Poly Haven
+	// imports keep their meshes.
+	FString MeshPath(const TCHAR* Folder, const TCHAR* Asset, const TCHAR* Mesh)
+	{
+		return FString::Printf(TEXT("/Game/_Main/Environment/Nature/%s/%s/StaticMeshes/%s.%s"), Folder, Asset, Mesh, Mesh);
+	}
+
+	uint32 CellHash(FIntPoint Cell, int32 Seed)
+	{
+		return HashCombine(HashCombine(GetTypeHash(Cell.X * 73856093), GetTypeHash(Cell.Y * 19349663)), GetTypeHash(Seed));
+	}
+
+	// The whole part of Average, plus one more by chance for the rest.
+	int32 RollCount(FRandomStream& Stream, float Average)
+	{
+		const int32 Whole = FMath::FloorToInt(Average);
+		return Whole + (Stream.FRand() < Average - Whole ? 1 : 0);
+	}
+
+	// Stands Mesh on the ground at Location: its lowest point on GroundZ, less Sink of its height.
+	FTransform Stand(const FWildPlant& Plant, FRandomStream& Stream, FVector Location)
+	{
+		const float Scale = Stream.FRandRange(Plant.Scale.X, Plant.Scale.Y);
+		const FBox Box = Plant.Mesh->GetBoundingBox();
+		Location.Z += (-Box.Min.Z - Plant.Sink * (Box.Max.Z - Box.Min.Z)) * Scale;
+		return FTransform(FRotator(0.0f, Stream.FRandRange(0.0f, 360.0f), 0.0f), Location, FVector(Scale));
+	}
+}
+
+UTileWildernessComponent::UTileWildernessComponent()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+	using namespace Wilderness;
+	const float Near = 9000.0f;	// Small things are only seen close up: the camera looks down from ~10 m.
+
+	// Grass and weeds cover a wild tile; flowers, ferns and low shrubs dot it.
+	for (const TCHAR* Clump : { TEXT("a"), TEXT("b"), TEXT("c"), TEXT("d"), TEXT("e") })
+	{
+		const FString Name = FString::Printf(TEXT("grass_medium_02_%s"), Clump);
+		AddWild(Plants, *MeshPath(TEXT("GrassMedium02"), TEXT("grass_medium_02"), *Name), 4.5f, FVector2D(2.0f, 3.4f), 0.05f, false, Near);
+	}
+	for (const TCHAR* Nettle : { TEXT("medium_a"), TEXT("medium_b"), TEXT("tall_a"), TEXT("tall_b") })
+	{
+		const FString Name = FString::Printf(TEXT("nettle_plant_%s_LOD0"), Nettle);
+		AddWild(Plants, *MeshPath(TEXT("NettlePlant"), TEXT("nettle_plant"), *Name), 0.5f, FVector2D(2.0f, 3.5f), 0.0f, false, Near);
+	}
+	for (const TCHAR* Flower : { TEXT("a"), TEXT("b"), TEXT("c"), TEXT("d"), TEXT("e") })
+	{
+		const FString Name = FString::Printf(TEXT("dandelion_01_%s_LOD0"), Flower);
+		AddWild(Plants, *MeshPath(TEXT("Dandelion01"), TEXT("dandelion_01"), *Name), 0.25f, FVector2D(1.2f, 2.0f), 0.0f, false, Near);
+	}
+	for (const TCHAR* Fern : { TEXT("a"), TEXT("b"), TEXT("c"), TEXT("d") })
+	{
+		const FString Name = FString::Printf(TEXT("fern_02_%s"), Fern);
+		AddWild(Plants, *MeshPath(TEXT("Fern02"), TEXT("fern_02"), *Name), 0.06f, FVector2D(0.8f, 1.4f), 0.0f, true, Near);
+	}
+	AddWild(Plants, *MeshPath(TEXT("Shrub04"), TEXT("shrub_04"), TEXT("shrub_04")), 0.12f, FVector2D(1.5f, 2.5f), 0.0f, false, Near);
+	AddWild(Plants, *MeshPath(TEXT("Stone01"), TEXT("stone_01"), TEXT("stone_01")), 0.25f, FVector2D(1.0f, 3.0f), 0.3f, true, Near);
+
+	// Now and then something bigger: a bush, a rock, a stump, a fallen log or a tree.
+	for (const TCHAR* Shrub : { TEXT("a"), TEXT("b"), TEXT("c"), TEXT("d") })
+	{
+		const FString Name = FString::Printf(TEXT("shrub_02_%s"), Shrub);
+		AddWild(Plants, *MeshPath(TEXT("Shrub02"), TEXT("shrub_02"), *Name), 0.025f, FVector2D(0.7f, 1.2f), 0.0f, true, 0.0f);
+	}
+	for (const TCHAR* Rock : { TEXT("07"), TEXT("08"), TEXT("09"), TEXT("10"), TEXT("11"), TEXT("12"), TEXT("13") })
+	{
+		const FString Name = FString::Printf(TEXT("rock_moss_set_02_rock%s"), Rock);
+		AddWild(Plants, *MeshPath(TEXT("RockMossSet02"), TEXT("rock_moss_set_02"), *Name), 0.004f, FVector2D(0.5f, 1.0f), 0.25f, true, 0.0f);
+	}
+	for (const TCHAR* Rock : { TEXT("01"), TEXT("02"), TEXT("03"), TEXT("04"), TEXT("05"), TEXT("06") })
+	{
+		const FString Name = FString::Printf(TEXT("rock_moss_set_01_rock%s"), Rock);
+		AddWild(Plants, *MeshPath(TEXT("RockMossSet01"), TEXT("rock_moss_set_01"), *Name), 0.0015f, FVector2D(0.5f, 0.9f), 0.3f, true, 0.0f);
+	}
+	AddWild(Plants, *MeshPath(TEXT("Boulder01"), TEXT("boulder_01"), TEXT("boulder_01")), 0.003f, FVector2D(0.6f, 1.1f), 0.25f, true, 0.0f);
+	AddWild(Plants, *MeshPath(TEXT("TreeStump01"), TEXT("tree_stump_01"), TEXT("tree_stump_01")), 0.006f, FVector2D(0.5f, 0.8f), 0.1f, true, 0.0f);
+	AddWild(Plants, *MeshPath(TEXT("DeadTreeTrunk"), TEXT("dead_tree_trunk"), TEXT("dead_tree_trunk")), 0.004f, FVector2D(0.8f, 1.2f), 0.2f, true, 0.0f);
+	AddWild(Plants, *MeshPath(TEXT("IslandTree02"), TEXT("island_tree_02"), TEXT("island_tree_02")), 0.007f, FVector2D(2.0f, 3.0f), 0.0f, true, 0.0f);
+	AddWild(Plants, *MeshPath(TEXT("TreeSmall02"), TEXT("tree_small_02"), TEXT("tree_small_02")), 0.009f, FVector2D(1.6f, 2.6f), 0.0f, true, 0.0f);
+
+	// The tree line outside the grid: per 100 m².
+	AddWild(BorderPlants, *MeshPath(TEXT("IslandTree02"), TEXT("island_tree_02"), TEXT("island_tree_02")), 0.9f, FVector2D(2.2f, 3.6f), 0.0f, true, 0.0f);
+	AddWild(BorderPlants, *MeshPath(TEXT("TreeSmall02"), TEXT("tree_small_02"), TEXT("tree_small_02")), 1.1f, FVector2D(1.8f, 3.0f), 0.0f, true, 0.0f);
+	for (const TCHAR* Shrub : { TEXT("a"), TEXT("b"), TEXT("c"), TEXT("d") })
+	{
+		const FString Name = FString::Printf(TEXT("shrub_02_%s"), Shrub);
+		AddWild(BorderPlants, *MeshPath(TEXT("Shrub02"), TEXT("shrub_02"), *Name), 0.5f, FVector2D(0.8f, 1.5f), 0.0f, true, 0.0f);
+	}
+}
+
+void UTileWildernessComponent::AddWild(TArray<FWildPlant>& List, const TCHAR* Path, float PerTile, FVector2D Scale, float Sink, bool bShadow, float Cull)
+{
+	ConstructorHelpers::FObjectFinder<UStaticMesh> Finder(Path);
+	if (!Finder.Succeeded()) return;
+	FWildPlant& Plant = List.AddDefaulted_GetRef();
+	Plant.Mesh = Finder.Object;
+	Plant.PerTile = PerTile;
+	Plant.Scale = Scale;
+	Plant.Sink = Sink;
+	Plant.bCastShadow = bShadow;
+	Plant.CullDistance = Cull;
+}
+
+UInstancedStaticMeshComponent* UTileWildernessComponent::MakeMesh(const FWildPlant& Plant)
+{
+	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(GetOwner());
+	Mesh->SetupAttachment(this);
+	Mesh->SetStaticMesh(Plant.Mesh);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCanEverAffectNavigation(false);
+	Mesh->SetCastShadow(Plant.bCastShadow);
+	if (Plant.CullDistance > 0.0f) Mesh->SetCullDistances(FMath::RoundToInt(Plant.CullDistance * 0.8f), FMath::RoundToInt(Plant.CullDistance));
+	Mesh->RegisterComponent();
+	return Mesh;
+}
+
+void UTileWildernessComponent::PlanCell(FIntPoint Cell, TArray<TPair<int32, FTransform>>& Out) const
+{
+	FRandomStream Stream(static_cast<int32>(Wilderness::CellHash(Cell, Seed)));
+	const FVector Centre((Cell.X + 0.5f) * CellSize, (Cell.Y + 0.5f) * CellSize, GroundZ);
+	for (int32 Index = 0; Index < Plants.Num(); ++Index)
+	{
+		const FWildPlant& Plant = Plants[Index];
+		if (!Plant.Mesh) continue;
+		const int32 Count = Wilderness::RollCount(Stream, Plant.PerTile);
+		for (int32 Each = 0; Each < Count; ++Each)
+		{
+			const FVector Offset(Stream.FRandRange(-0.48f, 0.48f) * CellSize, Stream.FRandRange(-0.48f, 0.48f) * CellSize, 0.0f);
+			Out.Emplace(Index, Wilderness::Stand(Plant, Stream, Centre + Offset));
+		}
+	}
+}
+
+void UTileWildernessComponent::Populate(FIntPoint Min, FIntPoint Max, float InCellSize, float InGroundZ, TFunctionRef<bool(FIntPoint)> Wild)
+{
+	Reset();
+	CellSize = FMath::Max(InCellSize, 1.0f);
+	GroundZ = InGroundZ;
+	bPopulated = true;
+
+	// Plan every wild cell, then add each mesh's instances in one go.
+	TArray<TArray<FTransform>> PerMesh;
+	PerMesh.SetNum(Plants.Num());
+	TArray<TPair<int32, FTransform>> Planned;
+	for (int32 X = Min.X; X <= Max.X; ++X)
+	{
+		for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
+		{
+			const FIntPoint Cell(X, Y);
+			if (!Wild(Cell)) continue;
+			Planned.Reset();
+			PlanCell(Cell, Planned);
+			FCellPlants& Record = Cells.Add(Cell);
+			for (const TPair<int32, FTransform>& Pair : Planned)
+			{
+				Record.Instances.Emplace(Pair.Key, PerMesh[Pair.Key].Num());
+				Record.Transforms.Add(Pair.Value);
+				PerMesh[Pair.Key].Add(Pair.Value);
+			}
+		}
+	}
+	for (int32 Index = 0; Index < Plants.Num(); ++Index)
+	{
+		UInstancedStaticMeshComponent* Mesh = Plants[Index].Mesh ? MakeMesh(Plants[Index]) : nullptr;
+		PlantMeshes.Add(Mesh);
+		if (Mesh && !PerMesh[Index].IsEmpty()) Mesh->AddInstances(PerMesh[Index], false);
+	}
+
+	// The band outside the grid, in squares of 10 m.
+	const float Square = 1000.0f;
+	const FVector2D Inner(Min.X * CellSize, Min.Y * CellSize);
+	const FVector2D Outer((Max.X + 1) * CellSize, (Max.Y + 1) * CellSize);
+	TArray<TArray<FTransform>> BorderPerMesh;
+	BorderPerMesh.SetNum(BorderPlants.Num());
+	for (float X = Inner.X - BorderDepth; X < Outer.X + BorderDepth; X += Square)
+	{
+		for (float Y = Inner.Y - BorderDepth; Y < Outer.Y + BorderDepth; Y += Square)
+		{
+			// Only squares wholly outside the grid.
+			if (X + Square > Inner.X && X < Outer.X && Y + Square > Inner.Y && Y < Outer.Y) continue;
+			FRandomStream Stream(static_cast<int32>(Wilderness::CellHash(FIntPoint(FMath::RoundToInt(X), FMath::RoundToInt(Y)), Seed + 1)));
+			for (int32 Index = 0; Index < BorderPlants.Num(); ++Index)
+			{
+				const FWildPlant& Plant = BorderPlants[Index];
+				if (!Plant.Mesh) continue;
+				const int32 Count = Wilderness::RollCount(Stream, Plant.PerTile);
+				for (int32 Each = 0; Each < Count; ++Each)
+				{
+					const FVector Spot(X + Stream.FRand() * Square, Y + Stream.FRand() * Square, GroundZ);
+					BorderPerMesh[Index].Add(Wilderness::Stand(Plant, Stream, Spot));
+				}
+			}
+		}
+	}
+	for (int32 Index = 0; Index < BorderPlants.Num(); ++Index)
+	{
+		UInstancedStaticMeshComponent* Mesh = BorderPlants[Index].Mesh ? MakeMesh(BorderPlants[Index]) : nullptr;
+		BorderMeshes.Add(Mesh);
+		if (Mesh && !BorderPerMesh[Index].IsEmpty()) Mesh->AddInstances(BorderPerMesh[Index], false);
+	}
+}
+
+void UTileWildernessComponent::SetCellWild(FIntPoint Cell, bool bWild)
+{
+	if (!bPopulated) return;
+	FCellPlants* Record = Cells.Find(Cell);
+	if (!Record)
+	{
+		if (!bWild) return;
+		// Turned wild after the land was grown: grow this cell now.
+		TArray<TPair<int32, FTransform>> Planned;
+		PlanCell(Cell, Planned);
+		Record = &Cells.Add(Cell);
+		for (const TPair<int32, FTransform>& Pair : Planned)
+		{
+			UInstancedStaticMeshComponent* Mesh = PlantMeshes.IsValidIndex(Pair.Key) ? PlantMeshes[Pair.Key].Get() : nullptr;
+			if (!Mesh) continue;
+			Record->Instances.Emplace(Pair.Key, Mesh->AddInstance(Pair.Value, false));
+			Record->Transforms.Add(Pair.Value);
+		}
+		return;
+	}
+	if (Record->bShown == bWild) return;
+	Record->bShown = bWild;
+	// Hidden plants shrink to nothing, so every other instance keeps its index.
+	const FTransform Gone(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
+	for (int32 Each = 0; Each < Record->Instances.Num(); ++Each)
+	{
+		const FIntPoint& Instance = Record->Instances[Each];
+		UInstancedStaticMeshComponent* Mesh = PlantMeshes.IsValidIndex(Instance.X) ? PlantMeshes[Instance.X].Get() : nullptr;
+		if (Mesh) Mesh->UpdateInstanceTransform(Instance.Y, bWild ? Record->Transforms[Each] : Gone, false, true, true);
+	}
+}
+
+void UTileWildernessComponent::Reset()
+{
+	for (UInstancedStaticMeshComponent* Mesh : PlantMeshes)
+	{
+		if (Mesh) Mesh->DestroyComponent();
+	}
+	for (UInstancedStaticMeshComponent* Mesh : BorderMeshes)
+	{
+		if (Mesh) Mesh->DestroyComponent();
+	}
+	PlantMeshes.Reset();
+	BorderMeshes.Reset();
+	Cells.Reset();
+	bPopulated = false;
+}
+
+int32 UTileWildernessComponent::GetShownCount(FIntPoint Cell) const
+{
+	const FCellPlants* Record = Cells.Find(Cell);
+	return Record && Record->bShown ? Record->Instances.Num() : 0;
+}
+
+int32 UTileWildernessComponent::GetInstanceCount() const
+{
+	int32 Count = 0;
+	for (const UInstancedStaticMeshComponent* Mesh : PlantMeshes)
+	{
+		if (Mesh) Count += Mesh->GetInstanceCount();
+	}
+	for (const UInstancedStaticMeshComponent* Mesh : BorderMeshes)
+	{
+		if (Mesh) Count += Mesh->GetInstanceCount();
+	}
+	return Count;
+}
