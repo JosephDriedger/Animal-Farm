@@ -1,14 +1,14 @@
 # Item definitions
 
-`/Game/_Main/Data/Items/DA_ItemCatalog` holds the 21 `UItemDataAsset` definitions. Use **Find Item** with a stable ID or **Get Items By Type** to obtain a canonical asset for inventory, shop, player, and tile systems.
+`/Game/_Main/Data/Items/DA_ItemCatalog` holds the 24 `UItemDataAsset` definitions. Use **Find Item** with a stable ID or **Get Items By Type** to obtain a canonical asset for inventory, shop, player, and tile systems.
 
 | Category | IDs | Maximum stack |
 | --- | --- | --- |
 | Seeds | WheatSeed, CarrotSeed, PotatoSeed | 99 |
-| Animal crates | SheepCrate | 1 |
+| Animal crates | SheepCrate, CowCrate | 1 |
 | Tools | Hoe, WateringCan | 1 |
 | Building materials | Wood, Stone | 99 |
-| Crops, animals, products | Wheat, Carrot, Potato, Sheep, Wool | 99, 99, 99, 1, 99 |
+| Crops, animals, products | Wheat, Carrot, Potato, Sheep, Cow, Wool, Milk | 99, 99, 99, 1, 1, 99, 99 |
 | Goods | Flour | 99 |
 | Building blueprints | BarnBlueprint, WarehouseBlueprint, ShippingCartBlueprint, MillBlueprint, FeedTroughBlueprint, SprinklerBlueprint, FarmhandWorkstationBlueprint | 1 |
 

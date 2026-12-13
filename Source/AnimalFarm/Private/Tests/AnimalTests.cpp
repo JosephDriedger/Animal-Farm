@@ -7,7 +7,10 @@
 #include "Components/InventoryComponent.h"
 #include "Components/NeedIndicatorComponent.h"
 #include "Data/AnimalGrowthData.h"
+#include "Data/ItemCatalog.h"
 #include "Data/ItemDataAsset.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -388,6 +391,68 @@ bool FAnimalPenFenceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The gate turns to the +X side"), Pen->GetGateLocation(), FVector(1600.0f, 0.0f, 0.0f));
 	TestTrue(TEXT("The +Y side closes again"), Pen->IsFenceAt(FVector(1000.0f, 300.0f, 50.0f)));
 
+	Pen->Destroy();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCowTest, "AnimalFarm.Animals.Cow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCowTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	UItemCatalog* Catalog = LoadObject<UItemCatalog>(nullptr, TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+	UClass* PenClass = LoadClass<AAnimalPen>(nullptr, TEXT("/Game/_Main/Blueprints/Animals/BP_AnimalPen.BP_AnimalPen_C"));
+	UClass* CowClass = LoadClass<AFarmAnimal>(nullptr, TEXT("/Game/_Main/Blueprints/Animals/BP_Cow.BP_Cow_C"));
+	if (!TestNotNull(TEXT("The item catalog loads"), Catalog) || !TestNotNull(TEXT("BP_AnimalPen loads"), PenClass)
+		|| !TestNotNull(TEXT("BP_Cow loads"), CowClass)) return false;
+
+	UItemDataAsset* Crate = Catalog->FindItem(TEXT("CowCrate"));
+	UItemDataAsset* Milk = Catalog->FindItem(TEXT("Milk"));
+	UItemDataAsset* Wool = Catalog->FindItem(TEXT("Wool"));
+	UItemDataAsset* Wheat = Catalog->FindItem(TEXT("Wheat"));
+	UItemDataAsset* GrownCow = Catalog->FindItem(TEXT("Cow"));
+	if (!TestNotNull(TEXT("The cow crate is an item"), Crate) || !TestNotNull(TEXT("Milk is an item"), Milk)
+		|| !TestNotNull(TEXT("A grown cow is an item"), GrownCow) || !Wool || !Wheat) return false;
+	TestEqual(TEXT("The crate is an animal crate"), Crate->GetItemData().ItemType, EItemType::AnimalCrate);
+	TestEqual(TEXT("Milk is an animal product"), Milk->GetItemData().ItemType, EItemType::AnimalProduct);
+	TestEqual(TEXT("A grown cow is a grown animal"), GrownCow->GetItemData().ItemType, EItemType::GrownAnimal);
+	TestTrue(TEXT("Milk is worth more than wool"), Milk->GetItemData().SellPrice > Wool->GetItemData().SellPrice);
+	for (UItemDataAsset* Item : { Crate, Milk, GrownCow })
+	{
+		TestNotNull(*FString::Printf(TEXT("%s has an icon"), *Item->GetItemData().ItemID.ToString()), Item->GetItemData().Icon.LoadSynchronous());
+	}
+
+	// The shipped pen turns a cow crate into a calf.
+	FWorldScope Scope;
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AAnimalPen* Pen = Scope.World->SpawnActor<AAnimalPen>(PenClass, FVector(1000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+	if (!TestNotNull(TEXT("The pen spawns"), Pen)) return false;
+	TestTrue(TEXT("The pen takes a cow crate"), Pen->CanTakeCrate(Crate));
+	AFarmAnimal* Cow = Pen->PlaceAnimalFromCrate(Crate);
+	if (!TestNotNull(TEXT("A calf appears"), Cow)) return false;
+	TestTrue(TEXT("It is a cow"), Cow->IsA(CowClass));
+	TestEqual(TEXT("It starts as a baby"), Cow->GetStage(), EAnimalStage::Baby);
+	TestEqual(TEXT("It uses the cow growth row"), Cow->GetGrowthRowName(), FName(TEXT("Cow")));
+	const USkeletalMeshComponent* Body = Cow->FindComponentByClass<USkeletalMeshComponent>();
+	TestTrue(TEXT("It wears the cow model"), Body && Body->GetSkeletalMeshAsset() && Body->GetSkeletalMeshAsset()->GetName() == TEXT("Cow"));
+	TestEqual(TEXT("It gives milk"), Cow->ProductItem.Get(), Milk);
+
+	// Four fed days grow it, and then each fed day gives milk.
+	TestFalse(TEXT("A cow doesn't eat wool"), Cow->Feed(Wool));
+	for (int32 Day = 0; Day < 4; ++Day)
+	{
+		TestEqual(TEXT("Still a calf before its fourth meal"), Cow->GetStage(), EAnimalStage::Baby);
+		TestTrue(TEXT("A calf eats wheat"), Cow->Feed(Wheat));
+		Cow->AdvanceDay();
+	}
+	TestEqual(TEXT("Four meals grow a cow"), Cow->GetStage(), EAnimalStage::Adult);
+	TestTrue(TEXT("A cow eats wheat"), Cow->Feed(Wheat));
+	Cow->AdvanceDay();
+	TestTrue(TEXT("A fed cow has milk ready"), Cow->HasProductReady());
+
+	Cow->Destroy();
 	Pen->Destroy();
 	return true;
 }

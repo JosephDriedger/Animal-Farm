@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><defs><clipPath id="bottle"><path d="M104 64 L152 64 L152 92 Q186 112 186 150 L186 216 Q186 232 170 232 L86 232 Q70 232 70 216 L70 150 Q70 112 104 92 Z"/></clipPath></defs>
+<g clip-path="url(#bottle)"><rect x="60" y="56" width="140" height="190" fill="#CFE3EA"/><rect x="60" y="128" width="140" height="120" fill="#FBF6EA"/><path d="M60 128 Q96 118 128 128 Q160 138 200 126 L200 136 L60 136 Z" fill="#FBF6EA"/></g>
+<path d="M104 64 L152 64 L152 92 Q186 112 186 150 L186 216 Q186 232 170 232 L86 232 Q70 232 70 216 L70 150 Q70 112 104 92 Z" fill="none" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round"/>
+<rect x="96" y="30" width="64" height="36" rx="6" fill="#4A8FBF" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round"/>
+<line x1="104" y1="44" x2="152" y2="44" stroke="#2A1D14" stroke-width="5"/>
+<rect x="88" y="160" width="80" height="44" rx="6" fill="#4A8FBF" stroke="#2A1D14" stroke-width="6"/>
+<path d="M104 182 Q116 168 128 182 Q140 196 152 182" fill="none" stroke="#FBF6EA" stroke-width="6" stroke-linecap="round"/>
+<path d="M84 150 Q86 124 104 110" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/></svg>

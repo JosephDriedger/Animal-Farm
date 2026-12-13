@@ -60,7 +60,7 @@ Building blueprints unlock as the farm grows. Each `DT_Items` row has two requir
 | `UnlockTilesCleared` | Tiles of land the player has cleared with the hoe |
 | `UnlockMoneyEarned` | Money earned from selling to the shop, in total. Spending never lowers it. |
 
-Zero means no requirement. Only the blueprints and the newer seeds have one:
+Zero means no requirement. Only the blueprints, the newer seeds and the cow crate have one:
 
 | Blueprint | Tiles cleared | Money earned |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Zero means no requirement. Only the blueprints and the newer seeds have one:
 | Mill | 40 | $500 |
 | Warehouse | 60 | $1,000 |
 
-Seeds unlock the same way: carrot seeds after 10 tiles cleared, potato seeds after $80 earned (see `crops.md`).
+Seeds and crates unlock the same way: carrot seeds after 10 tiles cleared, potato seeds after $80 earned (see `crops.md`), and the baby cow crate ($150) after $250 earned (see `animals.md`).
 
 These are first guesses for the balance pass (#61).
 
