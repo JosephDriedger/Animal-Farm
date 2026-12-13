@@ -11,7 +11,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Interactable/ShopStall.h"
 #include "Interactable/StorageContainer.h"
+#include "NPC/Shopkeeper.h"
 #include "NPC/FarmhandWorkstation.h"
 #include "Tilemap/TileGrid.h"
 #include "UObject/ConstructorHelpers.h"
@@ -140,8 +142,52 @@ bool AGridPlacement::CanPlace(const FBuildOption& Option, FIntPoint Origin, FInt
 			}
 		}
 	}
+	if (IsTakenByLevel(Origin, Size, OutReason)) return false;
 	OutReason = FText::GetEmpty();
 	return true;
+}
+
+bool AGridPlacement::IsTakenByLevel(FIntPoint Origin, FIntPoint Size, FText& OutReason) const
+{
+	UWorld* World = GetWorld();
+	if (!World) return false;
+	// The footprint as a flat box, pulled in a little so touching edges don't count.
+	const float Cell = GetCellSize();
+	const FVector2D Low(FarmPlacement::FootprintCentre(*this, Origin, Size) - FVector(Size.X, Size.Y, 0.0f) * Cell * 0.5f);
+	const FBox2D Footprint(Low + FVector2D(1.0f, 1.0f), Low + FVector2D(Size.X, Size.Y) * Cell - FVector2D(1.0f, 1.0f));
+
+	for (TActorIterator<AAnimalPen> It(World); It; ++It)
+	{
+		const AAnimalPen* Pen = *It;
+		const bool bOurs = Buildings.ContainsByPredicate([Pen](const FPlacedBuilding& Building) { return Building.Actor.Get() == Pen; });
+		if (!bOurs && Pen->GetArea().Intersect(Footprint))
+		{
+			OutReason = LOCTEXT("LevelPen", "A pen is already here");
+			return true;
+		}
+	}
+	auto Covers = [&Footprint](const AActor* Actor)
+	{
+		const FBox Bounds = Actor->GetComponentsBoundingBox(false);
+		return Bounds.IsValid && FBox2D(FVector2D(Bounds.Min), FVector2D(Bounds.Max)).Intersect(Footprint);
+	};
+	for (TActorIterator<AShopStall> It(World); It; ++It)
+	{
+		if (Covers(*It))
+		{
+			OutReason = LOCTEXT("ShopHere", "The shop stands here");
+			return true;
+		}
+	}
+	for (TActorIterator<AShopkeeper> It(World); It; ++It)
+	{
+		if (Covers(*It))
+		{
+			OutReason = LOCTEXT("ShopkeeperHere", "The shopkeeper stands here");
+			return true;
+		}
+	}
+	return false;
 }
 
 AActor* AGridPlacement::Place(const FBuildOption& Option, FIntPoint Origin, FIntPoint Size)
@@ -378,6 +424,7 @@ bool AGridPlacement::CanMove(FIntPoint From, FIntPoint NewOrigin, FText& OutReas
 			}
 		}
 	}
+	if (IsTakenByLevel(NewOrigin, Size, OutReason)) return false;
 	OutReason = FText::GetEmpty();
 	return true;
 }

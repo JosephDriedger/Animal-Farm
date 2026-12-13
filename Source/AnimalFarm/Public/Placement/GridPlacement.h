@@ -75,6 +75,10 @@ private:
 	// Spawns the actor for a building ID over a footprint and marks its cells occupied.
 	AActor* SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size);
 
+	// Whether a footprint would cover something the level itself put down (#34): the shop
+	// stall, the shopkeeper, or a pen that wasn't built in build mode. OutReason says what.
+	bool IsTakenByLevel(FIntPoint Origin, FIntPoint Size, FText& OutReason) const;
+
 	// The building record covering Cell, or null for farmland and empty tiles.
 	const FPlacedBuilding* FindBuilding(FIntPoint Cell) const;
 

@@ -148,6 +148,61 @@ bool FGridPlacementTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStartClearingTest, "AnimalFarm.Placement.StartClearing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FStartClearingTest::RunTest(const FString& Parameters)
+{
+	using namespace PlacementTests;
+	FWorldScope Scope;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATileGrid* Grid = Scope.World->SpawnActor<ATileGrid>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
+	Grid->Width = 20;
+	Grid->Length = 20;
+	Grid->StartAreaMin = FIntPoint(-1, -1);
+	Grid->StartAreaMax = FIntPoint(1, 1);
+	Grid->StartAreaEdgeChance = 0.5f;
+	Grid->Clear();
+
+	TestEqual(TEXT("The clearing starts cleared"), (uint8)Grid->GetTile(FIntPoint(0, 0))->Type, (uint8)PlaceholderTile);
+	TestEqual(TEXT("All of it"), (uint8)Grid->GetTile(FIntPoint(1, -1))->Type, (uint8)PlaceholderTile);
+	TestEqual(TEXT("Far out is overgrown"), (uint8)Grid->GetTile(FIntPoint(6, 6))->Type, (uint8)OvergrownTile);
+	TestFalse(TEXT("Corners just outside stay overgrown"), Grid->StartsCleared(FIntPoint(2, 2)));
+	TestFalse(TEXT("Two out is never cleared"), Grid->StartsCleared(FIntPoint(3, 0)));
+
+	// The ragged edge is the same every time, and some of it is cleared.
+	int32 EdgeCleared = 0;
+	for (int32 I = -1; I <= 1; ++I)
+	{
+		for (const FIntPoint Cell : { FIntPoint(I, -2), FIntPoint(I, 2), FIntPoint(-2, I), FIntPoint(2, I) })
+		{
+			const bool bCleared = Grid->StartsCleared(Cell);
+			TestEqual(TEXT("The edge matches the grid"), Grid->GetTile(Cell)->Type == PlaceholderTile, bCleared);
+			EdgeCleared += bCleared ? 1 : 0;
+		}
+	}
+	TestTrue(TEXT("A ragged edge, not a square or nothing"), EdgeCleared > 0 && EdgeCleared < 12);
+
+	Grid->StartAreaMax = FIntPoint(-5, -5);
+	TestFalse(TEXT("No clearing when Max is below Min"), Grid->StartsCleared(FIntPoint(0, 0)));
+
+	// A pen the level put down can't be built over.
+	Grid->StartAreaMin = FIntPoint(-5, -5);
+	Grid->StartAreaMax = FIntPoint(5, 5);
+	Grid->Clear();
+	AGridPlacement* Placement = Scope.World->SpawnActor<AGridPlacement>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	AAnimalPen* LevelPen = Scope.World->SpawnActor<AAnimalPen>(Grid->GridToWorldPosition(FIntPoint(3, 3)), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("The placement spawns"), Placement) || !TestNotNull(TEXT("The pen spawns"), LevelPen)) return false;
+	Placement->Grid = Grid;
+	LevelPen->SetHalfSize(FVector2D(Grid->CellSize * 0.5f, Grid->CellSize * 0.5f));
+	FText Reason;
+	TestFalse(TEXT("Not on the level's pen"), Placement->CanPlace(Option(TEXT("Farmland")), FIntPoint(2, 2), FIntPoint(2, 2), Reason));
+	TestTrue(TEXT("But right beside it is fine"), Placement->CanPlace(Option(TEXT("Farmland")), FIntPoint(0, 0), FIntPoint(2, 2), Reason));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridMoveRemoveTest, "AnimalFarm.Placement.MoveAndRemove",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

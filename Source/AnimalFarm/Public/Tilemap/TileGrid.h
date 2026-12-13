@@ -118,6 +118,24 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid")
 	float CellSize = 100.0f;
+
+	// The starting clearing (#34): cells from StartAreaMin to StartAreaMax (inclusive) start
+	// cleared and everything else overgrown. The default fits Lvl_Main's player start, shop
+	// stall and starter pen. Set Max below Min for no clearing at all.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Start")
+	FIntPoint StartAreaMin = FIntPoint(-3, -3);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Start")
+	FIntPoint StartAreaMax = FIntPoint(2, 3);
+
+	// Chance that a cell just outside the clearing starts cleared too, so its edge looks ragged
+	// rather than square. The same cells every time.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Start", meta=(ClampMin="0", ClampMax="1"))
+	float StartAreaEdgeChance = 0.35f;
+
+	// Whether Cell starts cleared on a new farm.
+	UFUNCTION(BlueprintPure, Category="Grid|Start")
+	bool StartsCleared(FIntPoint Cell) const;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Update")
 	float UpdateInterval = 1.0f;
