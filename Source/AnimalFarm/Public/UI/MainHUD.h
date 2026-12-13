@@ -80,6 +80,18 @@ private:
 	// Seconds left before the banner hides.
 	float BannerTimeLeft = 0.0f;
 
+	// Lines under the banner title while it shows: what shipping carts sold overnight, and
+	// where the farm was saved. They arrive in either order at the start of a day.
+	int32 ShippedItems = 0;
+	int64 ShippedMoney = 0;
+	FText SaveLine;
+	FDelegateHandle ShippedHandle;
+
+	void HandleShipped(class AShippingCart* Cart, const struct FShipment& Sold);
+
+	// Writes the subtitle from the lines above, or Fallback when there are none.
+	void RefreshBannerSubtitle(const FText& Fallback);
+
 	UPROPERTY()
 	TObjectPtr<UCurrencyComponent> CurrencyComponent;
 

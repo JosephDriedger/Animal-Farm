@@ -5,6 +5,7 @@
 #include "Components/StorageComponent.h"
 #include "Buildings/FarmSprinkler.h"
 #include "Buildings/FeedTrough.h"
+#include "Buildings/ShippingCart.h"
 #include "Buildings/Warehouse.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/SceneComponent.h"
@@ -27,6 +28,7 @@ namespace GridPlacement
 	const FName AnimalPen(TEXT("AnimalPen"));
 	const FName Barn(TEXT("BarnBlueprint"));
 	const FName Warehouse(TEXT("WarehouseBlueprint"));
+	const FName ShippingCart(TEXT("ShippingCartBlueprint"));
 	const FName Workstation(TEXT("FarmhandWorkstationBlueprint"));
 	const FName Sprinkler(TEXT("SprinklerBlueprint"));
 	const FName FeedTrough(TEXT("FeedTroughBlueprint"));
@@ -50,6 +52,7 @@ AGridPlacement::AGridPlacement()
 	PlacedClasses.Add(GridPlacement::Workstation, WorkstationClass.Succeeded() ? WorkstationClass.Class : TSubclassOf<AActor>(AFarmhandWorkstation::StaticClass()));
 	PlacedClasses.Add(GridPlacement::Barn, AStorageContainer::StaticClass());
 	PlacedClasses.Add(GridPlacement::Warehouse, AWarehouse::StaticClass());
+	PlacedClasses.Add(GridPlacement::ShippingCart, AShippingCart::StaticClass());
 	// Automation (#33): sprinklers water the crops around them, troughs feed the pens beside them.
 	PlacedClasses.Add(GridPlacement::Sprinkler, AFarmSprinkler::StaticClass());
 	PlacedClasses.Add(GridPlacement::FeedTrough, AFeedTrough::StaticClass());

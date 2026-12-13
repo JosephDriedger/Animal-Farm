@@ -35,6 +35,14 @@ Add a `UShopComponent` to the shop actor. Prices always come from the item's `DT
 
 `CanBuy` / `CanSell` return the same result without side effects, so the shop UI (#49) can use them to disable buttons. `GetBuyableItems()` lists the buy tab. `OnTransaction` fires after each successful trade.
 
+## Shipping cart
+
+`AShippingCart` (`ShippingCartBlueprint`, 2 × 1, 12 slots) sells for the player overnight. Put crops, grown animals, animal products or goods in it (E opens it like any storage). At the start of each day it sells everything the shop buys, at the shop's prices: the money goes into the player's wallet and counts towards money earned for unlocks. Anything the shop won't buy, like seeds, stays in the cart.
+
+The day banner says what was sold, e.g. "The shipping cart sold 7 items for $114", next to the autosave line. Several carts add up into one line. Code can call `Ship(Seller)` directly, read `GetPendingShipment()` for what it would pay, and listen to `AShippingCart::OnShipped`.
+
+The model is a farm-props crate for the box and a plank for the handle, with engine cylinders stained dark for wheels.
+
 ## Progression gating (#50)
 
 Building blueprints unlock as the farm grows. Each `DT_Items` row has two requirements, and the shop sells the item only once the player has met both:
@@ -51,6 +59,7 @@ Zero means no requirement, which is the case for everything except the blueprint
 | Sprinkler | 12 | 0 |
 | Feed trough | 0 | $100 |
 | Barn | 25 | $300 |
+| Shipping cart | 0 | $150 |
 | Warehouse | 60 | $1,000 |
 
 These are first guesses for the balance pass (#61).

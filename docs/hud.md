@@ -7,7 +7,7 @@
 | Element | Where | When | Code |
 | --- | --- | --- | --- |
 | Day and time | Top left, 32 px in and 24 px down | Always | `UMainHUD::CreateDayClock` |
-| "Day N" banner | Centre, a third of the way down | For a moment on each new day, and after an autosave | `UMainHUD::ShowBanner` |
+| "Day N" banner | Centre, a third of the way down | For a moment on each new day, with what the shipping cart sold and where the farm was saved | `UMainHUD::ShowBanner` |
 | Money | Top right, 32 px in and 24 px down | Always | `UMainHUD::CreateDefaultMoneyText` |
 | First-day tips | Top centre, 640 px wide | During the first day until skipped (F1) or finished | `UFirstDayGuideComponent`, `UGuidePromptWidget` |
 | Hotbar | Bottom centre, 20 px up: 8 slots and key hints | Always | `UMainHUD::CreateHotbar` |

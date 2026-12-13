@@ -1,7 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Buildings/ShippingCart.h"
 #include "Buildings/Warehouse.h"
+#include "Components/CurrencyComponent.h"
+#include "Components/ShopComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/StorageComponent.h"
 #include "Data/ItemCatalog.h"
@@ -97,6 +100,64 @@ bool FWarehouseTest::RunTest(const FString& Parameters)
 	const FBox Bounds = Placed->GetComponentsBoundingBox(true);
 	const float Cell = Farm.Placement->GetCellSize();
 	TestTrue(TEXT("It stays inside its footprint"), Bounds.GetSize().X <= 5 * Cell + 1.0f && Bounds.GetSize().Y <= 4 * Cell + 1.0f);
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShippingCartTest, "AnimalFarm.Buildings.ShippingCart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FShippingCartTest::RunTest(const FString& Parameters)
+{
+	using namespace ExpansionBuildingTests;
+	const FBuildOption Cart = OfferedBuilding(TEXT("ShippingCartBlueprint"));
+	TestEqual(TEXT("A 2 x 1 footprint"), Cart.Size, FIntPoint(2, 1));
+	TestEqual(TEXT("Named from its blueprint"), Cart.DisplayName.ToString(), FString(TEXT("Shipping Cart")));
+
+	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
+	UItemDataAsset* Blueprint = Build->ItemCatalog ? Build->ItemCatalog->FindItem(TEXT("ShippingCartBlueprint")) : nullptr;
+	UItemDataAsset* Wheat = Build->ItemCatalog ? Build->ItemCatalog->FindItem(TEXT("Wheat")) : nullptr;
+	UItemDataAsset* Wool = Build->ItemCatalog ? Build->ItemCatalog->FindItem(TEXT("Wool")) : nullptr;
+	UItemDataAsset* Seed = Build->ItemCatalog ? Build->ItemCatalog->FindItem(TEXT("WheatSeed")) : nullptr;
+	if (!TestNotNull(TEXT("Blueprint in the catalog"), Blueprint) || !TestNotNull(TEXT("Wheat"), Wheat) || !TestNotNull(TEXT("Wool"), Wool)
+		|| !TestNotNull(TEXT("Seeds"), Seed)) return false;
+	TestEqual(TEXT("A building blueprint"), Blueprint->GetItemData().ItemType, EItemType::BuildingBlueprint);
+	TestNotNull(TEXT("Has an icon"), Blueprint->GetItemData().Icon.LoadSynchronous());
+	TestFalse(TEXT("Has a material price"), Build->GetCostFor(TEXT("ShippingCartBlueprint"), Cart.Size).IsFree());
+	TestTrue(TEXT("Ships crops"), AShippingCart::CanShip(Wheat));
+	TestTrue(TEXT("Ships animal products"), AShippingCart::CanShip(Wool));
+	TestFalse(TEXT("Doesn't ship seeds"), AShippingCart::CanShip(Seed));
+
+	FFarmWorld Farm(FIntPoint(4, 4));
+	if (!TestNotNull(TEXT("The farm spawns"), Farm.Placement)) return false;
+	AShippingCart* Placed = Cast<AShippingCart>(Farm.Placement->Place(Cart, FIntPoint(1, 1), Cart.Size));
+	if (!TestNotNull(TEXT("A shipping cart spawns"), Placed)) return false;
+	TestEqual(TEXT("Its storage is named"), Placed->Storage->StorageName.ToString(), FString(TEXT("Shipping Cart")));
+
+	// Overnight it sells what the shop buys, pays the seller, and keeps the rest.
+	Placed->Storage->AddItems(Wheat, 5);
+	Placed->Storage->AddItems(Wool, 2);
+	Placed->Storage->AddItems(Seed, 3);
+	const int64 Expected = UShopComponent::GetSellTotal(Wheat, 5) + UShopComponent::GetSellTotal(Wool, 2);
+	TestEqual(TEXT("Shows what it will pay"), Placed->GetPendingShipment().Money, Expected);
+	TestEqual(TEXT("Nothing sells without a wallet"), Placed->Ship(nullptr).Items, 0);
+
+	AActor* Seller = Farm.World->SpawnActor<AActor>();
+	UCurrencyComponent* Wallet = NewObject<UCurrencyComponent>(Seller);
+	Seller->AddInstanceComponent(Wallet);
+	Wallet->RegisterComponent();
+	const int64 Before = static_cast<int64>(Wallet->GetMoney());
+	int32 Heard = 0;
+	const FDelegateHandle Listener = AShippingCart::OnShipped.AddLambda([&Heard](AShippingCart*, const FShipment& Shipment) { Heard += Shipment.Items; });
+	const FShipment Sold = Placed->Ship(Seller);
+	AShippingCart::OnShipped.Remove(Listener);
+	TestEqual(TEXT("Sold the wheat and wool"), Sold.Items, 7);
+	TestEqual(TEXT("At the shop's prices"), Sold.Money, Expected);
+	TestEqual(TEXT("Paid into the wallet"), static_cast<int64>(Wallet->GetMoney()), Before + Expected);
+	TestEqual(TEXT("Told the HUD"), Heard, 7);
+	TestEqual(TEXT("The wheat is gone"), Placed->Storage->GetQuantity(Wheat), 0);
+	TestEqual(TEXT("The seeds stay"), Placed->Storage->GetQuantity(Seed), 3);
+	TestTrue(TEXT("Nothing left to ship"), Placed->Ship(Seller).IsEmpty());
 	return true;
 }
 
