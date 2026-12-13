@@ -11,7 +11,7 @@ UShopComponent::UShopComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 	BuyableTypes = { EItemType::Seed, EItemType::AnimalCrate, EItemType::BuildingMaterial, EItemType::BuildingBlueprint };
-	SellableTypes = { EItemType::Crop, EItemType::GrownAnimal, EItemType::AnimalProduct };
+	SellableTypes = { EItemType::Crop, EItemType::GrownAnimal, EItemType::AnimalProduct, EItemType::Goods };
 }
 
 int64 UShopComponent::GetBuyTotal(const UItemDataAsset* Item, int32 Quantity)

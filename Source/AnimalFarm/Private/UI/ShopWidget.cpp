@@ -211,7 +211,7 @@ void UShopWidget::RefreshRows()
 			EmptyText->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "NothingToSellTitle", "Nothing to sell yet"), 16.0f, true))
 				->SetHorizontalAlignment(HAlign_Center);
 			UTextBlock* Detail = FarmUI::MakeText(WidgetTree,
-				NSLOCTEXT("Shop", "NothingToSell", "Nothing to sell. The shop buys crops, grown animals and animal products."), 13.0f, false, FarmUI::Colors::Muted);
+				NSLOCTEXT("Shop", "NothingToSell", "Nothing to sell. The shop buys crops, grown animals, animal products and goods."), 13.0f, false, FarmUI::Colors::Muted);
 			Detail->SetJustification(ETextJustify::Center);
 			Detail->SetAutoWrapText(true);
 			EmptyText->AddChildToVerticalBox(Detail)->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));

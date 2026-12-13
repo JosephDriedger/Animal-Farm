@@ -110,7 +110,8 @@ bool AShippingCart::CanShip(const UItemDataAsset* Item)
 {
 	if (!Item) return false;
 	const FItemData Data = Item->GetItemData();
-	const bool bShopBuys = Data.ItemType == EItemType::Crop || Data.ItemType == EItemType::GrownAnimal || Data.ItemType == EItemType::AnimalProduct;
+	const bool bShopBuys = Data.ItemType == EItemType::Crop || Data.ItemType == EItemType::GrownAnimal || Data.ItemType == EItemType::AnimalProduct
+		|| Data.ItemType == EItemType::Goods;
 	return bShopBuys && Data.SellPrice > 0;
 }
 
