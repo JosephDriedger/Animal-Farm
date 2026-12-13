@@ -1,5 +1,6 @@
 #include "NPC/FarmhandWorkstation.h"
 
+#include "Buildings/FarmBuildingParts.h"
 #include "Animals/AnimalPen.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/StaticMeshComponent.h"
@@ -47,13 +48,6 @@ namespace
 		FVector Extent;
 		Plot->GetActorBounds(false, Origin, Extent);
 		return FBox2D(FVector2D(Origin - Extent), FVector2D(Origin + Extent));
-	}
-
-	float FlatGap(const FBox2D& A, const FBox2D& B)
-	{
-		const float GapX = FMath::Max3(0.0, A.Min.X - B.Max.X, B.Min.X - A.Max.X);
-		const float GapY = FMath::Max3(0.0, A.Min.Y - B.Max.Y, B.Min.Y - A.Max.Y);
-		return FMath::Sqrt(GapX * GapX + GapY * GapY);
 	}
 }
 
@@ -146,7 +140,7 @@ FBox2D AFarmhandWorkstation::GetFootprint() const
 bool AFarmhandWorkstation::IsNextTo(const AActor* Plot) const
 {
 	if (!IsValid(Plot)) return false;
-	return FlatGap(GetFootprint(), PlotArea(Plot)) <= AdjacentDistance;
+	return FarmBuildingParts::FlatGap(GetFootprint(), PlotArea(Plot)) <= AdjacentDistance;
 }
 
 bool AFarmhandWorkstation::IsCropNextTo(ATileGrid* Grid, const FIntPoint Cell) const
@@ -169,7 +163,7 @@ bool AFarmhandWorkstation::IsCropNextTo(ATileGrid* Grid, const FIntPoint Cell) c
 	const FVector B = Grid->GridToWorldPosition(Max);
 	const FBox2D Area(FVector2D(FMath::Min(A.X, B.X) - Half, FMath::Min(A.Y, B.Y) - Half),
 		FVector2D(FMath::Max(A.X, B.X) + Half, FMath::Max(A.Y, B.Y) + Half));
-	return FlatGap(GetFootprint(), Area) <= AdjacentDistance;
+	return FarmBuildingParts::FlatGap(GetFootprint(), Area) <= AdjacentDistance;
 }
 
 UItemDataAsset* AFarmhandWorkstation::FindCropItem(ATileGrid* Grid, const FIntPoint Cell) const

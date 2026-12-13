@@ -1,5 +1,6 @@
 #include "Buildings/Mill.h"
 
+#include "Buildings/FarmBuildingParts.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/StorageComponent.h"
@@ -14,30 +15,6 @@
 
 namespace
 {
-	// Scales the component's mesh to Size (in the mesh's own axes) and centres it on Centre,
-	// turned by Rotation, as a relative transform.
-	void FitMesh(UStaticMeshComponent* Component, const FVector& Size, const FVector& Centre, const FQuat& Rotation = FQuat::Identity)
-	{
-		const UStaticMesh* Mesh = Component ? Component->GetStaticMesh() : nullptr;
-		if (!Mesh) return;
-		const FBox Bounds = Mesh->GetBoundingBox();
-		const FVector MeshSize = Bounds.GetSize();
-		const FVector Scale(Size.X / FMath::Max(MeshSize.X, 1.0), Size.Y / FMath::Max(MeshSize.Y, 1.0), Size.Z / FMath::Max(MeshSize.Z, 1.0));
-		Component->SetRelativeScale3D(Scale);
-		Component->SetRelativeRotation(Rotation);
-		Component->SetRelativeLocation(Centre - Rotation.RotateVector(Bounds.GetCenter() * Scale));
-	}
-
-	UStaticMeshComponent* MakePart(AActor* Owner, FName Name, USceneComponent* Parent, UStaticMesh* Mesh, bool bBlocks)
-	{
-		UStaticMeshComponent* Part = Owner->CreateDefaultSubobject<UStaticMeshComponent>(Name);
-		Part->SetupAttachment(Parent);
-		Part->SetCollisionProfileName(bBlocks ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
-		Part->CanCharacterStepUpOn = ECB_No;
-		if (Mesh) Part->SetStaticMesh(Mesh);
-		return Part;
-	}
-
 	// The mill's shape on its 2x2 foundation.
 	const float BaseHeight = 20.0f;
 	const FVector HouseSize(110.0f, 110.0f, 170.0f);
@@ -69,11 +46,11 @@ AMill::AMill()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrateMesh(TEXT("/Game/_Main/Environment/FarmProps/Crate.Crate"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlankMesh(TEXT("/Game/_Main/Environment/FarmProps/Fence_plank_long.Fence_plank_long"));
 
-	Base = MakePart(this, TEXT("Base"), RootComponent, StoneMesh.Object, true);
-	FitMesh(Base, FVector(180.0f, 180.0f, BaseHeight), FVector(0.0f, 0.0f, BaseHeight * 0.5f));
+	Base = FarmBuildingParts::MakePart(this, TEXT("Base"), RootComponent, StoneMesh.Object, true);
+	FarmBuildingParts::FitMesh(Base, FVector(180.0f, 180.0f, BaseHeight), FVector(0.0f, 0.0f, BaseHeight * 0.5f));
 
-	House = MakePart(this, TEXT("House"), RootComponent, CrateMesh.Object, true);
-	FitMesh(House, HouseSize, FVector(0.0f, 0.0f, BaseHeight + HouseSize.Z * 0.5f));
+	House = FarmBuildingParts::MakePart(this, TEXT("House"), RootComponent, CrateMesh.Object, true);
+	FarmBuildingParts::FitMesh(House, HouseSize, FVector(0.0f, 0.0f, BaseHeight + HouseSize.Z * 0.5f));
 
 	// The hub sits on the house's front, high up; the sails turn about the hub's X axis.
 	SailHub = CreateDefaultSubobject<USceneComponent>(TEXT("SailHub"));
@@ -83,8 +60,8 @@ AMill::AMill()
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
 		const FQuat Around(FVector::XAxisVector, FMath::DegreesToRadians(90.0f * Index));
-		UStaticMeshComponent* Sail = MakePart(this, *FString::Printf(TEXT("Sail%d"), Index), SailHub, PlankMesh.Object, false);
-		FitMesh(Sail, FVector(SailLength, 20.0f, 4.0f), Around.RotateVector(FVector(0.0f, 0.0f, SailLength * 0.5f + 6.0f)), Around * PlankUp);
+		UStaticMeshComponent* Sail = FarmBuildingParts::MakePart(this, *FString::Printf(TEXT("Sail%d"), Index), SailHub, PlankMesh.Object, false);
+		FarmBuildingParts::FitMesh(Sail, FVector(SailLength, 20.0f, 4.0f), Around.RotateVector(FVector(0.0f, 0.0f, SailLength * 0.5f + 6.0f)), Around * PlankUp);
 		Sails.Add(Sail);
 	}
 }

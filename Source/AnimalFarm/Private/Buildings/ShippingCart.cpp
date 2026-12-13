@@ -1,5 +1,6 @@
 #include "Buildings/ShippingCart.h"
 
+#include "Buildings/FarmBuildingParts.h"
 #include "Audio/FarmAudioSubsystem.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/CurrencyComponent.h"
@@ -22,29 +23,6 @@ AShippingCart::FOnShipped AShippingCart::OnShipped;
 
 namespace
 {
-	// Scales Mesh to Size and centres it on Centre, as a relative transform.
-	void FitMesh(UStaticMeshComponent* Component, const FVector& Size, const FVector& Centre, const FRotator& Rotation = FRotator::ZeroRotator)
-	{
-		const UStaticMesh* Mesh = Component ? Component->GetStaticMesh() : nullptr;
-		if (!Mesh) return;
-		const FBox Bounds = Mesh->GetBoundingBox();
-		const FVector MeshSize = Bounds.GetSize();
-		const FVector Scale(Size.X / FMath::Max(MeshSize.X, 1.0), Size.Y / FMath::Max(MeshSize.Y, 1.0), Size.Z / FMath::Max(MeshSize.Z, 1.0));
-		Component->SetRelativeScale3D(Scale);
-		Component->SetRelativeRotation(Rotation);
-		Component->SetRelativeLocation(Centre - Rotation.RotateVector(Bounds.GetCenter() * Scale));
-	}
-
-	UStaticMeshComponent* MakePart(AActor* Owner, FName Name, USceneComponent* Parent, UStaticMesh* Mesh, bool bBlocks)
-	{
-		UStaticMeshComponent* Part = Owner->CreateDefaultSubobject<UStaticMeshComponent>(Name);
-		Part->SetupAttachment(Parent);
-		Part->SetCollisionProfileName(bBlocks ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
-		Part->CanCharacterStepUpOn = ECB_No;
-		if (Mesh) Part->SetStaticMesh(Mesh);
-		return Part;
-	}
-
 	// The cart's shape on its 2x1 foundation: a box on two wheels with a handle out the front.
 	const FVector BoxSize(140.0f, 80.0f, 50.0f);
 	const float WheelDiameter = 56.0f;
@@ -67,19 +45,19 @@ AShippingCart::AShippingCart()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	if (ShapeMaterial.Succeeded()) WheelMaterial = ShapeMaterial.Object;
 
-	Body = MakePart(this, TEXT("Body"), RootComponent, CrateMesh.Object, true);
-	FitMesh(Body, BoxSize, FVector(-15.0f, 0.0f, WheelDiameter * 0.45f + BoxSize.Z * 0.5f));
+	Body = FarmBuildingParts::MakePart(this, TEXT("Body"), RootComponent, CrateMesh.Object, true);
+	FarmBuildingParts::FitMesh(Body, BoxSize, FVector(-15.0f, 0.0f, WheelDiameter * 0.45f + BoxSize.Z * 0.5f));
 
 	// Wheels stand on the ground at either side, their axle across the cart.
 	const FRotator Upright(0.0f, 0.0f, 90.0f);
-	LeftWheel = MakePart(this, TEXT("LeftWheel"), RootComponent, CylinderMesh.Object, false);
-	FitMesh(LeftWheel, FVector(WheelDiameter, WheelDiameter, 10.0f), FVector(-15.0f, -BoxSize.Y * 0.5f - 6.0f, WheelDiameter * 0.5f), Upright);
-	RightWheel = MakePart(this, TEXT("RightWheel"), RootComponent, CylinderMesh.Object, false);
-	FitMesh(RightWheel, FVector(WheelDiameter, WheelDiameter, 10.0f), FVector(-15.0f, BoxSize.Y * 0.5f + 6.0f, WheelDiameter * 0.5f), Upright);
+	LeftWheel = FarmBuildingParts::MakePart(this, TEXT("LeftWheel"), RootComponent, CylinderMesh.Object, false);
+	FarmBuildingParts::FitMesh(LeftWheel, FVector(WheelDiameter, WheelDiameter, 10.0f), FVector(-15.0f, -BoxSize.Y * 0.5f - 6.0f, WheelDiameter * 0.5f), FQuat(Upright));
+	RightWheel = FarmBuildingParts::MakePart(this, TEXT("RightWheel"), RootComponent, CylinderMesh.Object, false);
+	FarmBuildingParts::FitMesh(RightWheel, FVector(WheelDiameter, WheelDiameter, 10.0f), FVector(-15.0f, BoxSize.Y * 0.5f + 6.0f, WheelDiameter * 0.5f), FQuat(Upright));
 
 	// The handle runs out the front and slopes down to rest near the ground.
-	Handle = MakePart(this, TEXT("Handle"), RootComponent, PlankMesh.Object, false);
-	FitMesh(Handle, FVector(60.0f, 10.0f, 8.0f), FVector(78.0f, 0.0f, WheelDiameter * 0.45f + 12.0f), FRotator(-20.0f, 0.0f, 0.0f));
+	Handle = FarmBuildingParts::MakePart(this, TEXT("Handle"), RootComponent, PlankMesh.Object, false);
+	FarmBuildingParts::FitMesh(Handle, FVector(60.0f, 10.0f, 8.0f), FVector(78.0f, 0.0f, WheelDiameter * 0.45f + 12.0f), FQuat(FRotator(-20.0f, 0.0f, 0.0f)));
 }
 
 void AShippingCart::BeginPlay()

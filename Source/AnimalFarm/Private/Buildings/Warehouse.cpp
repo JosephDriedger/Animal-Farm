@@ -1,5 +1,6 @@
 #include "Buildings/Warehouse.h"
 
+#include "Buildings/FarmBuildingParts.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/StorageComponent.h"
@@ -11,17 +12,6 @@
 
 namespace
 {
-	// Scales Mesh to Size and stands it on Z = 0 at Centre, as a relative transform.
-	FTransform FitMesh(const UStaticMesh* Mesh, const FVector& Size, const FVector& Centre, float Yaw = 0.0f)
-	{
-		const FBox Bounds = Mesh->GetBoundingBox();
-		const FVector MeshSize = Bounds.GetSize();
-		const FVector Scale(Size.X / FMath::Max(MeshSize.X, 1.0), Size.Y / FMath::Max(MeshSize.Y, 1.0), Size.Z / FMath::Max(MeshSize.Z, 1.0));
-		const FVector Pivot(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Min.Z);
-		const FRotator Rotation(0.0f, Yaw, 0.0f);
-		return FTransform(Rotation, Centre - Rotation.RotateVector(Pivot * Scale), Scale);
-	}
-
 	// How tall each pile is, in crates, going round the deck. Fixed so every warehouse looks alike.
 	constexpr int32 PileHeights[] = { 2, 1, 3, 2, 1, 2, 3, 1, 2, 2, 1, 3 };
 }
@@ -62,7 +52,7 @@ void AWarehouse::LayOut(FVector2D Footprint, float CellSize)
 	// The deck covers most of the footprint, ankle high.
 	if (UStaticMesh* Deck = Mesh ? Mesh->GetStaticMesh() : nullptr)
 	{
-		const FTransform DeckTransform = FitMesh(Deck, FVector(Footprint.X * 0.92f, Footprint.Y * 0.92f, CellSize * 0.12f), FVector::ZeroVector);
+		const FTransform DeckTransform = FarmBuildingParts::FitStanding(Deck, FVector(Footprint.X * 0.92f, Footprint.Y * 0.92f, CellSize * 0.12f), FVector::ZeroVector);
 		Mesh->SetRelativeTransform(DeckTransform);
 	}
 
@@ -89,7 +79,7 @@ void AWarehouse::LayOut(FVector2D Footprint, float CellSize)
 				// Upper crates sit a touch turned, so the stacks look handled.
 				const float Yaw = Level == 0 ? 0.0f : ((X + Y + Level) % 2 == 0 ? 8.0f : -6.0f);
 				const FVector Centre(Start.X + X * Spot, Start.Y + Y * Spot, CellSize * 0.12f + Level * CrateSize);
-				Crates->AddInstance(FitMesh(CrateMesh, FVector(CrateSize), Centre, Yaw));
+				Crates->AddInstance(FarmBuildingParts::FitStanding(CrateMesh, FVector(CrateSize), Centre, FQuat(FRotator(0.0f, Yaw, 0.0f))));
 			}
 		}
 	}
