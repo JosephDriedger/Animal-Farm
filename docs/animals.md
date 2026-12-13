@@ -66,8 +66,19 @@ The pen is a rectangle, aligned with the grid. Its origin sits on the ground in 
 | `AnimalsByCrate` | Which animal each crate holds, keyed by the crate's item ID (`SheepCrate` → `BP_Sheep`). |
 | `DefaultAnimalClass` | The animal used for a crate that isn't listed. |
 | `FenceMargin` | How far animals stay from the fence. |
+| `GateWidth` | Width of the gap the gate leaves (140). |
+| `GateYaw` | Which side the gate is on. Set for you when play begins and when the pen is moved. |
+| `FenceWallHeight` | Height of the invisible fence walls (120). |
 
-The fence is the wooden panel and post from **Stylized farm objects** (LOLIPOP on Fab, CC-BY: credit required). Each side is filled with whole panels, stretched slightly to fit, with a post at each corner, at `FenceHeightScale` (0.6, about 85 cm) so the camera sees in. The fence has no collision: the pen keeps its animals inside by itself, and the player can step over it. Change `FenceMesh`, `PostMesh` and `FenceHeightScale` on `BP_AnimalPen`.
+The fence is the wooden panel and post from **Stylized farm objects** (LOLIPOP on Fab, CC-BY: credit required). Each side is filled with whole panels, stretched slightly to fit, with a post at each corner and either side of the gate, at `FenceHeightScale` (0.6, about 85 cm) so the camera sees in. Change `FenceMesh`, `PostMesh` and `FenceHeightScale` on `BP_AnimalPen`.
+
+### Fence and gate
+
+The fence is solid. Invisible box walls (`FenceWalls`) run along it and block pawns only: the player, the animals and the farmhands. The mouse cursor, the camera and interaction see through them, so the player can still feed or place animals over the fence.
+
+One side has a gap in the middle with the gate standing open beside it. The gate faces the middle of the farm's tile grid (`FaceGateTowardFarm`), so a pen at the edge of the farm never opens off it. The pen does this when play begins, and the placement system does it again when a pen is moved.
+
+The walls cut the navmesh. Farmhands still go in and out by the gate: `GetRouteWaypoint` sends them to the spot just outside the gate, then just inside, then on to the animal, and the reverse on the way out. `AnimalFarm.Animals.PenFence` covers the walls, the gate, the routing and the gate turning.
 
 The placement system (#28) should spawn an `AAnimalPen` (or a Blueprint of one) for each animal-pen plot and call `SetHalfSize` with the plot's size.
 

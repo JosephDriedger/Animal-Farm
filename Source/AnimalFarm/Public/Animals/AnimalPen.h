@@ -7,7 +7,9 @@
 
 class AFarmAnimal;
 class UItemDataAsset;
+class UBoxComponent;
 class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 class UStaticMesh;
 
 // A fenced area animals live in (#15, #17). Using an animal crate in it puts a baby animal
@@ -24,6 +26,7 @@ public:
 	AAnimalPen();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
 
 	// Half the pen's width (X) and depth (Y), in world units.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen", meta = (ClampMin = "50"))
@@ -84,8 +87,8 @@ public:
 
 protected:
 	// Fence segments tiled along the four sides, with a post at each corner (#22 art pass:
-	// "Stylized farm objects" by LOLIPOP, CC-BY). They have no collision: the pen keeps its
-	// animals in by itself, and the player can step over.
+	// "Stylized farm objects" by LOLIPOP, CC-BY), with a gap for the gate. The meshes have no
+	// collision: FenceWalls do the blocking.
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UInstancedStaticMeshComponent> FenceSegments;
 
@@ -104,14 +107,56 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen|Look", meta = (ClampMin = "0.1"))
 	float FenceHeightScale = 0.6f;
 
-	// Panels per side right now, for tests.
+	// Width of the gap the gate leaves in the middle of its side.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen", meta = (ClampMin = "80"))
+	float GateWidth = 140.0f;
+
+	// Which side the gate is on, as a turn from the -X side: 0 is -X, 180 is +X, 90 is -Y and
+	// -90 is +Y. FaceGateTowardFarm turns it to open onto the farm.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen")
+	float GateYaw = 0.0f;
+
+	// Puts the gate on the side facing the middle of the farm's tile grid, so it opens onto the
+	// farm. Pens do this when play begins and when they are moved.
+	UFUNCTION(BlueprintCallable, Category = "Pen")
+	void FaceGateTowardFarm();
+
+	// Puts the gate on the side facing Point.
+	UFUNCTION(BlueprintCallable, Category = "Pen")
+	void FaceGateToward(const FVector& Point);
+
+	// How tall the invisible fence walls are.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pen", meta = (ClampMin = "20"))
+	float FenceWallHeight = 120.0f;
+
+	// The middle of the gate gap, on the ground, in world space.
+	UFUNCTION(BlueprintPure, Category = "Pen")
+	FVector GetGateLocation() const;
+
+	// Where to head next on the way from From to Goal when the fence is between them: the
+	// spot just outside or just inside the gate, or Goal itself once nothing is in the way.
+	FVector GetRouteWaypoint(const FVector& From, const FVector& Goal) const;
+
+	// Whether a fence wall stands at Location (world space, at wall height).
+	bool IsFenceAt(const FVector& Location) const;
+
+	// Fence panels around the pen right now, for tests.
 	int32 GetFencePanelCount() const;
 
 protected:
+	// The open gate, swung out of the gap. Decoration only.
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> GateLeaf;
+
+	// Invisible walls along the fence that stop the player, animals and farmhands, and cut the
+	// navmesh so farmhands path in through the gate. Two of them flank the gate.
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TArray<TObjectPtr<UBoxComponent>> FenceWalls;
 
 private:
 	TArray<TWeakObjectPtr<AFarmAnimal>> Animals;
 
 	void LayoutFences();
+	void LayoutWalls();
 	void PruneAnimals();
 };

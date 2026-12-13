@@ -326,4 +326,70 @@ bool FFarmAnimalGrowthTableTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAnimalPenFenceTest, "AnimalFarm.Animals.PenFence",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAnimalPenFenceTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	FWorldScope Scope;
+	AAnimalPen* Pen = Spawn<AAnimalPen>(Scope.World, FVector(1000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("The pen spawns"), Pen)) return false;
+	Pen->SetHalfSize(FVector2D(300.0f, 300.0f));
+
+	TestEqual(TEXT("The gate is in the middle of the -X side"), Pen->GetGateLocation(), FVector(700.0f, 0.0f, 0.0f));
+	TestTrue(TEXT("The fence stands along a side"), Pen->IsFenceAt(FVector(1000.0f, -300.0f, 50.0f)));
+	TestTrue(TEXT("The fence stands beside the gate"), Pen->IsFenceAt(FVector(700.0f, -150.0f, 50.0f)));
+	TestFalse(TEXT("The gate is open"), Pen->IsFenceAt(FVector(700.0f, 0.0f, 50.0f)));
+	TestFalse(TEXT("The pen's floor is clear"), Pen->IsFenceAt(FVector(1000.0f, 0.0f, 50.0f)));
+
+	// A character-sized capsule, swept the way character movement sweeps.
+	const FCollisionShape Capsule = FCollisionShape::MakeCapsule(40.0f, 90.0f);
+	auto Blocked = [&](const FVector& From, const FVector& To)
+	{
+		FHitResult Hit;
+		return Scope.World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, Capsule) && Hit.GetActor() == Pen;
+	};
+	TestTrue(TEXT("A character can't walk in through a side"), Blocked(FVector(1000.0f, -600.0f, 100.0f), FVector(1000.0f, 0.0f, 100.0f)));
+	TestTrue(TEXT("A character can't walk out through the back"), Blocked(FVector(1000.0f, 0.0f, 100.0f), FVector(1600.0f, 0.0f, 100.0f)));
+	TestTrue(TEXT("A character can't squeeze past the gate post"), Blocked(FVector(400.0f, -150.0f, 100.0f), FVector(1000.0f, -150.0f, 100.0f)));
+	TestFalse(TEXT("A character walks in through the gate"), Blocked(FVector(400.0f, 0.0f, 100.0f), FVector(1000.0f, 0.0f, 100.0f)));
+
+	// Only pawns are stopped: the cursor, the camera and interaction see through.
+	FHitResult Hit;
+	TestFalse(TEXT("Visibility traces pass the fence"), Scope.World->LineTraceSingleByChannel(Hit, FVector(1000.0f, -600.0f, 50.0f), FVector(1000.0f, 0.0f, 50.0f), ECC_Visibility));
+	TestFalse(TEXT("Camera traces pass the fence"), Scope.World->LineTraceSingleByChannel(Hit, FVector(1000.0f, -600.0f, 50.0f), FVector(1000.0f, 0.0f, 50.0f), ECC_Camera));
+
+	// Farmhands go in and out by the gate.
+	const FVector Outside(590.0f, 0.0f, 0.0f);
+	const FVector InsideGate(810.0f, 0.0f, 0.0f);
+	const FVector Sheep(1200.0f, 100.0f, 0.0f);
+	TestEqual(TEXT("From behind the pen, head for the outside of the gate"), Pen->GetRouteWaypoint(FVector(1600.0f, 0.0f, 0.0f), Sheep), Outside);
+	TestEqual(TEXT("At the gate, walk through it"), Pen->GetRouteWaypoint(FVector(600.0f, 0.0f, 0.0f), Sheep), InsideGate);
+	TestEqual(TEXT("Inside, go straight for the goal"), Pen->GetRouteWaypoint(InsideGate, Sheep), Sheep);
+	TestEqual(TEXT("Leaving, head for the inside of the gate"), Pen->GetRouteWaypoint(Sheep, FVector(1600.0f, 0.0f, 0.0f)), InsideGate);
+	TestEqual(TEXT("At the gate on the way out, walk through it"), Pen->GetRouteWaypoint(InsideGate, FVector(1600.0f, 0.0f, 0.0f)), Outside);
+	TestEqual(TEXT("Outside, go straight for the goal"), Pen->GetRouteWaypoint(Outside, FVector(1600.0f, 0.0f, 0.0f)), FVector(1600.0f, 0.0f, 0.0f));
+
+	// Animals keep off the walls, and the walls follow the pen when it grows.
+	TestTrue(TEXT("Animals stay clear of the fence"), Pen->FenceMargin >= 40.0f + 10.0f);
+	Pen->SetHalfSize(FVector2D(600.0f, 300.0f));
+	TestTrue(TEXT("A wider pen's fence moves out"), Pen->IsFenceAt(FVector(1600.0f, 0.0f, 50.0f)));
+	TestFalse(TEXT("The old fence line is gone"), Pen->IsFenceAt(FVector(1300.0f, 0.0f, 50.0f)));
+	TestEqual(TEXT("The gate moves with the side"), Pen->GetGateLocation(), FVector(400.0f, 0.0f, 0.0f));
+
+	// Placement turns the gate to face the farm.
+	Pen->FaceGateToward(FVector(1000.0f, 5000.0f, 0.0f));
+	TestEqual(TEXT("The gate turns to the +Y side"), Pen->GetGateLocation(), FVector(1000.0f, 300.0f, 0.0f));
+	TestFalse(TEXT("The +Y side opens"), Pen->IsFenceAt(FVector(1000.0f, 300.0f, 50.0f)));
+	TestTrue(TEXT("The old gate closes"), Pen->IsFenceAt(FVector(400.0f, 0.0f, 50.0f)));
+	TestEqual(TEXT("Farmhands go round to the new gate"), Pen->GetRouteWaypoint(FVector(1000.0f, -900.0f, 0.0f), FVector(1000.0f, 0.0f, 0.0f)), FVector(1000.0f, 410.0f, 0.0f));
+	Pen->FaceGateToward(FVector(9000.0f, 0.0f, 0.0f));
+	TestEqual(TEXT("The gate turns to the +X side"), Pen->GetGateLocation(), FVector(1600.0f, 0.0f, 0.0f));
+	TestTrue(TEXT("The +Y side closes again"), Pen->IsFenceAt(FVector(1000.0f, 300.0f, 50.0f)));
+
+	Pen->Destroy();
+	return true;
+}
+
 #endif

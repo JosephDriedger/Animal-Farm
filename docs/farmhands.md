@@ -39,7 +39,7 @@ Farmhands walk on a navmesh, so they go round barns, workstations and anything e
 - `UFarmNavigationSubsystem` (`Core/FarmNavigationSubsystem.h`) gives every game world a navmesh. At begin play it spawns a navmesh bounds volume over the tile grid, plus 5 m on each side, so `Lvl_Main` doesn't need one. A level that already has a `NavMeshBoundsVolume` keeps its own.
 - The navmesh builds at runtime (`RuntimeGeneration=Dynamic` in `Config/DefaultEngine.ini`). It updates as buildings are placed and removed.
 - Each farmhand has an `AAIController`. `AFarmhand::WalkTo` asks it to `MoveToLocation`, and only asks again when the target moves more than 50 cm. The path ends a little inside the reach, so the harvest and delivery checks still pass.
-- Pen fences have no collision, so farmhands walk straight into pens.
+- Pen fences are solid, so farmhands go in and out of pens by the gate (see `animals.md`).
 - With no navmesh, as in the unit tests' empty worlds or for the first moment before it builds, they walk in a straight line and retry pathing every second.
 
 Press **P** in the editor viewport (or type `show Navigation`) to see the navmesh while playing.
