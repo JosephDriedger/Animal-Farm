@@ -6,6 +6,7 @@
 #include "Buildings/FarmSprinkler.h"
 #include "Buildings/FeedTrough.h"
 #include "Buildings/CheesePress.h"
+#include "Buildings/Loom.h"
 #include "Buildings/Mill.h"
 #include "Buildings/ShippingCart.h"
 #include "Buildings/Warehouse.h"
@@ -33,6 +34,7 @@ namespace GridPlacement
 	const FName ShippingCart(TEXT("ShippingCartBlueprint"));
 	const FName Mill(TEXT("MillBlueprint"));
 	const FName CheesePress(TEXT("CheesePressBlueprint"));
+	const FName Loom(TEXT("LoomBlueprint"));
 	const FName Workstation(TEXT("FarmhandWorkstationBlueprint"));
 	const FName Sprinkler(TEXT("SprinklerBlueprint"));
 	const FName FeedTrough(TEXT("FeedTroughBlueprint"));
@@ -59,6 +61,7 @@ AGridPlacement::AGridPlacement()
 	PlacedClasses.Add(GridPlacement::ShippingCart, AShippingCart::StaticClass());
 	PlacedClasses.Add(GridPlacement::Mill, AMill::StaticClass());
 	PlacedClasses.Add(GridPlacement::CheesePress, ACheesePress::StaticClass());
+	PlacedClasses.Add(GridPlacement::Loom, ALoom::StaticClass());
 	// Automation (#33): sprinklers water the crops around them, troughs feed the pens beside them.
 	PlacedClasses.Add(GridPlacement::Sprinkler, AFarmSprinkler::StaticClass());
 	PlacedClasses.Add(GridPlacement::FeedTrough, AFeedTrough::StaticClass());

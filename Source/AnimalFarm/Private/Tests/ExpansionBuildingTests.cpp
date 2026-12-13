@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Buildings/CheesePress.h"
+#include "Buildings/Loom.h"
 #include "Buildings/Mill.h"
 #include "Buildings/ShippingCart.h"
 #include "Buildings/Warehouse.h"
@@ -16,7 +17,7 @@
 #include "Placement/GridPlacement.h"
 #include "Tilemap/TileGrid.h"
 
-// Buildings that let the farm grow past its first barn: the warehouse, shipping cart, mill and cheese press.
+// Buildings that let the farm grow past its first barn: the warehouse, shipping cart, mill, cheese press and loom.
 
 namespace ExpansionBuildingTests
 {
@@ -264,6 +265,59 @@ bool FCheesePressTest::RunTest(const FString& Parameters)
 	Placed->Storage->AddItems(Milk, 19);
 	TestEqual(TEXT("Stops at the day's limit"), Placed->Process(), Placed->MaxOutputPerDay);
 	TestEqual(TEXT("Milk waits for tomorrow"), Placed->Storage->GetQuantity(Milk), 21 - 3 * Placed->MaxOutputPerDay);
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLoomTest, "AnimalFarm.Buildings.Loom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLoomTest::RunTest(const FString& Parameters)
+{
+	using namespace ExpansionBuildingTests;
+	const FBuildOption Loom = OfferedBuilding(TEXT("LoomBlueprint"));
+	TestEqual(TEXT("A 2 x 1 footprint"), Loom.Size, FIntPoint(2, 1));
+	TestEqual(TEXT("Named from its blueprint"), Loom.DisplayName.ToString(), FString(TEXT("Loom")));
+
+	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
+	UItemCatalog* Catalog = Build->ItemCatalog;
+	UItemDataAsset* Blueprint = Catalog ? Catalog->FindItem(TEXT("LoomBlueprint")) : nullptr;
+	UItemDataAsset* Wool = Catalog ? Catalog->FindItem(TEXT("Wool")) : nullptr;
+	UItemDataAsset* Cloth = Catalog ? Catalog->FindItem(TEXT("Cloth")) : nullptr;
+	if (!TestNotNull(TEXT("Blueprint in the catalog"), Blueprint) || !TestNotNull(TEXT("Wool"), Wool) || !TestNotNull(TEXT("Cloth"), Cloth)) return false;
+	TestNotNull(TEXT("The blueprint has an icon"), Blueprint->GetItemData().Icon.LoadSynchronous());
+	TestNotNull(TEXT("Cloth has an icon"), Cloth->GetItemData().Icon.LoadSynchronous());
+	TestEqual(TEXT("Cloth is goods"), Cloth->GetItemData().ItemType, EItemType::Goods);
+	TestTrue(TEXT("Cloth sells for more than the two wool it takes"), Cloth->GetItemData().SellPrice > 2 * Wool->GetItemData().SellPrice);
+	TestTrue(TEXT("The shop buys cloth"), NewObject<UShopComponent>()->WillBuy(Cloth));
+	TestTrue(TEXT("The shipping cart ships it"), AShippingCart::CanShip(Cloth));
+	TestFalse(TEXT("Has a material price"), Build->GetCostFor(TEXT("LoomBlueprint"), Loom.Size).IsFree());
+
+	FFarmWorld Farm(FIntPoint(4, 3));
+	if (!TestNotNull(TEXT("The farm spawns"), Farm.Placement)) return false;
+	ALoom* Placed = Cast<ALoom>(Farm.Placement->Place(Loom, FIntPoint(1, 1), Loom.Size));
+	if (!TestNotNull(TEXT("A loom spawns"), Placed)) return false;
+	TestFalse(TEXT("Nothing to weave when empty"), Placed->HasWork());
+	TestEqual(TEXT("An empty loom makes nothing"), Placed->Process(), 0);
+	Placed->Tick(0.5f);
+	TestEqual(TEXT("The shuttle rests while there's no wool"), Placed->GetShuttleOffset(), 0.0f);
+
+	// Two wool make one cloth; an odd one waits for tomorrow.
+	Placed->Storage->AddItems(Wool, 7);
+	TestTrue(TEXT("Wool to weave"), Placed->HasWork());
+	Placed->Tick(0.5f);
+	TestTrue(TEXT("The shuttle runs while there's wool"), FMath::Abs(Placed->GetShuttleOffset()) > 1.0f);
+	TestEqual(TEXT("Seven wool make three cloth"), Placed->Process(), 3);
+	TestEqual(TEXT("Cloth in the loom"), Placed->Storage->GetQuantity(Cloth), 3);
+	TestEqual(TEXT("One wool left over"), Placed->Storage->GetQuantity(Wool), 1);
+	TestFalse(TEXT("One wool isn't enough"), Placed->HasWork());
+	Placed->Tick(0.1f);
+	TestEqual(TEXT("The shuttle goes back to the middle"), Placed->GetShuttleOffset(), 0.0f);
+
+	// Only a day's work at a time.
+	Placed->Storage->AddItems(Wool, 19);
+	TestEqual(TEXT("Stops at the day's limit"), Placed->Process(), Placed->MaxOutputPerDay);
+	TestEqual(TEXT("Wool waits for tomorrow"), Placed->Storage->GetQuantity(Wool), 20 - 2 * Placed->MaxOutputPerDay);
 	return true;
 }
 

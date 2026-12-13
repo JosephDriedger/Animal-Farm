@@ -61,6 +61,7 @@ Each row has a flat price plus a price per tile and per edge tile, rounded up, s
 | Shipping cart | 12 | 4 | 12 wood, 4 stone |
 | Mill | 30 | 25 | 30 wood, 25 stone |
 | Cheese press | 12 | 10 | 12 wood, 10 stone |
+| Loom | 15 | 4 | 15 wood, 4 stone |
 | Feed trough | 6 | 2 | 6 wood, 2 stone |
 | Sprinkler | 2 | 4 | 2 wood, 4 stone |
 | Farmhand workstation | 10 | 4 | 10 wood, 4 stone |
