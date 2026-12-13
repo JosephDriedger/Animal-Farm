@@ -258,9 +258,24 @@ void ATileGrid::InitializeGrid()
 		for (int32 y = Min.Y; y <= Max.Y; y++)
 		{
 			FIntPoint Position(x, y);
-			if (!GetTile(Position)) PlaceTile(Position, OvergrownTile);
+			if (!GetTile(Position)) PlaceTile(Position, StartsCleared(Position) ? PlaceholderTile : OvergrownTile);
 		}
 	}
+}
+
+bool ATileGrid::StartsCleared(const FIntPoint Cell) const
+{
+	if (StartAreaMax.X < StartAreaMin.X || StartAreaMax.Y < StartAreaMin.Y) return false;
+	const bool bInsideX = Cell.X >= StartAreaMin.X && Cell.X <= StartAreaMax.X;
+	const bool bInsideY = Cell.Y >= StartAreaMin.Y && Cell.Y <= StartAreaMax.Y;
+	if (bInsideX && bInsideY) return true;
+
+	// One cell out, on a side (not a corner): cleared by a fixed coin toss for a ragged edge.
+	const bool bNearX = Cell.X >= StartAreaMin.X - 1 && Cell.X <= StartAreaMax.X + 1;
+	const bool bNearY = Cell.Y >= StartAreaMin.Y - 1 && Cell.Y <= StartAreaMax.Y + 1;
+	if (!bNearX || !bNearY || (!bInsideX && !bInsideY)) return false;
+	const uint32 Hash = HashCombine(GetTypeHash(Cell.X * 73856093), GetTypeHash(Cell.Y * 19349663));
+	return (Hash % 1000) < static_cast<uint32>(StartAreaEdgeChance * 1000.0f);
 }
 
 FTileData* ATileGrid::GetTile(const FIntPoint Position) const

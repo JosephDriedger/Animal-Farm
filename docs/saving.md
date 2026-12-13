@@ -7,7 +7,7 @@ A slot holds:
 - where the player stood;
 - the tile grid: every tile, plot and crop, with its growth and the water left;
 - every building placed in build mode (pens, barns, farmhand workstations) and what its storage holds;
-- every animal: its kind, where it stood, its stage, days fed, whether it was fed today, whether its product is ready, and its pen.
+- every animal: its kind, where it stood, its stage, days fed, whether it was fed today, whether its product is ready, its meals towards the next product, and its pen.
 
 ## Loading
 
@@ -19,7 +19,7 @@ Loading twice gives the same farm, with nothing doubled.
 
 ## Older slots
 
-The format is versioned (`FormatVersion`, now 4: version 4 adds the day and the time of day, see `day-cycle-and-automation.md`). A slot from before buildings and animals were saved has `bHasFarmActors` unset, so loading it leaves the level's pens and animals as they are, as before. Slots from before the tile grid was saved likewise leave the grid alone.
+The format is versioned (`FormatVersion`, now 5: version 4 adds the day and the time of day, see `day-cycle-and-automation.md`; version 5 adds each adult animal's meals towards its next product, which older slots load as 0). A slot from before buildings and animals were saved has `bHasFarmActors` unset, so loading it leaves the level's pens and animals as they are, as before. Slots from before the tile grid was saved likewise leave the grid alone.
 
 ## Tests
 
