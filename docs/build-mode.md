@@ -27,7 +27,22 @@ The preview covers whatever you face: amber when it can be removed, green when i
 | Removing a pen with animals | Refused; move the pen instead. |
 | Removing a workstation | Its farmhands leave with it. |
 | Materials | Nothing is refunded or lost. Plots are free, and blueprints are unlocks that are never used up. |
-| Level-placed pieces | Only what was built in build mode, plus any farmland plot on the grid, can be moved or removed. Pens placed in the level (the starter pen) stay put. |
+| Level-placed pieces | Only what was built in build mode, plus any farmland plot on the grid, can be moved or removed. Pens placed in the level (the starter pen) stay put. Nothing can be built or moved onto them, the shop stall or the shopkeeper ("A pen is already here", "The shop stands here"). |
+
+## The starting clearing (#34)
+
+A new farm is overgrown except for a small clearing. On `Lvl_Main` the clearing holds the player start, the shop stall with the shopkeeper, and the starter pen with its two sheep, and leaves room for a first field. Everything else has to be cleared with the hoe before anything is built on it.
+
+The clearing is set on the tile grid (`BP_TileGrid` in the level) under **Grid | Start**:
+
+| Property | Meaning | Default |
+| --- | --- | --- |
+| `StartAreaMin` / `StartAreaMax` | The cells that start cleared, both corners included. Max below Min means no clearing. | (-3, -3) to (2, 3): 6 × 7 tiles of 3.2 m on `Lvl_Main` |
+| `StartAreaEdgeChance` | Chance that a cell just outside a side starts cleared too, so the edge looks ragged. The same cells every time. | 0.35 |
+
+Moving the shop or the starter pen in the level means moving the clearing with it. `AnimalFarm.Level.BaseLevel` plays `Lvl_Main` and checks that the player start, the shop and the pen are in the clearing, that the land further out is overgrown, and that a field still fits.
+
+Saves keep every cleared tile, so the clearing only matters for a new game. Slots saved before the clearing existed get it for free, because those cells were never saved as overgrown.
 
 Placement systems implement this through `IFarmPlacement::FindPlaced`, `CanRemoveAt`/`RemoveAt` and `CanMove`/`Move`. `AGridPlacement` moves a plot's tiles with `ATileGrid::MovePlot`. Moved buildings keep their saved record up to date, so a save after a move restores the new layout.
 
