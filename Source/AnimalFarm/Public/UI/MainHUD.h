@@ -89,6 +89,13 @@ private:
 
 	void HandleShipped(class AShippingCart* Cart, const struct FShipment& Sold);
 
+	// The order board posting the morning's orders: adds its line to the day banner.
+	UFUNCTION()
+	void HandleOrdersPosted(int32 Posted, int32 Expired);
+
+	UPROPERTY()
+	TObjectPtr<class UFarmOrdersComponent> OrdersComponent;
+
 	// Writes the subtitle from the lines above, or Fallback when there are none.
 	void RefreshBannerSubtitle(const FText& Fallback);
 

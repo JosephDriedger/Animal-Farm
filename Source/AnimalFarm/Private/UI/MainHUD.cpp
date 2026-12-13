@@ -8,6 +8,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmOrdersComponent.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -30,6 +31,7 @@ void UMainHUD::NativeConstruct()
 		{
 			CurrencyComponent = Pawn->FindComponentByClass<UCurrencyComponent>();
 			InventoryComponent = Pawn->FindComponentByClass<UInventoryComponent>();
+			OrdersComponent = UFarmOrdersComponent::Find(Pawn);
 		}
 	}
 
@@ -54,6 +56,7 @@ void UMainHUD::NativeConstruct()
 		Cycle->OnNewDay.AddUniqueDynamic(this, &UMainHUD::HandleNewDay);
 		Cycle->OnAutosaved.AddUniqueDynamic(this, &UMainHUD::HandleAutosaved);
 		if (!ShippedHandle.IsValid()) ShippedHandle = AShippingCart::OnShipped.AddUObject(this, &UMainHUD::HandleShipped);
+		if (OrdersComponent) OrdersComponent->OnOrdersPosted.AddUniqueDynamic(this, &UMainHUD::HandleOrdersPosted);
 		RefreshDayClock();
 	}
 }
@@ -154,6 +157,12 @@ void UMainHUD::HandleShipped(AShippingCart* Cart, const FShipment& Sold)
 	RefreshBannerSubtitle(FText::GetEmpty());
 }
 
+void UMainHUD::HandleOrdersPosted(int32 Posted, int32 Expired)
+{
+	// Only as part of the day banner: the first morning's orders go up before there is one.
+	if (BannerTimeLeft > 0.0f) RefreshBannerSubtitle(FText::GetEmpty());
+}
+
 void UMainHUD::RefreshBannerSubtitle(const FText& Fallback)
 {
 	if (!BannerSubtitle) return;
@@ -162,6 +171,13 @@ void UMainHUD::RefreshBannerSubtitle(const FText& Fallback)
 	{
 		Lines.Add(FText::Format(NSLOCTEXT("HUD", "ShippedLine", "The shipping cart sold {0} {0}|plural(one=item,other=items) for ${1}"),
 			FText::AsNumber(ShippedItems), FText::AsNumber(ShippedMoney)));
+	}
+	// Today's new orders, whichever of the day and the board spoke first.
+	const UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(this);
+	if (OrdersComponent && Cycle && OrdersComponent->GetPostedDay() == Cycle->GetDay() && OrdersComponent->GetLastPosted() > 0)
+	{
+		Lines.Add(FText::Format(NSLOCTEXT("HUD", "OrdersLine", "{0} new {0}|plural(one=order,other=orders) on the board"),
+			FText::AsNumber(OrdersComponent->GetLastPosted())));
 	}
 	if (!SaveLine.IsEmpty()) Lines.Add(SaveLine);
 	BannerSubtitle->SetText(Lines.IsEmpty() ? Fallback : FText::Join(NSLOCTEXT("HUD", "LineSeparator", "  ·  "), Lines));
@@ -184,6 +200,7 @@ void UMainHUD::NativeDestruct()
 		Cycle->OnNewDay.RemoveDynamic(this, &UMainHUD::HandleNewDay);
 		Cycle->OnAutosaved.RemoveDynamic(this, &UMainHUD::HandleAutosaved);
 	}
+	if (OrdersComponent) OrdersComponent->OnOrdersPosted.RemoveDynamic(this, &UMainHUD::HandleOrdersPosted);
 	AShippingCart::OnShipped.Remove(ShippedHandle);
 	ShippedHandle.Reset();
 	if (CurrencyComponent)
