@@ -6,6 +6,31 @@ Press **B** to open the build panel on the right of the screen. The player can s
 2. **Size** plots with Width +/− and Length +/− (1×1 up to 12×12 tiles). Buildings use a fixed footprint.
 3. **Confirm** (button or Enter) places it once the spot is valid; you can then pick the next thing to build. **Cancel** (button or Esc) goes back to the list. B, or Esc from the list, closes build mode.
 
+## Moving and removing (#30, #31)
+
+Under **Change what's built** in the build list:
+
+- **Move**: face a plot or building and confirm to pick it up. The preview then carries it at its size; walk it somewhere clear and confirm to set it down. Cancel (Esc) leaves it where it was.
+- **Remove**: face a plot or building and confirm to take it down. Its tiles go back to cleared ground. The tool stays chosen so you can remove several things in a row.
+
+The preview covers whatever you face: amber when it can be removed, green when it can be picked up, red with the reason when it can't.
+
+## Placement rules (#32)
+
+| Case | Rule |
+| --- | --- |
+| Overlapping | Plots and buildings never overlap. Every tile must be cleared and free. A moved plot may overlap its own old tiles, so it can shuffle over by one. |
+| Resizing a plot | Size is chosen only when a plot is first placed. A carried plot keeps its size. To change it, harvest it, remove it and place it again. |
+| Moving | Everything comes along: crops with their growth and water, stored items, animals in a pen and a workstation's farmhands. |
+| Removing farmland with crops | Refused ("Harvest the crops first, or move the plot instead"). |
+| Removing a building that holds items (barn, feed trough, workstation) | Refused until its storage is empty. |
+| Removing a pen with animals | Refused; move the pen instead. |
+| Removing a workstation | Its farmhands leave with it. |
+| Materials | Nothing is refunded or lost. Plots are free, and blueprints are unlocks that are never used up. |
+| Level-placed pieces | Only what was built in build mode, plus any farmland plot on the grid, can be moved or removed. Pens placed in the level (the starter pen) stay put. |
+
+Placement systems implement this through `IFarmPlacement::FindPlaced`, `CanRemoveAt`/`RemoveAt` and `CanMove`/`Move`. `AGridPlacement` moves a plot's tiles with `ATileGrid::MovePlot`. Moved buildings keep their saved record up to date, so a save after a move restores the new layout.
+
 ## Contract with the placement system (#27–#29)
 
 `UBuildModeComponent` (`APlayerCharacter::BuildModeComponent`) holds the state and never touches the world. The placement code binds to its events:
@@ -18,11 +43,13 @@ Press **B** to open the build panel on the right of the screen. The player can s
 | `OnCancelled` | Hide the preview. Also fires when build mode closes in the middle of a placement. |
 | `OnStateChanged(State)` | `Inactive` / `Selecting` / `Placing`. Hide the preview whenever the state isn't `Placing`. |
 
-`FBuildOption` contains `ID` (`Farmland`, `AnimalPen`, or the blueprint's item ID such as `BarnBlueprint`), `DisplayName`, `bIsPlot`, `Size`, and `Blueprint` (the unlocking item, or null for plots).
+`FBuildOption` contains `ID` (`Farmland`, `AnimalPen`, or the blueprint's item ID such as `BarnBlueprint`), `DisplayName`, `bIsPlot`, `Size`, `Blueprint` (the unlocking item, or null for plots), and `Tool` (`Build`, `Move` or `Remove`).
+
+`OnConfirmed` also fires for the tools. With `Remove`, remove what the preview faces. With `Move` and nothing carried, call `StartCarrying(What, Size, From)` to pick it up. While `IsCarrying()`, move it from `GetCarryFrom()` to the previewed spot. Check the carried spot with `CanMove`, not `CanPlace`.
 
 Defaults you can edit on the component:
 - `PlotOptions`: Farmland starts at 3×3, AnimalPen at 4×4.
 - `MinPlotSize` / `MaxPlotSize`: 1×1 to 12×12.
-- `BuildingFootprints`: Barn 4×3, Feed trough 2×1, Sprinkler 1×1, Farmhand workstation 2×1 (#20). The barn, sprinkler, feed trough and workstation can all be placed (sprinklers and troughs: see `day-cycle-and-automation.md`). These are provisional until the placement rules (#32) are agreed.
+- `BuildingFootprints`: Barn 4×3, Feed trough 2×1, Sprinkler 1×1, Farmhand workstation 2×1 (#20). The barn, sprinkler, feed trough and workstation can all be placed (sprinklers and troughs: see `day-cycle-and-automation.md`). These are the agreed footprints (#32).
 
 Blueprints are unlocks: confirming doesn't consume the item. The shop only sells each blueprint once the player has cleared enough land and earned enough (#50, see `storage-and-shop.md`).

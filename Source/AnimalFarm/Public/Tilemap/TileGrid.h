@@ -204,6 +204,10 @@ public:
 	FPlotData* GetPlot(const FIntPoint Position);
 	FPlotData* CreatePlot(const FIntPoint Position1, const FIntPoint Position2, const EPlotType Type);
 	void RemovePlot(const FIntPoint Position);
+	// Moves the plot covering From so its lowest corner is at NewMin, taking its tiles (crops,
+	// growth and water included) along. The new spot may overlap the old one; every other tile
+	// it covers must exist and be free. False when there is no plot or it doesn't fit.
+	bool MovePlot(const FIntPoint From, const FIntPoint NewMin);
 
 	void UpdateTiles(float DeltaTime);
 

@@ -75,6 +75,35 @@ public:
 	// system did not place it.
 	UFUNCTION(BlueprintCallable, Category = "Placement")
 	virtual bool Remove(AActor* Placed) = 0;
+
+	// --- Moving and removing what is built (#30-#32). Rules: docs/build-mode.md. ---
+	// A placement system that doesn't support these leaves the defaults, which refuse.
+
+	// What build mode put on Cell: its build option ID (Farmland, AnimalPen, BarnBlueprint...)
+	// and footprint. False when nothing there was built in build mode.
+	virtual bool FindPlaced(FIntPoint Cell, FName& OutID, FIntPoint& OutOrigin, FIntPoint& OutSize) const { return false; }
+
+	// Whether what stands on Cell may be taken down now. OutReason says why not.
+	virtual bool CanRemoveAt(FIntPoint Cell, FText& OutReason) const
+	{
+		OutReason = NSLOCTEXT("FarmPlacement", "NoRemove", "Nothing here can be removed");
+		return false;
+	}
+
+	// Takes down what stands on Cell and frees its tiles, if CanRemoveAt allows it.
+	virtual bool RemoveAt(FIntPoint Cell) { return false; }
+
+	// Whether what stands on From can be set down with its footprint starting at NewOrigin. Its
+	// own tiles count as free.
+	virtual bool CanMove(FIntPoint From, FIntPoint NewOrigin, FText& OutReason) const
+	{
+		OutReason = NSLOCTEXT("FarmPlacement", "NoMove", "Nothing here can be moved");
+		return false;
+	}
+
+	// Moves what stands on From to NewOrigin with everything it holds: crops, stored items,
+	// animals and farmhands go along.
+	virtual bool Move(FIntPoint From, FIntPoint NewOrigin) { return false; }
 };
 
 namespace FarmPlacement

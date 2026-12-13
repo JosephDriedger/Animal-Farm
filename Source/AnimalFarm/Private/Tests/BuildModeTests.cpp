@@ -43,15 +43,17 @@ bool FBuildModeFlowTest::RunTest(const FString& Parameters)
 	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
 	Build->Inventory = Inventory;
 
-	TestEqual(TEXT("Only plots without blueprints"), Build->GetAvailableOptions().Num(), 2);
+	// Plots and the Move and Remove tools are always there.
+	TestEqual(TEXT("Only plots and tools without blueprints"), Build->GetAvailableOptions().Num(), 4);
 	Inventory->AddItem(MakeItem(TEXT("BarnBlueprint"), EItemType::BuildingBlueprint));
 	Inventory->AddItem(MakeItem(TEXT("Hoe"), EItemType::Tool));
 	const TArray<FBuildOption> Options = Build->GetAvailableOptions();
-	TestEqual(TEXT("Owned blueprint unlocks a building"), Options.Num(), 3);
-	if (Options.Num() == 3)
+	TestEqual(TEXT("Owned blueprint unlocks a building"), Options.Num(), 5);
+	if (Options.Num() == 5)
 	{
 		TestEqual(TEXT("Building uses its footprint"), Options[2].Size, FIntPoint(4, 3));
 		TestFalse(TEXT("Building isn't a plot"), Options[2].bIsPlot);
+		TestEqual(TEXT("Tools come last"), Options[4].Tool, EBuildTool::Remove);
 	}
 
 	TestFalse(TEXT("Can't select while inactive"), Build->SelectOption(TEXT("Farmland")));
@@ -84,6 +86,41 @@ bool FBuildModeFlowTest::RunTest(const FString& Parameters)
 	Build->SelectOption(TEXT("AnimalPen"));
 	Build->Exit();
 	TestEqual(TEXT("Exit from placing"), Build->GetState(), EBuildModeState::Inactive);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBuildModeToolsTest, "AnimalFarm.Build.MoveRemoveTools",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBuildModeToolsTest::RunTest(const FString& Parameters)
+{
+	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
+	Build->Inventory = NewObject<UInventoryComponent>();
+	Build->Enter();
+
+	TestTrue(TEXT("Select the Remove tool"), Build->SelectOption(TEXT("Remove")));
+	TestFalse(TEXT("Tools can't be resized"), Build->SetPlotSize(FIntPoint(3, 3)));
+	Build->SetPlacementValidity(true, FText::GetEmpty());
+	TestTrue(TEXT("Removing confirms"), Build->Confirm());
+	TestEqual(TEXT("The Remove tool stays chosen"), Build->GetState(), EBuildModeState::Placing);
+	TestFalse(TEXT("The next thing needs a fresh check"), Build->IsPlacementValid());
+
+	TestFalse(TEXT("Only the Move tool picks things up"), Build->StartCarrying(Build->FindOption(TEXT("Farmland")), FIntPoint(2, 2), FIntPoint(5, 5)));
+	Build->Cancel();
+	TestTrue(TEXT("Select the Move tool"), Build->SelectOption(TEXT("Move")));
+	TestTrue(TEXT("Pick up farmland"), Build->StartCarrying(Build->FindOption(TEXT("Farmland")), FIntPoint(2, 3), FIntPoint(5, 5)));
+	TestTrue(TEXT("Carrying"), Build->IsCarrying());
+	TestEqual(TEXT("Carried from its spot"), Build->GetCarryFrom(), FIntPoint(5, 5));
+	TestEqual(TEXT("Keeps its size"), Build->GetSize(), FIntPoint(2, 3));
+	TestFalse(TEXT("A carried plot can't be resized"), Build->SetPlotSize(FIntPoint(4, 4)));
+	TestEqual(TEXT("It's named"), Build->GetSelectedOption().DisplayName.ToString(), FString(TEXT("Farmland plot")));
+
+	Build->SetPlacementValidity(true, FText::GetEmpty());
+	TestTrue(TEXT("Set it down"), Build->Confirm());
+	TestFalse(TEXT("No longer carrying"), Build->IsCarrying());
+	TestEqual(TEXT("Back to the menu"), Build->GetState(), EBuildModeState::Selecting);
+
+	TestEqual(TEXT("A blueprint not held still gets a name"), Build->FindOption(TEXT("BarnBlueprint")).DisplayName.ToString(), FString(TEXT("Barn")));
 	return true;
 }
 

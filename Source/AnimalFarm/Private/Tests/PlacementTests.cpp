@@ -148,4 +148,65 @@ bool FGridPlacementTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridMoveRemoveTest, "AnimalFarm.Placement.MoveAndRemove",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridMoveRemoveTest::RunTest(const FString& Parameters)
+{
+	using namespace PlacementTests;
+	FWorldScope Scope;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATileGrid* Grid = Scope.World->SpawnActor<ATileGrid>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	AGridPlacement* Placement = Scope.World->SpawnActor<AGridPlacement>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid) || !TestNotNull(TEXT("The placement spawns"), Placement)) return false;
+	Placement->Grid = Grid;
+	for (int32 X = 0; X < 8; ++X)
+	{
+		for (int32 Y = 0; Y < 4; ++Y) Grid->PlaceTile(FIntPoint(X, Y), PlaceholderTile);
+	}
+	Grid->PlaceTile(FIntPoint(0, 4), OvergrownTile);
+
+	// Farmland with a crop: it moves with its crop, but can't be removed until harvested.
+	TestNotNull(TEXT("Farmland is placed"), Placement->Place(Option(TEXT("Farmland")), FIntPoint(0, 0), FIntPoint(2, 2)));
+	Grid->GetTile(FIntPoint(1, 1))->PlantType = Wheat;
+	Grid->GetTile(FIntPoint(1, 1))->Growth = 0.5f;
+	FName ID;
+	FIntPoint Origin, Size;
+	TestTrue(TEXT("Farmland is found from any of its tiles"), Placement->FindPlaced(FIntPoint(1, 0), ID, Origin, Size));
+	TestEqual(TEXT("As farmland"), ID, FName(TEXT("Farmland")));
+	TestEqual(TEXT("With its corner"), Origin, FIntPoint(0, 0));
+	TestEqual(TEXT("And size"), Size, FIntPoint(2, 2));
+	FText Reason;
+	TestFalse(TEXT("Crops block removal"), Placement->CanRemoveAt(FIntPoint(0, 0), Reason));
+	TestFalse(TEXT("So RemoveAt refuses"), Placement->RemoveAt(FIntPoint(0, 0)));
+	TestFalse(TEXT("It can't move onto overgrown tiles"), Placement->CanMove(FIntPoint(0, 0), FIntPoint(0, 3), Reason));
+	TestFalse(TEXT("Nor stay where it is"), Placement->CanMove(FIntPoint(0, 0), FIntPoint(0, 0), Reason));
+	TestTrue(TEXT("It may overlap its own tiles"), Placement->CanMove(FIntPoint(0, 0), FIntPoint(1, 0), Reason));
+	TestTrue(TEXT("Move the farmland"), Placement->Move(FIntPoint(0, 0), FIntPoint(1, 1)));
+	TestEqual(TEXT("The crop came along"), (uint8)Grid->GetTile(FIntPoint(2, 2))->PlantType, (uint8)Wheat);
+	TestEqual(TEXT("With its growth"), Grid->GetTile(FIntPoint(2, 2))->Growth, 0.5f);
+	TestEqual(TEXT("The old corner is cleared"), (uint8)Grid->GetTile(FIntPoint(0, 0))->Type, (uint8)PlaceholderTile);
+	TestEqual(TEXT("The new tiles are field"), (uint8)Grid->GetTile(FIntPoint(1, 1))->Type, (uint8)FieldTile);
+	Grid->GetTile(FIntPoint(2, 2))->PlantType = NoPlant;
+	TestTrue(TEXT("Harvested farmland can be removed"), Placement->RemoveAt(FIntPoint(2, 2)));
+	TestFalse(TEXT("And is gone"), Placement->FindPlaced(FIntPoint(2, 2), ID, Origin, Size));
+
+	// A pen moves with its fence; an empty one can be removed.
+	AAnimalPen* Pen = Cast<AAnimalPen>(Placement->Place(Option(TEXT("AnimalPen")), FIntPoint(0, 0), FIntPoint(2, 2)));
+	if (!TestNotNull(TEXT("A pen spawns"), Pen)) return false;
+	const FVector Before = Pen->GetActorLocation();
+	TestNotNull(TEXT("A small field beside it"), Placement->Place(Option(TEXT("Farmland")), FIntPoint(3, 0), FIntPoint(1, 1)));
+	TestFalse(TEXT("The pen can't move onto another plot"), Placement->CanMove(FIntPoint(0, 0), FIntPoint(2, 0), Reason));
+	TestTrue(TEXT("Move the pen"), Placement->Move(FIntPoint(1, 1), FIntPoint(5, 2)));
+	TestEqual(TEXT("The pen moved by the offset"), static_cast<double>(Pen->GetActorLocation().X - Before.X), static_cast<double>(Placement->GetCellSize() * 5.0f));
+	TestEqual(TEXT("It occupies its new tiles"), Placement->GetOccupant(FIntPoint(6, 3)), (AActor*)Pen);
+	TestNull(TEXT("And not its old ones"), Placement->GetOccupant(FIntPoint(0, 0)));
+	TestEqual(TEXT("The saved record moved too"), Placement->GetPlacedBuildings()[0].Origin, FIntPoint(5, 2));
+	TestTrue(TEXT("An empty pen can be removed"), Placement->RemoveAt(FIntPoint(6, 3)));
+	TestEqual(TEXT("Its tiles are free"), (uint8)Grid->GetTile(FIntPoint(6, 3))->Type, (uint8)PlaceholderTile);
+	TestFalse(TEXT("Nothing left to remove there"), Placement->CanRemoveAt(FIntPoint(6, 3), Reason));
+	return true;
+}
+
 #endif

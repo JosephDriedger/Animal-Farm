@@ -341,28 +341,68 @@ void APlayerCharacter::UpdateBuildPreview()
 	}
 
 	const FBuildOption Option = BuildModeComponent->GetSelectedOption();
-	const FIntPoint Size = BuildModeComponent->GetSize();
 	const float Cell = Placement->GetCellSize();
-	// Aim just past the player, far enough that a big footprint doesn't sit on top of them.
-	const float Reach = FMath::Max(Size.X, Size.Y) * Cell * 0.5f + Cell * 0.75f;
-	const FVector Aim = GetActorLocation() + GetActorForwardVector() * Reach;
-	const FIntPoint Origin = FarmPlacement::OriginFor(*Placement, Aim, Size);
+	const bool bCarrying = BuildModeComponent->IsCarrying();
+	const bool bPicking = Option.Tool != EBuildTool::Build && !bCarrying;
+	FIntPoint Size = BuildModeComponent->GetSize();
+	FIntPoint Origin;
+	FText Reason;
+	bool bValid = false;
+	if (bPicking)
+	{
+		// Move and Remove act on the tile just in front of the player; the preview covers
+		// whatever stands there.
+		const FIntPoint Target = Placement->WorldToCell(GetActorLocation() + GetActorForwardVector() * Cell * 1.25f);
+		FName PlacedID;
+		if (Placement->FindPlaced(Target, PlacedID, Origin, Size))
+		{
+			bValid = Option.Tool == EBuildTool::Remove ? Placement->CanRemoveAt(Target, Reason) : true;
+		}
+		else
+		{
+			Origin = Target;
+			Size = FIntPoint(1, 1);
+			Reason = Option.Tool == EBuildTool::Remove
+				? NSLOCTEXT("Build", "AimRemove", "Face something you built to remove it")
+				: NSLOCTEXT("Build", "AimMove", "Face something you built to pick it up");
+		}
+		BuildTargetCell = Target;
+	}
+	else
+	{
+		// Aim just past the player, far enough that a big footprint doesn't sit on top of them.
+		const float Reach = FMath::Max(Size.X, Size.Y) * Cell * 0.5f + Cell * 0.75f;
+		const FVector Aim = GetActorLocation() + GetActorForwardVector() * Reach;
+		Origin = FarmPlacement::OriginFor(*Placement, Aim, Size);
+	}
 
-	// Build mode forgets the verdict whenever the size changes, so check again then too.
-	const bool bMoved = Origin != BuildOrigin || Size != BuildPreviewSize || Option.ID != BuildPreviewOption
+	// Build mode forgets the verdict whenever the size changes, so check again then too. The
+	// tools check every frame (what they face can change under them) but only report changes.
+	const bool bMoved = bPicking || Origin != BuildOrigin || Size != BuildPreviewSize || Option.ID != BuildPreviewOption
 		|| (BuildPreviewValid == 1 && !BuildModeComponent->IsPlacementValid());
 	if (bMoved)
 	{
-		FText Reason;
-		const bool bValid = Placement->CanPlace(Option, Origin, Size, Reason);
+		if (!bPicking)
+		{
+			bValid = bCarrying ? Placement->CanMove(BuildModeComponent->GetCarryFrom(), Origin, Reason)
+				: Placement->CanPlace(Option, Origin, Size, Reason);
+		}
+		const bool bChanged = Origin != BuildOrigin || Size != BuildPreviewSize || Option.ID != BuildPreviewOption
+			|| BuildPreviewValid != (bValid ? 1 : 0) || bValid != BuildModeComponent->IsPlacementValid()
+			|| !Reason.EqualTo(BuildModeComponent->GetInvalidReason());
 		BuildOrigin = Origin;
 		BuildPreviewSize = Size;
 		BuildPreviewOption = Option.ID;
 		BuildPreviewValid = bValid ? 1 : 0;
-		BuildModeComponent->SetPlacementValidity(bValid, Reason);
-		if (BuildPreviewMaterial)
+		if (bChanged)
 		{
-			BuildPreviewMaterial->SetVectorParameterValue(TEXT("Color"), bValid ? FLinearColor(0.2f, 0.85f, 0.25f) : FLinearColor(0.9f, 0.15f, 0.1f));
+			BuildModeComponent->SetPlacementValidity(bValid, Reason);
+			if (BuildPreviewMaterial)
+			{
+				// Green to place, amber to take down, red when it can't be done.
+				const FLinearColor Good = Option.Tool == EBuildTool::Remove ? FLinearColor(1.0f, 0.55f, 0.1f) : FLinearColor(0.2f, 0.85f, 0.25f);
+				BuildPreviewMaterial->SetVectorParameterValue(TEXT("Color"), bValid ? Good : FLinearColor(0.9f, 0.15f, 0.1f));
+			}
 		}
 	}
 
@@ -381,7 +421,31 @@ void APlayerCharacter::OnBuildConfirmed(const FBuildOption& Option, FIntPoint Si
 {
 	IFarmPlacement* Placement = FarmPlacement::Find(GetWorld());
 	if (!Placement || BuildOrigin == FIntPoint::NoneValue) return;
-	Placement->Place(Option, BuildOrigin, Size);
+	switch (Option.Tool)
+	{
+	case EBuildTool::Build:
+		Placement->Place(Option, BuildOrigin, Size);
+		break;
+	case EBuildTool::Remove:
+		Placement->RemoveAt(BuildTargetCell);
+		break;
+	case EBuildTool::Move:
+		if (BuildModeComponent && BuildModeComponent->IsCarrying())
+		{
+			Placement->Move(BuildModeComponent->GetCarryFrom(), BuildOrigin);
+		}
+		else if (BuildModeComponent)
+		{
+			// Pick up what the Move tool faces; the preview carries it from now on.
+			FName PlacedID;
+			FIntPoint Origin, PlacedSize;
+			if (Placement->FindPlaced(BuildTargetCell, PlacedID, Origin, PlacedSize))
+			{
+				BuildModeComponent->StartCarrying(BuildModeComponent->FindOption(PlacedID), PlacedSize, Origin);
+			}
+		}
+		break;
+	}
 	BuildPreviewValid = -1;
 	BuildPreviewOption = NAME_None;
 }

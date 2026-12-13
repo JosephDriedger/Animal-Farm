@@ -315,6 +315,75 @@ void ATileGrid::RemovePlot(const FIntPoint Position)
 	}
 }
 
+bool ATileGrid::MovePlot(const FIntPoint From, const FIntPoint NewMin)
+{
+	FPlotData* Plot = GetPlot(From);
+	if (!Plot)
+	{
+		return false;
+	}
+	const FIntPoint OldMin = Plot->Min;
+	const FIntPoint Extent = Plot->Max - Plot->Min;
+	if (NewMin == OldMin)
+	{
+		return true;
+	}
+
+	// Every tile of the new spot must be free, except the ones the plot already covers.
+	for (int32 X = 0; X <= Extent.X; X++)
+	{
+		for (int32 Y = 0; Y <= Extent.Y; Y++)
+		{
+			const FIntPoint Cell = NewMin + FIntPoint(X, Y);
+			const FTileData* Tile = GetTile(Cell);
+			if (!Tile)
+			{
+				return false;
+			}
+			if (!PlotContains(*Plot, Cell) && (Tile->Type != PlaceholderTile || GetPlot(Cell)))
+			{
+				return false;
+			}
+		}
+	}
+
+	// Lift the tiles off, then set them down at the new spot.
+	TArray<FTileData> Lifted;
+	Lifted.Reserve((Extent.X + 1) * (Extent.Y + 1));
+	for (int32 X = 0; X <= Extent.X; X++)
+	{
+		for (int32 Y = 0; Y <= Extent.Y; Y++)
+		{
+			FTileData* Tile = GetTile(OldMin + FIntPoint(X, Y));
+			Lifted.Add(*Tile);
+			*Tile = FTileData();
+		}
+	}
+	Plot->Min = NewMin;
+	Plot->Max = NewMin + Extent;
+	int32 Index = 0;
+	for (int32 X = 0; X <= Extent.X; X++)
+	{
+		for (int32 Y = 0; Y <= Extent.Y; Y++)
+		{
+			*GetTile(NewMin + FIntPoint(X, Y)) = Lifted[Index++];
+		}
+	}
+
+	for (int32 X = 0; X <= Extent.X; X++)
+	{
+		for (int32 Y = 0; Y <= Extent.Y; Y++)
+		{
+			for (const FIntPoint Cell : { OldMin + FIntPoint(X, Y), NewMin + FIntPoint(X, Y) })
+			{
+				RefreshTileVisual(Cell);
+				RefreshCropVisual(Cell);
+			}
+		}
+	}
+	return true;
+}
+
 EPlantType ATileGrid::PlantForSeed(const FName SeedItemID)
 {
 	// Only wheat has seed and crop items in DT_Items so far.

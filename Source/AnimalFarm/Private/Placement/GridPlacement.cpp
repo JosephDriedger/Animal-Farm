@@ -1,6 +1,8 @@
 #include "Placement/GridPlacement.h"
 
 #include "Animals/AnimalPen.h"
+#include "Animals/FarmAnimal.h"
+#include "Components/StorageComponent.h"
 #include "Buildings/FarmSprinkler.h"
 #include "Buildings/FeedTrough.h"
 #include "Components/BuildModeComponent.h"
@@ -242,6 +244,181 @@ bool AGridPlacement::Remove(AActor* Placed)
 	Buildings.RemoveAll([Placed](const FPlacedBuilding& Building) { return Building.Actor.Get() == Placed; });
 	if (ATileGrid* Found = ResolveGrid()) Found->RemovePlot(Cells[0]);
 	Placed->Destroy();
+	return true;
+}
+
+const AGridPlacement::FPlacedBuilding* AGridPlacement::FindBuilding(FIntPoint Cell) const
+{
+	for (const FPlacedBuilding& Building : Buildings)
+	{
+		if (!Building.Actor.IsValid()) continue;
+		const FIntPoint Local = Cell - Building.Origin;
+		if (Local.X >= 0 && Local.Y >= 0 && Local.X < Building.Size.X && Local.Y < Building.Size.Y) return &Building;
+	}
+	return nullptr;
+}
+
+bool AGridPlacement::FindPlaced(FIntPoint Cell, FName& OutID, FIntPoint& OutOrigin, FIntPoint& OutSize) const
+{
+	if (const FPlacedBuilding* Building = FindBuilding(Cell))
+	{
+		OutID = Building->ID;
+		OutOrigin = Building->Origin;
+		OutSize = Building->Size;
+		return true;
+	}
+	// Farmland is only a plot on the grid, with no actor.
+	ATileGrid* Found = ResolveGrid();
+	const FPlotData* Plot = Found ? Found->GetPlot(Cell) : nullptr;
+	if (!Plot || Plot->Type != Field) return false;
+	OutID = GridPlacement::Farmland;
+	OutOrigin = Plot->Min;
+	OutSize = Plot->Max - Plot->Min + FIntPoint(1, 1);
+	return true;
+}
+
+bool AGridPlacement::CanRemoveAt(FIntPoint Cell, FText& OutReason) const
+{
+	FName ID;
+	FIntPoint Origin, Size;
+	if (!FindPlaced(Cell, ID, Origin, Size))
+	{
+		OutReason = LOCTEXT("NothingToRemove", "Nothing built here");
+		return false;
+	}
+
+	// The rules (#32) never throw anything away: what a plot or building holds must go first.
+	if (const FPlacedBuilding* Building = FindBuilding(Cell))
+	{
+		const AActor* Actor = Building->Actor.Get();
+		if (const AAnimalPen* Pen = Cast<AAnimalPen>(Actor); Pen && !Pen->GetAnimals().IsEmpty())
+		{
+			OutReason = LOCTEXT("PenHasAnimals", "Animals live here: move the pen instead");
+			return false;
+		}
+		TArray<UStorageComponent*> Stores;
+		Actor->GetComponents<UStorageComponent>(Stores);
+		for (const UStorageComponent* Store : Stores)
+		{
+			if (!Store->GetItems().IsEmpty())
+			{
+				OutReason = LOCTEXT("StorageNotEmpty", "Take out what's stored inside first");
+				return false;
+			}
+		}
+	}
+	else if (const ATileGrid* Found = ResolveGrid())
+	{
+		for (int32 X = 0; X < Size.X; ++X)
+		{
+			for (int32 Y = 0; Y < Size.Y; ++Y)
+			{
+				const FTileData* Tile = Found->GetTile(Origin + FIntPoint(X, Y));
+				if (Tile && Tile->PlantType != NoPlant)
+				{
+					OutReason = LOCTEXT("PlotHasCrops", "Harvest the crops first, or move the plot instead");
+					return false;
+				}
+			}
+		}
+	}
+	OutReason = FText::GetEmpty();
+	return true;
+}
+
+bool AGridPlacement::RemoveAt(FIntPoint Cell)
+{
+	FText Reason;
+	if (!CanRemoveAt(Cell, Reason)) return false;
+	if (const FPlacedBuilding* Building = FindBuilding(Cell)) return Remove(Building->Actor.Get());
+	ATileGrid* Found = ResolveGrid();
+	if (!Found) return false;
+	Found->RemovePlot(Cell);
+	return true;
+}
+
+bool AGridPlacement::CanMove(FIntPoint From, FIntPoint NewOrigin, FText& OutReason) const
+{
+	FName ID;
+	FIntPoint Origin, Size;
+	const ATileGrid* Found = ResolveGrid();
+	if (!Found || !FindPlaced(From, ID, Origin, Size))
+	{
+		OutReason = LOCTEXT("NothingToMove", "Nothing built here");
+		return false;
+	}
+	if (NewOrigin == Origin)
+	{
+		OutReason = LOCTEXT("SameSpot", "It's already here");
+		return false;
+	}
+	for (int32 X = 0; X < Size.X; ++X)
+	{
+		for (int32 Y = 0; Y < Size.Y; ++Y)
+		{
+			const FIntPoint Cell = NewOrigin + FIntPoint(X, Y);
+			const FTileData* Tile = Found->GetTile(Cell);
+			if (!Tile)
+			{
+				OutReason = LOCTEXT("Outside", "Outside the farm");
+				return false;
+			}
+			if (Tile->Type == OvergrownTile)
+			{
+				OutReason = LOCTEXT("Overgrown", "Tiles are overgrown: clear them with the hoe");
+				return false;
+			}
+			// Its own tiles are free: it can shuffle over by one.
+			const FIntPoint Local = Cell - Origin;
+			const bool bOwn = Local.X >= 0 && Local.Y >= 0 && Local.X < Size.X && Local.Y < Size.Y;
+			if (!bOwn && (Tile->Type != PlaceholderTile || GetOccupant(Cell)))
+			{
+				OutReason = LOCTEXT("Occupied", "Something is already here");
+				return false;
+			}
+		}
+	}
+	OutReason = FText::GetEmpty();
+	return true;
+}
+
+bool AGridPlacement::Move(FIntPoint From, FIntPoint NewOrigin)
+{
+	FText Reason;
+	FName ID;
+	FIntPoint Origin, Size;
+	ATileGrid* Found = ResolveGrid();
+	if (!Found || !CanMove(From, NewOrigin, Reason) || !FindPlaced(From, ID, Origin, Size)) return false;
+	const FPlacedBuilding* Record = FindBuilding(From);
+	const int32 Index = Record ? static_cast<int32>(Record - Buildings.GetData()) : INDEX_NONE;
+
+	// The grid carries the tiles, crops included.
+	if (!Found->MovePlot(From, NewOrigin)) return false;
+	if (Index == INDEX_NONE) return true;
+
+	FPlacedBuilding& Building = Buildings[Index];
+	AActor* Actor = Building.Actor.Get();
+	const FVector Delta = FarmPlacement::FootprintCentre(*this, NewOrigin, Size) - FarmPlacement::FootprintCentre(*this, Origin, Size);
+	Actor->SetActorLocation(Actor->GetActorLocation() + Delta);
+	for (int32 X = 0; X < Size.X; ++X)
+	{
+		for (int32 Y = 0; Y < Size.Y; ++Y) Occupants.Remove(Origin + FIntPoint(X, Y));
+	}
+	for (int32 X = 0; X < Size.X; ++X)
+	{
+		for (int32 Y = 0; Y < Size.Y; ++Y) Occupants.Add(NewOrigin + FIntPoint(X, Y), Actor);
+	}
+	Building.Origin = NewOrigin;
+
+	// The animals come along, each standing where it stood in the pen.
+	if (AAnimalPen* Pen = Cast<AAnimalPen>(Actor))
+	{
+		for (AFarmAnimal* Animal : Pen->GetAnimals())
+		{
+			Animal->SetActorLocation(Animal->GetActorLocation() + Delta);
+			Animal->AssignPen(Pen);
+		}
+	}
 	return true;
 }
 
