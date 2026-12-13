@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect x="48" y="44" width="160" height="172" rx="4" fill="#E6D3A8" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="164" cy="172" rx="30" ry="18" fill="#D2BC8C"/>
+<ellipse cx="86" cy="84" rx="18" ry="12" fill="#D9C495"/>
+<g stroke="#5A3A22" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M66 194 L66 112 L128 84 L190 112 L190 194 Z"/>
+<rect x="80" y="160" width="28" height="28"/><path d="M80 174 L108 174"/>
+<rect x="114" y="160" width="28" height="28"/><path d="M114 174 L142 174"/>
+<rect x="97" y="132" width="28" height="28"/><path d="M97 146 L125 146"/>
+<rect x="152" y="146" width="26" height="42"/>
+<path d="M58 204 L198 204" stroke-dasharray="4 8"/></g>
+<rect x="34" y="28" width="188" height="26" rx="13" fill="#C7AC77" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="34" y="206" width="188" height="26" rx="13" fill="#C7AC77" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/></svg>
