@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Buildings/CheesePress.h"
 #include "Buildings/Mill.h"
 #include "Buildings/ShippingCart.h"
 #include "Buildings/Warehouse.h"
@@ -15,7 +16,7 @@
 #include "Placement/GridPlacement.h"
 #include "Tilemap/TileGrid.h"
 
-// Buildings that let the farm grow past its first barn: the warehouse, shipping cart and mill.
+// Buildings that let the farm grow past its first barn: the warehouse, shipping cart, mill and cheese press.
 
 namespace ExpansionBuildingTests
 {
@@ -192,12 +193,12 @@ bool FMillTest::RunTest(const FString& Parameters)
 	AMill* Placed = Cast<AMill>(Farm.Placement->Place(Mill, FIntPoint(1, 1), Mill.Size));
 	if (!TestNotNull(TEXT("A mill spawns"), Placed)) return false;
 	TestFalse(TEXT("Nothing to grind when empty"), Placed->HasWork());
-	TestEqual(TEXT("An empty mill makes nothing"), Placed->Grind(), 0);
+	TestEqual(TEXT("An empty mill makes nothing"), Placed->Process(), 0);
 
 	// Two wheat make one flour; an odd one waits for tomorrow.
 	Placed->Storage->AddItems(Wheat, 7);
 	TestTrue(TEXT("Wheat to grind"), Placed->HasWork());
-	TestEqual(TEXT("Seven wheat make three flour"), Placed->Grind(), 3);
+	TestEqual(TEXT("Seven wheat make three flour"), Placed->Process(), 3);
 	TestEqual(TEXT("Flour in the mill"), Placed->Storage->GetQuantity(Flour), 3);
 	TestEqual(TEXT("One wheat left over"), Placed->Storage->GetQuantity(Wheat), 1);
 	TestFalse(TEXT("One wheat isn't enough"), Placed->HasWork());
@@ -205,8 +206,64 @@ bool FMillTest::RunTest(const FString& Parameters)
 	// Only a day's work at a time.
 	Placed->MaxOutputPerDay = 2;
 	Placed->Storage->AddItems(Wheat, 9);
-	TestEqual(TEXT("Stops at the day's limit"), Placed->Grind(), 2);
+	TestEqual(TEXT("Stops at the day's limit"), Placed->Process(), 2);
 	TestEqual(TEXT("Wheat waits for tomorrow"), Placed->Storage->GetQuantity(Wheat), 6);
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCheesePressTest, "AnimalFarm.Buildings.CheesePress",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCheesePressTest::RunTest(const FString& Parameters)
+{
+	using namespace ExpansionBuildingTests;
+	const FBuildOption Press = OfferedBuilding(TEXT("CheesePressBlueprint"));
+	TestEqual(TEXT("A single tile"), Press.Size, FIntPoint(1, 1));
+	TestEqual(TEXT("Named from its blueprint"), Press.DisplayName.ToString(), FString(TEXT("Cheese Press")));
+
+	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
+	UItemCatalog* Catalog = Build->ItemCatalog;
+	UItemDataAsset* Blueprint = Catalog ? Catalog->FindItem(TEXT("CheesePressBlueprint")) : nullptr;
+	UItemDataAsset* CowCrate = Catalog ? Catalog->FindItem(TEXT("CowCrate")) : nullptr;
+	UItemDataAsset* Milk = Catalog ? Catalog->FindItem(TEXT("Milk")) : nullptr;
+	UItemDataAsset* Cheese = Catalog ? Catalog->FindItem(TEXT("Cheese")) : nullptr;
+	if (!TestNotNull(TEXT("Blueprint in the catalog"), Blueprint) || !TestNotNull(TEXT("Cow crate"), CowCrate)
+		|| !TestNotNull(TEXT("Milk"), Milk) || !TestNotNull(TEXT("Cheese"), Cheese)) return false;
+	TestNotNull(TEXT("The blueprint has an icon"), Blueprint->GetItemData().Icon.LoadSynchronous());
+	TestNotNull(TEXT("Cheese has an icon"), Cheese->GetItemData().Icon.LoadSynchronous());
+	TestEqual(TEXT("Cheese is goods"), Cheese->GetItemData().ItemType, EItemType::Goods);
+	TestTrue(TEXT("Cheese sells for more than the three milk it takes"), Cheese->GetItemData().SellPrice > 3 * Milk->GetItemData().SellPrice);
+	TestTrue(TEXT("The press unlocks after cows do"), Blueprint->GetItemData().UnlockMoneyEarned > CowCrate->GetItemData().UnlockMoneyEarned);
+	TestTrue(TEXT("The shop buys cheese"), NewObject<UShopComponent>()->WillBuy(Cheese));
+	TestTrue(TEXT("The shipping cart ships it"), AShippingCart::CanShip(Cheese));
+	TestFalse(TEXT("Has a material price"), Build->GetCostFor(TEXT("CheesePressBlueprint"), Press.Size).IsFree());
+
+	FFarmWorld Farm(FIntPoint(3, 3));
+	if (!TestNotNull(TEXT("The farm spawns"), Farm.Placement)) return false;
+	ACheesePress* Placed = Cast<ACheesePress>(Farm.Placement->Place(Press, FIntPoint(1, 1), Press.Size));
+	if (!TestNotNull(TEXT("A cheese press spawns"), Placed)) return false;
+	TestFalse(TEXT("Nothing to press when empty"), Placed->HasWork());
+	TestEqual(TEXT("An empty press makes nothing"), Placed->Process(), 0);
+	Placed->Tick(0.5f);
+	TestEqual(TEXT("The weight rests while there's no milk"), Placed->GetWeightLift(), 0.0f);
+
+	// Three milk make one cheese; what's left over waits for tomorrow.
+	Placed->Storage->AddItems(Milk, 8);
+	TestTrue(TEXT("Milk to press"), Placed->HasWork());
+	Placed->Tick(0.5f);
+	TestTrue(TEXT("The weight works while there's milk"), Placed->GetWeightLift() > 1.0f);
+	TestEqual(TEXT("Eight milk make two cheese"), Placed->Process(), 2);
+	TestEqual(TEXT("Cheese in the press"), Placed->Storage->GetQuantity(Cheese), 2);
+	TestEqual(TEXT("Two milk left over"), Placed->Storage->GetQuantity(Milk), 2);
+	TestFalse(TEXT("Two milk isn't enough"), Placed->HasWork());
+	Placed->Tick(0.1f);
+	TestEqual(TEXT("The weight settles when the milk runs out"), Placed->GetWeightLift(), 0.0f);
+
+	// Only a day's work at a time.
+	Placed->Storage->AddItems(Milk, 19);
+	TestEqual(TEXT("Stops at the day's limit"), Placed->Process(), Placed->MaxOutputPerDay);
+	TestEqual(TEXT("Milk waits for tomorrow"), Placed->Storage->GetQuantity(Milk), 21 - 3 * Placed->MaxOutputPerDay);
 	return true;
 }
 

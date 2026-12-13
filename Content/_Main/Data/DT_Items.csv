@@ -12,6 +12,7 @@ CowCrate,CowCrate,Baby Cow Crate,Place a calf in an animal pen. Grows into a cow
 Cow,Cow,Grown Cow,A fully grown cow for sale.,GrownAnimal,/Game/_Main/UI/Icons/T_Icon_Cow.T_Icon_Cow,0,300,1,0,0
 Milk,Milk,Milk,An animal product for sale. Worth twice as much as wool.,AnimalProduct,/Game/_Main/UI/Icons/T_Icon_Milk.T_Icon_Milk,0,30,99,0,0
 Flour,Flour,Flour,Ground from wheat at the mill. Sells for more than the wheat it takes.,Goods,/Game/_Main/UI/Icons/T_Icon_Flour.T_Icon_Flour,0,30,99,0,0
+Cheese,Cheese,Cheese,Pressed from milk at the cheese press. Sells for more than the three milk it takes.,Goods,/Game/_Main/UI/Icons/T_Icon_Cheese.T_Icon_Cheese,0,110,99,0,0
 Hoe,Hoe,Hoe,A tool for working farmland.,Tool,/Game/_Main/UI/Icons/T_Icon_Hoe.T_Icon_Hoe,25,10,1,0,0
 WateringCan,WateringCan,Watering Can,A tool for watering crops.,Tool,/Game/_Main/UI/Icons/T_Icon_WateringCan.T_Icon_WateringCan,25,10,1,0,0
 Wood,Wood,Wood,Building material collected when clearing land.,BuildingMaterial,/Game/_Main/UI/Icons/T_Icon_Wood.T_Icon_Wood,5,2,99,0,0
@@ -20,6 +21,7 @@ BarnBlueprint,BarnBlueprint,Barn Blueprint,A blueprint for a storage building.,B
 WarehouseBlueprint,WarehouseBlueprint,Warehouse Blueprint,A blueprint for a large storage building that holds twice what a barn does.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_WarehouseBlueprint.T_Icon_WarehouseBlueprint,400,0,1,60,1000
 ShippingCartBlueprint,ShippingCartBlueprint,Shipping Cart Blueprint,A cart that sells the crops and goods left in it at the start of each day.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_ShippingCartBlueprint.T_Icon_ShippingCartBlueprint,120,0,1,0,150
 MillBlueprint,MillBlueprint,Mill Blueprint,A windmill that grinds two wheat into one flour each night.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_MillBlueprint.T_Icon_MillBlueprint,300,0,1,40,500
+CheesePressBlueprint,CheesePressBlueprint,Cheese Press Blueprint,A press that turns three milk into one cheese each night.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_CheesePressBlueprint.T_Icon_CheesePressBlueprint,250,0,1,0,400
 FeedTroughBlueprint,FeedTroughBlueprint,Feed Trough Blueprint,A blueprint for automated animal feeding.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FeedTroughBlueprint.T_Icon_FeedTroughBlueprint,75,0,1,0,100
 SprinklerBlueprint,SprinklerBlueprint,Sprinkler Blueprint,A blueprint for automated crop watering.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_SprinklerBlueprint.T_Icon_SprinklerBlueprint,75,0,1,12,0
 FarmhandWorkstationBlueprint,FarmhandWorkstationBlueprint,Farmhand Workstation Blueprint,A tool crate that brings a farmhand to harvest the plots beside it.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FarmhandWorkstationBlueprint.T_Icon_FarmhandWorkstationBlueprint,250,0,1,0,0
