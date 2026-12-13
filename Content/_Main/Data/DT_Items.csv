@@ -8,6 +8,9 @@ Potato,Potato,Potato,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon
 SheepCrate,SheepCrate,Baby Sheep Crate,Place a baby sheep in an animal pen.,AnimalCrate,/Game/_Main/UI/Icons/T_Icon_SheepCrate.T_Icon_SheepCrate,50,25,1,0,0
 Sheep,Sheep,Grown Sheep,A fully grown sheep for sale.,GrownAnimal,/Game/_Main/UI/Icons/T_Icon_Sheep.T_Icon_Sheep,0,100,1,0,0
 Wool,Wool,Wool,An animal product for sale.,AnimalProduct,/Game/_Main/UI/Icons/T_Icon_Wool.T_Icon_Wool,0,15,99,0,0
+CowCrate,CowCrate,Baby Cow Crate,Place a calf in an animal pen. Grows into a cow that gives milk.,AnimalCrate,/Game/_Main/UI/Icons/T_Icon_CowCrate.T_Icon_CowCrate,150,75,1,0,250
+Cow,Cow,Grown Cow,A fully grown cow for sale.,GrownAnimal,/Game/_Main/UI/Icons/T_Icon_Cow.T_Icon_Cow,0,300,1,0,0
+Milk,Milk,Milk,An animal product for sale. Worth twice as much as wool.,AnimalProduct,/Game/_Main/UI/Icons/T_Icon_Milk.T_Icon_Milk,0,30,99,0,0
 Flour,Flour,Flour,Ground from wheat at the mill. Sells for more than the wheat it takes.,Goods,/Game/_Main/UI/Icons/T_Icon_Flour.T_Icon_Flour,0,30,99,0,0
 Hoe,Hoe,Hoe,A tool for working farmland.,Tool,/Game/_Main/UI/Icons/T_Icon_Hoe.T_Icon_Hoe,25,10,1,0,0
 WateringCan,WateringCan,Watering Can,A tool for watering crops.,Tool,/Game/_Main/UI/Icons/T_Icon_WateringCan.T_Icon_WateringCan,25,10,1,0,0

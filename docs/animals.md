@@ -2,7 +2,7 @@
 
 ## Animal (`AFarmAnimal`, #14)
 
-`Source/AnimalFarm/Public/Animals/FarmAnimal.h`. Each kind of animal gets its own Blueprint. `BP_Sheep` in `Content/_Main/Blueprints/Animals` eats `DA_Wheat` and gives `DA_Wool`. `BP_AnimalPen` in the same folder turns `SheepCrate` into `BP_Sheep`. Set these under **Animal**:
+`Source/AnimalFarm/Public/Animals/FarmAnimal.h`. Each kind of animal gets its own Blueprint. `BP_Sheep` in `Content/_Main/Blueprints/Animals` eats `DA_Wheat` and gives `DA_Wool`. `BP_Cow` eats `DA_Wheat` and gives `DA_Milk`. `BP_AnimalPen` in the same folder turns `SheepCrate` into `BP_Sheep` and `CowCrate` into `BP_Cow`. Set these under **Animal**:
 
 | Property | Meaning |
 | --- | --- |
@@ -40,12 +40,12 @@ The day/night cycle (#37) calls `AFarmAnimal::AdvanceDayForAll(World)` at midnig
 
 `Content/_Main/Data/DT_AnimalGrowth` (row struct `FAnimalGrowthRow`, `Data/AnimalGrowthData.h`) holds one row per kind of animal. Edit it in the editor, or edit `DT_AnimalGrowth.csv` and reimport.
 
-| Column | Meaning | Sheep |
-| --- | --- | --- |
-| Row name | The kind: the Blueprint's name without `BP_`. | `Sheep` |
-| `MealsToGrow` | Meals a baby eats before it becomes an adult. | 3 |
-| `BabyScale` | A newborn's size next to an adult. | 0.6 |
-| `MealsPerProduct` | Meals an adult eats for each product. | 1 |
+| Column | Meaning | Sheep | Cow |
+| --- | --- | --- | --- |
+| Row name | The kind: the Blueprint's name without `BP_`. | `Sheep` | `Cow` |
+| `MealsToGrow` | Meals a baby eats before it becomes an adult. | 3 | 4 |
+| `BabyScale` | A newborn's size next to an adult. | 0.6 | 0.55 |
+| `MealsPerProduct` | Meals an adult eats for each product. | 1 | 1 |
 
 A new kind of animal only needs a Blueprint and a row. Saves keep each animal's meals and its count towards the next product.
 
@@ -63,7 +63,7 @@ The pen is a rectangle, aligned with the grid. Its origin sits on the ground in 
 | --- | --- |
 | `HalfSize` | Half the pen's width and depth. In code, set it with `SetHalfSize`. |
 | `Capacity` | The most animals the pen holds. |
-| `AnimalsByCrate` | Which animal each crate holds, keyed by the crate's item ID (`SheepCrate` → `BP_Sheep`). |
+| `AnimalsByCrate` | Which animal each crate holds, keyed by the crate's item ID (`SheepCrate` → `BP_Sheep`, `CowCrate` → `BP_Cow`). |
 | `DefaultAnimalClass` | The animal used for a crate that isn't listed. |
 | `FenceMargin` | How far animals stay from the fence. |
 | `GateWidth` | Width of the gap the gate leaves (140). |
