@@ -28,6 +28,8 @@
 #include "UI/GuidePromptWidget.h"
 #include "UI/InventoryWidget.h"
 #include "UI/OrderBoardWidget.h"
+#include "UI/FarmJournalWidget.h"
+#include "Components/FarmMilestonesComponent.h"
 #include "UI/MainMenuWidget.h"
 #include "UI/PauseMenuWidget.h"
 #include "UI/SaveSlotWidget.h"
@@ -214,6 +216,17 @@ bool FUIGalleryTest::RunTest(const FString& Parameters)
 		UOrderBoardWidget* Panel = Make<UOrderBoardWidget>();
 		Panel->SetOrders(Orders, Bags, Wallet);
 		Shots.Add({TEXT("OrderBoard"), Panel, FVector2D(720.0f, 600.0f)});
+	}
+	{
+		// A farm some weeks in: twelve milestones reached, making it a Farmer.
+		UFarmMilestonesComponent* Milestones = NewObject<UFarmMilestonesComponent>();
+		Milestones->RestoreState({
+			{ EFarmStat::CropsHarvested, 180 }, { EFarmStat::AnimalProducts, 31 }, { EFarmStat::GoodsMade, 22 },
+			{ EFarmStat::OrdersFilled, 14 }, { EFarmStat::MoneyEarned, 9400 }, { EFarmStat::TilesCleared, 64 },
+			{ EFarmStat::BuildingsPlaced, 4 }, { EFarmStat::DaysFarmed, 18 } }, {});
+		UFarmJournalWidget* Panel = Make<UFarmJournalWidget>();
+		Panel->SetMilestones(Milestones);
+		Shots.Add({TEXT("FarmJournal"), Panel, FVector2D(760.0f, 640.0f)});
 	}
 	Shots.Add({TEXT("MainMenu"), Make<UMainMenuWidget>(), UFarmMenuSubsystem::MenuSize(EFarmMenu::MainMenu)});
 	Shots.Add({TEXT("PauseMenu"), Make<UPauseMenuWidget>(), UFarmMenuSubsystem::MenuSize(EFarmMenu::PauseMenu)});

@@ -1,5 +1,6 @@
 #include "Animals/FarmAnimal.h"
 
+#include "Components/FarmMilestonesComponent.h"
 #include "Animals/AnimalPen.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Character/PlayerCharacter.h"
@@ -218,6 +219,7 @@ bool AFarmAnimal::CollectProduct(UInventoryComponent* Inventory)
 	if (!Inventory->AddItem(ProductItem)) return false;
 	bProductReady = false;
 	RefreshNeeds();
+	UFarmMilestonesComponent::Report(this, EFarmStat::AnimalProducts);
 	return true;
 }
 

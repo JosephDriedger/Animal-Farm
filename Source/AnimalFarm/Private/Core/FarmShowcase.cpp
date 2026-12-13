@@ -9,6 +9,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Interactable/OrderBoard.h"
+#include "Components/FarmMilestonesComponent.h"
+#include "Components/FarmProgressComponent.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/Paths.h"
 #include "Containers/Ticker.h"
@@ -88,14 +90,46 @@ namespace FarmShowcase
 		RunSteps(World, Steps);
 	}
 
+	// A farm a little way in reaches two milestones and a new rank, then opens the journal.
+	void Milestones(UWorld* World, bool bQuit)
+	{
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World]()
+		{
+			APlayerCharacter* Player = FindPlayer(World);
+			if (!Player || !Player->MilestonesComponent) return;
+			Player->CloseMenus();
+			Player->SkipGuide();
+			UFarmMilestonesComponent* Milestones = Player->MilestonesComponent;
+			Milestones->SetQuiet(true);
+			if (Player->ProgressComponent) Player->ProgressComponent->SetProgress(34, 2600);
+			Milestones->RestoreState({ { EFarmStat::CropsHarvested, 49 }, { EFarmStat::AnimalProducts, 17 },
+				{ EFarmStat::GoodsMade, 4 }, { EFarmStat::BuildingsPlaced, 3 } }, {});
+		} });
+		Steps.Add({ 1.5f, [World]()
+		{
+			APlayerCharacter* Player = FindPlayer(World);
+			if (!Player || !Player->MilestonesComponent) return;
+			Player->MilestonesComponent->AddStat(EFarmStat::CropsHarvested, 1);
+			Player->MilestonesComponent->AddStat(EFarmStat::GoodsMade, 1);
+		} });
+		Steps.Add({ 1.5f, []() { Shot(TEXT("Milestone")); } });
+		Steps.Add({ 7.5f, []() { Shot(TEXT("RankUp")); } });
+		Steps.Add({ 4.5f, [World]() { if (APlayerCharacter* Player = FindPlayer(World)) Player->ToggleJournal(); } });
+		Steps.Add({ 1.0f, []() { Shot(TEXT("Journal")); } });
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
 	FAutoConsoleCommandWithWorldAndArgs GShowcaseCommand(
 		TEXT("Farm.Showcase"),
-		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders."),
+		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const FString Scene = Args.IsValidIndex(0) ? Args[0] : FString();
 			const bool bQuit = Args.Contains(TEXT("quit"));
 			if (Scene.Equals(TEXT("Orders"), ESearchCase::IgnoreCase)) Orders(World, bQuit);
+			else if (Scene.Equals(TEXT("Milestones"), ESearchCase::IgnoreCase)) Milestones(World, bQuit);
 			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
 		}));
 }

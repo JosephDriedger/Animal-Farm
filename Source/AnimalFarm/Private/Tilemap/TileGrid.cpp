@@ -3,6 +3,7 @@
 
 #include "Tilemap/TileGrid.h"
 
+#include "Components/FarmMilestonesComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -561,6 +562,7 @@ EPlantType ATileGrid::HarvestAt(const FIntPoint Position)
 	RefreshCropVisual(Position);
 
 	OnPlantHarvested.Broadcast(Position, Harvested);
+	UFarmMilestonesComponent::Report(this, EFarmStat::CropsHarvested);
 	return Harvested;
 }
 

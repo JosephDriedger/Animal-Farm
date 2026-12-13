@@ -11,6 +11,7 @@
 | Money | Top right, 32 px in and 24 px down | Always | `UMainHUD::CreateDefaultMoneyText` |
 | First-day tips | Top centre, 640 px wide | During the first day until skipped (F1) or finished | `UFirstDayGuideComponent`, `UGuidePromptWidget` |
 | Hotbar | Bottom centre, 20 px up: 8 slots and key hints | Always | `UMainHUD::CreateHotbar` |
+| Milestone and rank banners | Where the day banner goes | When a milestone or a new rank is reached, one after another and never over the day banner | `UMainHUD::HandleMilestoneReached`, `HandleRankReached` |
 | Need indicators | Over each animal | While it's hungry or has a product ready | `UNeedIndicatorComponent` (see `need-indicators.md`) |
 | Interact target | Outlined in front of the player | While something can be used | `APlayerCharacter::SetHighlight` |
 | Inventory, shop, storage | Centred: 720 × 600, 720 × 640, 1180 × 640 | While open; the game behind is dimmed and the player stops | `APlayerCharacter::ShowPanel` |

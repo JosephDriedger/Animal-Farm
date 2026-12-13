@@ -1,5 +1,6 @@
 #include "Placement/GridPlacement.h"
 
+#include "Components/FarmMilestonesComponent.h"
 #include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Components/StorageComponent.h"
@@ -214,6 +215,7 @@ AActor* AGridPlacement::Place(const FBuildOption& Option, FIntPoint Origin, FInt
 
 	// Farmland is only tiles; everything else gets an actor on top.
 	AActor* Placed = SpawnBuilding(Option.ID, Origin, Size);
+	if (Placed) UFarmMilestonesComponent::Report(this, EFarmStat::BuildingsPlaced);
 	return Placed ? Placed : Found;
 }
 

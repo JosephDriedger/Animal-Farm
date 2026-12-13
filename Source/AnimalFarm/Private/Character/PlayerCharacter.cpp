@@ -23,6 +23,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmMilestonesComponent.h"
 #include "Components/FarmOrdersComponent.h"
 #include "Components/FarmProgressComponent.h"
 #include "Components/FirstDayGuideComponent.h"
@@ -45,6 +46,7 @@
 #include "UI/BuildModeWidget.h"
 #include "UI/FarmPanelWidget.h"
 #include "UI/InventoryWidget.h"
+#include "UI/FarmJournalWidget.h"
 #include "UI/OrderBoardWidget.h"
 #include "UI/ShopWidget.h"
 #include "UI/StorageWidget.h"
@@ -144,6 +146,7 @@ APlayerCharacter::APlayerCharacter()
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
 	ProgressComponent = CreateDefaultSubobject<UFarmProgressComponent>(TEXT("ProgressComponent"));
 	OrdersComponent = CreateDefaultSubobject<UFarmOrdersComponent>(TEXT("OrdersComponent"));
+	MilestonesComponent = CreateDefaultSubobject<UFarmMilestonesComponent>(TEXT("MilestonesComponent"));
 
 	// The player is the Animated Farmer (Fab, Ursa.Animation). His own clips cover the hoe and
 	// picking things up; watering and planting come from Quaternius' Universal Animation
@@ -217,6 +220,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	// F1 and F10 stay plain key bindings: they are keyboard-only skip and settings keys.
 	PlayerInputComponent->BindKey(EKeys::F1, IE_Pressed, this, &APlayerCharacter::SkipGuide);
 	PlayerInputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APlayerCharacter::ToggleSettings);
+	PlayerInputComponent->BindKey(EKeys::J, IE_Pressed, this, &APlayerCharacter::ToggleJournal);
 
 	if (!FarmInput) FarmInput = UFarmInputConfig::Create(this);
 
@@ -861,6 +865,22 @@ void APlayerCharacter::OpenOrders()
 	if (!Widget) return;
 	Widget->SetOrders(OrdersComponent, InventoryComponent, CurrencyComponent);
 	ShowPanel(Widget, FVector2D(720.0f, 600.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+}
+
+void APlayerCharacter::ToggleJournal()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController() || !MilestonesComponent) return;
+	if (Cast<UFarmJournalWidget>(OpenPanel))
+	{
+		ClosePanel();
+		return;
+	}
+	ClosePanel();
+	UFarmJournalWidget* Widget = CreateWidget<UFarmJournalWidget>(PC, UFarmJournalWidget::StaticClass());
+	if (!Widget) return;
+	Widget->SetMilestones(MilestonesComponent);
+	ShowPanel(Widget, FVector2D(760.0f, 640.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::ToggleBuildMode()

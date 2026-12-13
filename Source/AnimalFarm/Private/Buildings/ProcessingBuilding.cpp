@@ -1,5 +1,6 @@
 #include "Buildings/ProcessingBuilding.h"
 
+#include "Components/FarmMilestonesComponent.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/StorageComponent.h"
 #include "Data/ItemCatalog.h"
@@ -74,6 +75,7 @@ int32 AProcessingBuilding::Process()
 			Made += OutputCount;
 		}
 	}
+	UFarmMilestonesComponent::Report(this, EFarmStat::GoodsMade, Made);
 	return Made;
 }
 

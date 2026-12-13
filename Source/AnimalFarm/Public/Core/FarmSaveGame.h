@@ -5,6 +5,7 @@
 #include "GameFramework/SaveGame.h"
 #include "Tilemap/TileGrid.h"   // FTileGridSaveData is a by-value UPROPERTY, so it needs the full type
 #include "Components/FarmOrdersComponent.h"   // FFarmOrder too
+#include "Components/FarmMilestonesComponent.h"   // EFarmStat
 #include "FarmSaveGame.generated.h"
 
 
@@ -197,9 +198,17 @@ public:
 	UPROPERTY()
 	bool bHasOrders = false;
 
+	// Milestones (format 7): the counts the milestones keep themselves, and which were reached.
+	// Older slots count from zero, and quietly reach whatever the farm already meets.
+	UPROPERTY()
+	TMap<EFarmStat, int64> MilestoneCounts;
+
+	UPROPERTY()
+	TArray<FName> MilestonesReached;
+
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 6;
+	int32 FormatVersion = 7;
 
 	// Stacks as saved, and back into a storage or inventory (emptied first).
 	static TArray<FFarmSavedStack> SaveStacks(const UInventoryComponent* Inventory);
