@@ -1,6 +1,10 @@
 Name,ItemID,DisplayName,Description,ItemType,Icon,BuyPrice,SellPrice,MaxStackSize,UnlockTilesCleared,UnlockMoneyEarned
 WheatSeed,WheatSeed,Wheat Seeds,Plant in a farmland plot.,Seed,/Game/_Main/UI/Icons/T_Icon_WheatSeed.T_Icon_WheatSeed,5,2,99,0,0
 Wheat,Wheat,Wheat,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon_Wheat.T_Icon_Wheat,0,12,99,0,0
+CarrotSeed,CarrotSeed,Carrot Seeds,Plant in a farmland plot. Slower than wheat but worth more.,Seed,/Game/_Main/UI/Icons/T_Icon_CarrotSeed.T_Icon_CarrotSeed,8,3,99,10,0
+Carrot,Carrot,Carrot,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon_Carrot.T_Icon_Carrot,0,20,99,0,0
+PotatoSeed,PotatoSeed,Potato Seeds,Plant in a farmland plot. The slowest crop and the most valuable.,Seed,/Game/_Main/UI/Icons/T_Icon_PotatoSeed.T_Icon_PotatoSeed,7,2,99,0,80
+Potato,Potato,Potato,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon_Potato.T_Icon_Potato,0,22,99,0,0
 SheepCrate,SheepCrate,Baby Sheep Crate,Place a baby sheep in an animal pen.,AnimalCrate,/Game/_Main/UI/Icons/T_Icon_SheepCrate.T_Icon_SheepCrate,50,25,1,0,0
 Sheep,Sheep,Grown Sheep,A fully grown sheep for sale.,GrownAnimal,/Game/_Main/UI/Icons/T_Icon_Sheep.T_Icon_Sheep,0,100,1,0,0
 Wool,Wool,Wool,An animal product for sale.,AnimalProduct,/Game/_Main/UI/Icons/T_Icon_Wool.T_Icon_Wool,0,15,99,0,0

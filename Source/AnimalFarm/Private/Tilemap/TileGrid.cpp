@@ -482,8 +482,10 @@ bool ATileGrid::MovePlot(const FIntPoint From, const FIntPoint NewMin)
 
 EPlantType ATileGrid::PlantForSeed(const FName SeedItemID)
 {
-	// Only wheat has seed and crop items in DT_Items so far.
+	// Each crop with seed and crop items in DT_Items.
 	if (SeedItemID == FName(TEXT("WheatSeed"))) return Wheat;
+	if (SeedItemID == FName(TEXT("CarrotSeed"))) return Carrots;
+	if (SeedItemID == FName(TEXT("PotatoSeed"))) return Potatoes;
 	return NoPlant;
 }
 
@@ -492,6 +494,8 @@ FName ATileGrid::CropItemFor(const EPlantType Plant)
 	switch (Plant)
 	{
 	case Wheat: return FName(TEXT("Wheat"));
+	case Carrots: return FName(TEXT("Carrot"));
+	case Potatoes: return FName(TEXT("Potato"));
 	default:    return NAME_None;
 	}
 }
