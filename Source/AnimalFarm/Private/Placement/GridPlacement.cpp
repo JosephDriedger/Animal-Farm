@@ -253,6 +253,7 @@ AActor* AGridPlacement::SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size
 	if (AAnimalPen* Pen = Cast<AAnimalPen>(Placed))
 	{
 		Pen->SetHalfSize(FVector2D(Size.X, Size.Y) * Cell * 0.5f);
+		Pen->FaceGateTowardFarm();
 	}
 	else if (AWarehouse* Warehouse = Cast<AWarehouse>(Placed))
 	{
@@ -470,9 +471,11 @@ bool AGridPlacement::Move(FIntPoint From, FIntPoint NewOrigin)
 	}
 	Building.Origin = NewOrigin;
 
-	// The animals come along, each standing where it stood in the pen.
+	// The animals come along, each standing where it stood in the pen. The gate turns to face
+	// the farm from the new spot.
 	if (AAnimalPen* Pen = Cast<AAnimalPen>(Actor))
 	{
+		Pen->FaceGateTowardFarm();
 		for (AFarmAnimal* Animal : Pen->GetAnimals())
 		{
 			Animal->SetActorLocation(Animal->GetActorLocation() + Delta);

@@ -121,12 +121,12 @@ bool FCharacterAnimationTest::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("The shopkeeper waves when greeted"), Keeper->GreetAnimation.Get());
 	TestTrue(TEXT("The shopkeeper is the Farmer"), Keeper->GetMesh()->GetSkeletalMeshAsset() && Keeper->GetMesh()->GetSkeletalMeshAsset()->GetName() == TEXT("SKM_Farmer_male"));
 
-	// Pens tile whole fence panels along each side, plus four corner posts.
+	// Pens tile whole fence panels along each side, with the gate side split around the gate.
 	AAnimalPen* Pen = Spawn<AAnimalPen>(Scope.World);
 	Pen->SetHalfSize(FVector2D(300.0, 300.0));
-	TestEqual(TEXT("A 6 m pen has one panel a side"), Pen->GetFencePanelCount(), 4);
+	TestEqual(TEXT("A 6 m pen has one panel a side, and one each side of the gate"), Pen->GetFencePanelCount(), 5);
 	Pen->SetHalfSize(FVector2D(600.0, 300.0));
-	TestEqual(TEXT("A 12 m side takes two panels"), Pen->GetFencePanelCount(), 6);
+	TestEqual(TEXT("A 12 m side takes two panels"), Pen->GetFencePanelCount(), 7);
 	Pen->Destroy();
 
 	// An animal with a mesh and its own clips plays them instead of the procedural motion.

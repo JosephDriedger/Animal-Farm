@@ -1,6 +1,7 @@
 ﻿#include "NPC/Farmhand.h"
 
 #include "AIController.h"
+#include "Animals/AnimalPen.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Navigation/PathFollowingComponent.h"
@@ -151,8 +152,14 @@ bool AFarmhand::IsFollowingPath() const
 	return bHasMoveGoal && AI && AI->GetMoveStatus() == EPathFollowingStatus::Moving;
 }
 
-void AFarmhand::WalkTo(const FVector& Location, float Reach)
+void AFarmhand::WalkTo(const FVector& Goal, float GoalReach)
 {
+	// A pen fence between here and the goal: go round by the gate.
+	const AAnimalPen* Pen = AAnimalPen::FindPenAt(GetWorld(), Goal);
+	if (!Pen) Pen = AAnimalPen::FindPenAt(GetWorld(), GetActorLocation());
+	const FVector Location = Pen ? Pen->GetRouteWaypoint(GetActorLocation(), Goal) : Goal;
+	const float Reach = Location.Equals(Goal) ? GoalReach : 40.0f;
+
 	AAIController* AI = Cast<AAIController>(GetController());
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	if (AI && (PathFailedTime < 0.0 || Now - PathFailedTime >= FarmhandMove::PathRetryDelay))
