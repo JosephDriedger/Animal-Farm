@@ -1,0 +1,20 @@
+Poly Haven assets (https://polyhaven.com)
+
+All assets on Poly Haven are released under CC0 1.0 Universal (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+License page: https://polyhaven.com/license
+
+You can use them for any purpose, including commercial work, without credit.
+
+Assets used in Animal Farm (downloaded 2026-12-13):
+
+Ground textures (2k: diffuse, OpenGL normal, AO/rough/metal):
+  leafy_grass, sparse_grass, farm_soil, stony_dirt_path, gravel_floor
+
+Models (1k glTF):
+  grass_medium_02, nettle_plant, dandelion_01, fern_02, shrub_02, shrub_04,
+  stone_01, rock_moss_set_01, rock_moss_set_02, boulder_01, tree_stump_01,
+  dead_tree_trunk, island_tree_02, tree_small_02
+
+Each asset's page is https://polyhaven.com/a/<name>.
+The raw downloads are not kept here (about 280 MB); download them again from the pages above if needed.

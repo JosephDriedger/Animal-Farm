@@ -57,6 +57,7 @@ Status: active | handed back (link merged PR or replacement handoff)
 - "Animated Farmer - 3D LOW POLY Cubic" by Ursa.Animation, from [Fab](https://www.fab.com/listings/262fde27-6950-4030-b2b7-82892d406471) (Fab Standard License). Used for the player, the shopkeeper and the farmhands.
 - Sheep and farming animations by [Quaternius](https://quaternius.com) (CC0).
 - "LowPoly Crops Pack" (Nature Crops Pack) by Quaternius, from [OpenGameArt](https://opengameart.org/content/lowpoly-crops-pack) (CC0). Used for the growing crops and the produce on the shop stall.
+- Ground textures, grass, weeds, flowers, shrubs, rocks and trees from [Poly Haven](https://polyhaven.com) (CC0).
 - Interface panels, buttons and ribbons from "UI Pack - Adventure" by [Kenney](https://kenney.nl/assets/ui-pack-adventure) (CC0).
 - [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka) by the Fredoka Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 
