@@ -23,6 +23,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmOrdersComponent.h"
 #include "Components/FarmProgressComponent.h"
 #include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
@@ -44,6 +45,7 @@
 #include "UI/BuildModeWidget.h"
 #include "UI/FarmPanelWidget.h"
 #include "UI/InventoryWidget.h"
+#include "UI/OrderBoardWidget.h"
 #include "UI/ShopWidget.h"
 #include "UI/StorageWidget.h"
 #include "VFX/FarmEffectsSubsystem.h"
@@ -141,6 +143,7 @@ APlayerCharacter::APlayerCharacter()
 	BuildModeComponent = CreateDefaultSubobject<UBuildModeComponent>(TEXT("BuildModeComponent"));
 	GuideComponent = CreateDefaultSubobject<UFirstDayGuideComponent>(TEXT("GuideComponent"));
 	ProgressComponent = CreateDefaultSubobject<UFarmProgressComponent>(TEXT("ProgressComponent"));
+	OrdersComponent = CreateDefaultSubobject<UFarmOrdersComponent>(TEXT("OrdersComponent"));
 
 	// The player is the Animated Farmer (Fab, Ursa.Animation). His own clips cover the hoe and
 	// picking things up; watering and planting come from Quaternius' Universal Animation
@@ -847,6 +850,17 @@ void APlayerCharacter::OpenShop(UShopComponent* Shop)
 	if (!Widget) return;
 	Widget->SetShop(Shop, InventoryComponent, CurrencyComponent);
 	ShowPanel(Widget, FVector2D(720.0f, 640.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
+}
+
+void APlayerCharacter::OpenOrders()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController() || !OrdersComponent) return;
+	ClosePanel();
+	UOrderBoardWidget* Widget = CreateWidget<UOrderBoardWidget>(PC, UOrderBoardWidget::StaticClass());
+	if (!Widget) return;
+	Widget->SetOrders(OrdersComponent, InventoryComponent, CurrencyComponent);
+	ShowPanel(Widget, FVector2D(720.0f, 600.0f), FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector, true);
 }
 
 void APlayerCharacter::ToggleBuildMode()

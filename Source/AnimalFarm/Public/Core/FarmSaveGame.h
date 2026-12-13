@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
 #include "Tilemap/TileGrid.h"   // FTileGridSaveData is a by-value UPROPERTY, so it needs the full type
+#include "Components/FarmOrdersComponent.h"   // FFarmOrder too
 #include "FarmSaveGame.generated.h"
 
 
@@ -176,9 +177,29 @@ public:
 	UPROPERTY()
 	bool bHasFarmActors = false;
 
+	// The order board (format 6): open orders, how many were filled and missed, and what
+	// picks the next ones. Older slots post fresh orders for their day instead.
+	UPROPERTY()
+	TArray<FFarmOrder> Orders;
+
+	UPROPERTY()
+	int32 OrdersCompleted = 0;
+
+	UPROPERTY()
+	int32 OrdersMissed = 0;
+
+	UPROPERTY()
+	int32 OrderSeed = 0;
+
+	UPROPERTY()
+	int32 OrdersPostedDay = 0;
+
+	UPROPERTY()
+	bool bHasOrders = false;
+
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 5;
+	int32 FormatVersion = 6;
 
 	// Stacks as saved, and back into a storage or inventory (emptied first).
 	static TArray<FFarmSavedStack> SaveStacks(const UInventoryComponent* Inventory);

@@ -55,6 +55,11 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 		Save->TilesCleared = Progress->GetTilesCleared();
 		Save->MoneyEarned = Progress->GetMoneyEarned();
 	}
+	if (const UFarmOrdersComponent* Board = Player->OrdersComponent)
+	{
+		Board->GetSaveState(Save->Orders, Save->OrdersCompleted, Save->OrdersMissed, Save->OrderSeed, Save->OrdersPostedDay);
+		Save->bHasOrders = true;
+	}
 	if (const UInventoryComponent* Bags = Player->InventoryComponent)
 	{
 		Save->SelectedSlotIndex = Bags->GetSelectedSlot();
@@ -229,6 +234,16 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 	if (FormatVersion >= 4)
 	{
 		if (UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(Player)) Cycle->RestoreTime(Day, TimeOfDay);
+	}
+	if (UFarmOrdersComponent* Board = Player->OrdersComponent)
+	{
+		if (bHasOrders) Board->RestoreState(Orders, OrdersCompleted, OrdersMissed, OrderSeed, OrdersPostedDay);
+		// A slot from before the order board: clear the new game's board and post the day's own.
+		else
+		{
+			Board->RestoreState({}, 0, 0, 0, 0);
+			Board->PostOrders(Day);
+		}
 	}
 	return true;
 }

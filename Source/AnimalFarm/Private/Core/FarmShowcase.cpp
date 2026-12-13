@@ -1,0 +1,103 @@
+// Development only: Farm.Showcase sets up a scene in a running game and saves screenshots of
+// it, so a feature can be shown without someone playing to it by hand. Not in shipping builds.
+
+#if !UE_BUILD_SHIPPING
+
+#include "Character/PlayerCharacter.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Interactable/OrderBoard.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/Paths.h"
+#include "Containers/Ticker.h"
+#include "UnrealClient.h"
+
+namespace FarmShowcase
+{
+	// Steps run one after another, each after its own delay in seconds.
+	struct FStep
+	{
+		float Delay = 1.0f;
+		TFunction<void()> Run;
+	};
+
+	void RunSteps(UWorld* World, TArray<FStep> Steps)
+	{
+		if (!World || Steps.IsEmpty()) return;
+		const FStep Step = Steps[0];
+		Steps.RemoveAt(0);
+		// The core ticker, not the world's timers: those stop while a menu pauses the game.
+		TWeakObjectPtr<UWorld> WeakWorld(World);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakWorld, Step, Steps](float)
+		{
+			if (!WeakWorld.IsValid()) return false;
+			if (Step.Run) Step.Run();
+			RunSteps(WeakWorld.Get(), Steps);
+			return false;
+		}), FMath::Max(Step.Delay, 0.01f));
+	}
+
+	// Saves the screen, UI included, to Saved/Showcase/<Name>.png.
+	void Shot(const FString& Name)
+	{
+		const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Showcase") / (Name + TEXT(".png")));
+		FScreenshotRequest::RequestScreenshot(Path, true, false);
+		UE_LOG(LogTemp, Display, TEXT("Farm.Showcase: saving %s"), *Path);
+	}
+
+	APlayerCharacter* FindPlayer(UWorld* World)
+	{
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		return PC ? Cast<APlayerCharacter>(PC->GetPawn()) : nullptr;
+	}
+
+	// Stands the player Distance in front of Target and Side to its right, facing it, zoomed in,
+	// with the menus and prompts away.
+	void StandBefore(APlayerCharacter* Player, const AActor* Target, float Distance, float Side = 0.0f)
+	{
+		if (!Player || !Target) return;
+		Player->CloseMenus();
+		Player->SkipGuide();
+		const FVector Front = Target->GetActorLocation() + Target->GetActorForwardVector() * Distance + Target->GetActorRightVector() * Side;
+		Player->SetActorLocation(Front + FVector(0.0f, 0.0f, 100.0f), false, nullptr, ETeleportType::TeleportPhysics);
+		Player->SetActorRotation((Target->GetActorLocation() - Front).GetSafeNormal2D().Rotation());
+		Player->ZoomCamera((Player->GetTargetZoom() - Player->MinZoom) / FMath::Max(Player->ZoomStep, 1.0f));
+	}
+
+	void Orders(UWorld* World, bool bQuit)
+	{
+		AOrderBoard* Board = nullptr;
+		for (TActorIterator<AOrderBoard> It(World); It; ++It)
+		{
+			Board = *It;
+			break;
+		}
+		if (!Board)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: no order board in this level"));
+			return;
+		}
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World, Board]() { StandBefore(FindPlayer(World), Board, 190.0f, 130.0f); } });
+		Steps.Add({ 5.0f, []() { Shot(TEXT("OrderBoard")); } });
+		Steps.Add({ 1.0f, [World]() { if (APlayerCharacter* Player = FindPlayer(World)) Player->OpenOrders(); } });
+		Steps.Add({ 1.0f, []() { Shot(TEXT("OrderBoardPanel")); } });
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GShowcaseCommand(
+		TEXT("Farm.Showcase"),
+		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const FString Scene = Args.IsValidIndex(0) ? Args[0] : FString();
+			const bool bQuit = Args.Contains(TEXT("quit"));
+			if (Scene.Equals(TEXT("Orders"), ESearchCase::IgnoreCase)) Orders(World, bQuit);
+			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
+		}));
+}
+
+#endif

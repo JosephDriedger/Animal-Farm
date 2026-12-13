@@ -19,7 +19,7 @@ Loading twice gives the same farm, with nothing doubled.
 
 ## Older slots
 
-The format is versioned (`FormatVersion`, now 5: version 4 adds the day and the time of day, see `day-cycle-and-automation.md`; version 5 adds each adult animal's meals towards its next product, which older slots load as 0). A slot from before buildings and animals were saved has `bHasFarmActors` unset, so loading it leaves the level's pens and animals as they are, as before. Slots from before the tile grid was saved likewise leave the grid alone.
+The format is versioned (`FormatVersion`, now 6: version 4 adds the day and the time of day, see `day-cycle-and-automation.md`; version 5 adds each adult animal's meals towards its next product, which older slots load as 0; version 6 adds the order board, see `orders.md`, and older slots get fresh orders for their day). A slot from before buildings and animals were saved has `bHasFarmActors` unset, so loading it leaves the level's pens and animals as they are, as before. Slots from before the tile grid was saved likewise leave the grid alone.
 
 ## Tests
 

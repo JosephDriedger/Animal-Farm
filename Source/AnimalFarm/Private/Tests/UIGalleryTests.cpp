@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmOrdersComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ShopComponent.h"
 #include "Components/StorageComponent.h"
@@ -26,6 +27,7 @@
 #include "UI/FarmUIStyle.h"
 #include "UI/GuidePromptWidget.h"
 #include "UI/InventoryWidget.h"
+#include "UI/OrderBoardWidget.h"
 #include "UI/MainMenuWidget.h"
 #include "UI/PauseMenuWidget.h"
 #include "UI/SaveSlotWidget.h"
@@ -189,6 +191,29 @@ bool FUIGalleryTest::RunTest(const FString& Parameters)
 		UBuildModeWidget* PlacingPanel = Make<UBuildModeWidget>();
 		PlacingPanel->SetBuildMode(Placing);
 		Shots.Add({TEXT("BuildPlace"), PlacingPanel, FVector2D(360.0f, 560.0f), FVector2D(1.0f, 0.5f), FVector2D(-24.0f, 0.0f), false});
+	}
+	{
+		// Three orders: one the player can't fill yet, one they can part-fill and one they can fill.
+		UFarmOrdersComponent* Orders = NewObject<UFarmOrdersComponent>();
+		Orders->ItemCatalog = Catalog;
+		auto Order = [](const TCHAR* ID, int32 Quantity, int32 Delivered, int32 Reward, int32 DueDay, const TCHAR* Customer)
+		{
+			FFarmOrder Result;
+			Result.ItemID = ID;
+			Result.Quantity = Quantity;
+			Result.Delivered = Delivered;
+			Result.Reward = Reward;
+			Result.DueDay = DueDay;
+			Result.Customer = Customer;
+			return Result;
+		};
+		Orders->RestoreState({
+			Order(TEXT("Flour"), 8, 0, 385, 2, TEXT("Rosa the baker")),
+			Order(TEXT("Wheat"), 12, 0, 230, 1, TEXT("Old Tom")),
+			Order(TEXT("Wool"), 3, 0, 70, 3, TEXT("The tailor")) }, 4, 1, 7, 1);
+		UOrderBoardWidget* Panel = Make<UOrderBoardWidget>();
+		Panel->SetOrders(Orders, Bags, Wallet);
+		Shots.Add({TEXT("OrderBoard"), Panel, FVector2D(720.0f, 600.0f)});
 	}
 	Shots.Add({TEXT("MainMenu"), Make<UMainMenuWidget>(), UFarmMenuSubsystem::MenuSize(EFarmMenu::MainMenu)});
 	Shots.Add({TEXT("PauseMenu"), Make<UPauseMenuWidget>(), UFarmMenuSubsystem::MenuSize(EFarmMenu::PauseMenu)});

@@ -17,6 +17,7 @@ struct FBuildOption;
 class UCurrencyComponent;
 class UFarmMenuSubsystem;
 class UFarmProgressComponent;
+class UFarmOrdersComponent;
 class UFirstDayGuideComponent;
 class UInventoryComponent;
 class UShopComponent;
@@ -80,6 +81,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Shop")
 	void OpenShop(UShopComponent* Shop);
 
+	// Opens the order board: the townsfolk's requests, and a button to hand each one over.
+	UFUNCTION(BlueprintCallable, Category = "Orders")
+	void OpenOrders();
+
 	// B: opens or closes the build panel (plots and unlocked buildings).
 	UFUNCTION(BlueprintCallable, Category = "Build")
 	void ToggleBuildMode();
@@ -128,6 +133,10 @@ public:
 	// Land cleared and money earned, which unlock building blueprints in the shop (#50).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UFarmProgressComponent> ProgressComponent;
+
+	// The order board's requests: what the townsfolk want, delivered at the board.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UFarmOrdersComponent> OrdersComponent;
 
 	// Where harvested crops come from: the crop item for a plant is looked up here by ID.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Items")
