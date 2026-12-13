@@ -96,6 +96,18 @@ private:
 	UPROPERTY()
 	TObjectPtr<class UFarmOrdersComponent> OrdersComponent;
 
+	// Milestones and new ranks each get a banner of their own, shown one after another.
+	UFUNCTION()
+	void HandleMilestoneReached(int32 MilestoneIndex);
+
+	UFUNCTION()
+	void HandleRankReached(int32 RankIndex);
+
+	UPROPERTY()
+	TObjectPtr<class UFarmMilestonesComponent> MilestonesComponent;
+
+	TArray<TPair<FText, FText>> QueuedBanners;
+
 	// Writes the subtitle from the lines above, or Fallback when there are none.
 	void RefreshBannerSubtitle(const FText& Fallback);
 

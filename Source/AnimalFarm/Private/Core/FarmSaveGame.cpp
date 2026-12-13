@@ -60,6 +60,10 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 		Board->GetSaveState(Save->Orders, Save->OrdersCompleted, Save->OrdersMissed, Save->OrderSeed, Save->OrdersPostedDay);
 		Save->bHasOrders = true;
 	}
+	if (const UFarmMilestonesComponent* Milestones = Player->MilestonesComponent)
+	{
+		Milestones->GetSaveState(Save->MilestoneCounts, Save->MilestonesReached);
+	}
 	if (const UInventoryComponent* Bags = Player->InventoryComponent)
 	{
 		Save->SelectedSlotIndex = Bags->GetSelectedSlot();
@@ -209,6 +213,9 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 
 	// The wallet deliberately has no setter, so close the gap with the normal operations.
 	const int64 Difference = static_cast<int64>(Money) - static_cast<int64>(Wallet->GetMoney());
+	// Other counts change below before the milestones are restored: none of that pays or announces.
+	UFarmMilestonesComponent* Milestones = Player->MilestonesComponent;
+	if (Milestones) Milestones->SetQuiet(true);
 	if (Difference > 0) Wallet->AddMoney(Difference);
 	else if (Difference < 0) Wallet->TrySpend(-Difference);
 	if (UFarmProgressComponent* Progress = Player->ProgressComponent) Progress->SetProgress(TilesCleared, MoneyEarned);
@@ -245,6 +252,7 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 			Board->PostOrders(Day);
 		}
 	}
+	if (Milestones) Milestones->RestoreState(MilestoneCounts, MilestonesReached);
 	return true;
 }
 

@@ -8,7 +8,9 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/CurrencyComponent.h"
+#include "Components/FarmMilestonesComponent.h"
 #include "Components/FarmOrdersComponent.h"
+#include "Audio/FarmAudioSubsystem.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -32,7 +34,13 @@ void UMainHUD::NativeConstruct()
 			CurrencyComponent = Pawn->FindComponentByClass<UCurrencyComponent>();
 			InventoryComponent = Pawn->FindComponentByClass<UInventoryComponent>();
 			OrdersComponent = UFarmOrdersComponent::Find(Pawn);
+			MilestonesComponent = UFarmMilestonesComponent::Find(Pawn);
 		}
+	}
+	if (MilestonesComponent)
+	{
+		MilestonesComponent->OnMilestoneReached.AddUniqueDynamic(this, &UMainHUD::HandleMilestoneReached);
+		MilestonesComponent->OnRankReached.AddUniqueDynamic(this, &UMainHUD::HandleRankReached);
 	}
 
 	if (InventoryComponent)
@@ -79,6 +87,31 @@ void UMainHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			SaveLine = FText::GetEmpty();
 		}
 	}
+	// Milestone banners wait their turn, so they never cut the day's banner short.
+	if (BannerTimeLeft <= 0.0f && !QueuedBanners.IsEmpty())
+	{
+		const TPair<FText, FText> Next = QueuedBanners[0];
+		QueuedBanners.RemoveAt(0);
+		ShowBanner(Next.Key, Next.Value);
+		UFarmAudioSubsystem::Play(this, EFarmSound::PromptComplete);
+	}
+}
+
+void UMainHUD::HandleMilestoneReached(int32 MilestoneIndex)
+{
+	if (!MilestonesComponent || !MilestonesComponent->Milestones.IsValidIndex(MilestoneIndex)) return;
+	const FFarmMilestone& Milestone = MilestonesComponent->Milestones[MilestoneIndex];
+	QueuedBanners.Emplace(FText::Format(NSLOCTEXT("HUD", "MilestoneTitle", "Milestone: {0}"), Milestone.Title),
+		FText::Format(NSLOCTEXT("HUD", "MilestoneSubtitle", "{0}   ·   +${1}"),
+			UFarmMilestonesComponent::DescribeGoal(Milestone.Stat, Milestone.Target), FText::AsNumber(Milestone.Reward)));
+}
+
+void UMainHUD::HandleRankReached(int32 RankIndex)
+{
+	if (!MilestonesComponent || !MilestonesComponent->Ranks.IsValidIndex(RankIndex)) return;
+	QueuedBanners.Emplace(FText::Format(NSLOCTEXT("HUD", "RankTitle", "New rank: {0}"), MilestonesComponent->Ranks[RankIndex].Title),
+		FText::Format(NSLOCTEXT("HUD", "RankSubtitle", "{0} milestones reached. Press J to see what's next."),
+			FText::AsNumber(MilestonesComponent->GetReachedCount())));
 }
 
 void UMainHUD::CreateDayClock()
@@ -201,6 +234,11 @@ void UMainHUD::NativeDestruct()
 		Cycle->OnAutosaved.RemoveDynamic(this, &UMainHUD::HandleAutosaved);
 	}
 	if (OrdersComponent) OrdersComponent->OnOrdersPosted.RemoveDynamic(this, &UMainHUD::HandleOrdersPosted);
+	if (MilestonesComponent)
+	{
+		MilestonesComponent->OnMilestoneReached.RemoveDynamic(this, &UMainHUD::HandleMilestoneReached);
+		MilestonesComponent->OnRankReached.RemoveDynamic(this, &UMainHUD::HandleRankReached);
+	}
 	AShippingCart::OnShipped.Remove(ShippedHandle);
 	ShippedHandle.Reset();
 	if (CurrencyComponent)
@@ -236,7 +274,8 @@ void UMainHUD::CreateHotbar()
 	UHorizontalBox* Hints = FarmUI::MakeHintBar(WidgetTree, {
 		{ NSLOCTEXT("HUD", "HotbarPickKey", "1-8"), NSLOCTEXT("HUD", "HotbarPickAction", "Hold") },
 		{ NSLOCTEXT("HUD", "HotbarSwitchKey", "Q / R"), NSLOCTEXT("HUD", "HotbarSwitchAction", "Switch") },
-		{ NSLOCTEXT("HUD", "HotbarUseKey", "Space / Click"), NSLOCTEXT("HUD", "HotbarUseAction", "Use") } });
+		{ NSLOCTEXT("HUD", "HotbarUseKey", "Space / Click"), NSLOCTEXT("HUD", "HotbarUseAction", "Use") },
+		{ NSLOCTEXT("HUD", "JournalKey", "J"), NSLOCTEXT("HUD", "JournalAction", "Journal") } });
 	Content->AddChildToVerticalBox(Hints)->SetPadding(FMargin(4.0f, 8.0f, 0.0f, 0.0f));
 	Panel->SetContent(Content);
 	// Shows only: clicks go through to the game, where the mouse is the tool button.

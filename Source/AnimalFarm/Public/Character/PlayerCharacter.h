@@ -85,6 +85,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Orders")
 	void OpenOrders();
 
+	// J: opens or closes the farm journal: the rank, and progress toward every milestone.
+	UFUNCTION(BlueprintCallable, Category = "Milestones")
+	void ToggleJournal();
+
 	// B: opens or closes the build panel (plots and unlocked buildings).
 	UFUNCTION(BlueprintCallable, Category = "Build")
 	void ToggleBuildMode();
@@ -137,6 +141,10 @@ public:
 	// The order board's requests: what the townsfolk want, delivered at the board.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UFarmOrdersComponent> OrdersComponent;
+
+	// Long-term goals and the farm's rank.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<class UFarmMilestonesComponent> MilestonesComponent;
 
 	// Where harvested crops come from: the crop item for a plant is looked up here by ID.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Items")

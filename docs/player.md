@@ -16,6 +16,7 @@ Built in code by `UFarmInputConfig` (`Source/AnimalFarm/Private/Input/FarmInputC
 | Build mode | B | D-pad up |
 | Pause | Esc, P | Start |
 | Settings | F10 | |
+| Farm journal | J | Milestones and rank |
 | Skip the guide | F1 | |
 
 The old `IMC_DefaultActions` / `IMC_GroundMovement` assets are still added by the controller, but nothing binds their actions any more, and the code context outranks them. They can be deleted in the editor once nothing else needs them.
