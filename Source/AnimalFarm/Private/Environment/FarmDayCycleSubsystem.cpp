@@ -9,6 +9,7 @@
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Environment/FarmWeatherSubsystem.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 
@@ -149,6 +150,8 @@ void UFarmDayCycleSubsystem::StartNewDay()
 {
 	++Day;
 	UWorld* World = GetWorld();
+	// The day's weather first, so everything that hears of the new day sees it.
+	if (UFarmWeatherSubsystem* Weather = UFarmWeatherSubsystem::Get(World)) Weather->StartDay(Day);
 	AFarmAnimal::AdvanceDayForAll(World);
 	OnNewDay.Broadcast(Day);
 	Autosave();
@@ -206,15 +209,19 @@ void UFarmDayCycleSubsystem::FindLights()
 void UFarmDayCycleSubsystem::ApplyLighting()
 {
 	const float Daylight = GetDaylight();
+	// Cloud, rain and snow dim the sun and sky; a storm's lightning lights the sky up.
+	const UFarmWeatherSubsystem* Weather = UFarmWeatherSubsystem::Get(this);
+	const float SunWeather = Weather ? Weather->GetSunScale() : 1.0f;
+	const float SkyWeather = Weather ? Weather->GetSkyScale() : 1.0f;
 	if (ADirectionalLight* SunActor = Sun.Get())
 	{
 		// East to west over the day, the same way round at night so nothing jumps at midnight.
 		const float Yaw = SunBaseYaw - 90.0f + 180.0f * (Hours - SunriseHour) / 12.0f;
 		SunActor->GetLightComponent()->SetWorldRotation(FRotator(-SunElevation(Hours), Yaw, 0.0f));
-		SunActor->GetLightComponent()->SetIntensity(SunBaseIntensity * Daylight);
+		SunActor->GetLightComponent()->SetIntensity(SunBaseIntensity * Daylight * SunWeather);
 	}
 	if (ASkyLight* SkyActor = Sky.Get())
 	{
-		SkyActor->GetLightComponent()->SetIntensity(SkyBaseIntensity * FMath::Lerp(NightSkyScale, 1.0f, Daylight));
+		SkyActor->GetLightComponent()->SetIntensity(SkyBaseIntensity * FMath::Lerp(NightSkyScale, 1.0f, Daylight) * SkyWeather);
 	}
 }

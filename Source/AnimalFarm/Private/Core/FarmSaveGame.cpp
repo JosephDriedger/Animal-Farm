@@ -10,6 +10,7 @@
 #include "Data/ItemDataAsset.h"
 #include "EngineUtils.h"
 #include "Environment/FarmDayCycleSubsystem.h"
+#include "Environment/FarmWeatherSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Placement/GridPlacement.h"
 #include "Tilemap/TileGrid.h"
@@ -49,6 +50,7 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 		Save->Day = Cycle->GetDay();
 		Save->TimeOfDay = Cycle->GetTimeOfDay();
 	}
+	if (const UFarmWeatherSubsystem* Sky = UFarmWeatherSubsystem::Get(Player)) Save->Weather = static_cast<uint8>(Sky->GetWeather());
 	if (const UCurrencyComponent* Wallet = Player->CurrencyComponent) Save->Money = Wallet->GetMoney();
 	if (const UFarmProgressComponent* Progress = Player->ProgressComponent)
 	{
@@ -248,6 +250,13 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 	if (FormatVersion >= 4)
 	{
 		if (UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(Player)) Cycle->RestoreTime(Day, TimeOfDay);
+	}
+	if (UFarmWeatherSubsystem* Sky = UFarmWeatherSubsystem::Get(Player))
+	{
+		// Older slots never saved the weather: roll the saved day's again.
+		if (FormatVersion >= 9 && Weather <= static_cast<uint8>(EFarmWeather::Snow)) Sky->SetWeather(static_cast<EFarmWeather>(Weather));
+		else Sky->StartDay(Day);
+		Sky->SnapVisuals();
 	}
 	if (UFarmOrdersComponent* Board = Player->OrdersComponent)
 	{

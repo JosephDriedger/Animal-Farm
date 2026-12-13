@@ -166,6 +166,10 @@ public:
 	// The Farm.DemoGrowth console multiplier: growth only, water lasts as long as ever.
 	static float GetDemoGrowth();
 
+	// The season's growth speed (see UFarmWeatherSubsystem), read at each update: 1 in spring,
+	// faster in summer, slower in autumn, 0 in winter. 1 when there is no weather.
+	float GetSeasonGrowth() const { return SeasonGrowth; }
+
 	// Shown for a stage with no mesh in the growth table, scaled up as the crop grows.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Growth")
 	TObjectPtr<UStaticMesh> CropPlaceholderMesh;
@@ -322,6 +326,7 @@ protected:
 
 private:
 	float UpdateAccumulator = 0.0f;
+	float SeasonGrowth = 1.0f;
 
 	// Inclusive cell range InitializeGrid fills.
 	void GetGridBounds(FIntPoint& OutMin, FIntPoint& OutMax) const;

@@ -14,6 +14,8 @@
 #include "UObject/UObjectIterator.h"
 #include "Widgets/SWindow.h"
 #include "Engine/World.h"
+#include "Environment/FarmDayCycleSubsystem.h"
+#include "Environment/FarmWeatherSubsystem.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -165,6 +167,56 @@ namespace FarmShowcase
 		RunSteps(World, Steps);
 	}
 
+	// Jumps to a day (so its season) with a set weather, the look snapped straight to it.
+	void SetSeasonDay(UWorld* World, int32 Day, EFarmWeather Weather)
+	{
+		UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(World);
+		UFarmWeatherSubsystem* Sky = UFarmWeatherSubsystem::Get(World);
+		if (!Cycle || !Sky) return;
+		Cycle->RestoreTime(Day, Cycle->GetTimeOfDay());
+		Sky->SetWeather(Weather);
+		Sky->SnapVisuals();
+	}
+
+	// The same corner of the farm through the year, then rain and a snowy day up close.
+	void Seasons(UWorld* World, bool bQuit)
+	{
+		const int32 Length = UFarmWeatherSubsystem::GetSeasonLength();
+		struct FShotDay { int32 Day; EFarmWeather Weather; const TCHAR* Name; };
+		const TArray<FShotDay> Days = {
+			{ 3, EFarmWeather::Sunny, TEXT("SeasonSpring") },
+			{ Length + 3, EFarmWeather::Sunny, TEXT("SeasonSummer") },
+			{ 2 * Length + 3, EFarmWeather::Sunny, TEXT("SeasonAutumn") },
+			{ 3 * Length + 3, EFarmWeather::Snow, TEXT("SeasonWinter") },
+			{ 4, EFarmWeather::Rain, TEXT("WeatherRain") },
+			{ Length + 5, EFarmWeather::Storm, TEXT("WeatherStorm") },
+		};
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World]() { StandAt(World, -1700.0f, 1900.0f, -6.0f); } });
+		// Let the shaders for every season finish compiling first.
+		Steps.Add({ 1.0f, [World]() { for (const int32 Day : { 10, 17, 24 }) SetSeasonDay(World, Day, EFarmWeather::Snow); } });
+		Steps.Add({ 20.0f, []() {} });
+		for (const FShotDay& Shown : Days)
+		{
+			Steps.Add({ 0.5f, [World, Shown]() { SetSeasonDay(World, Shown.Day, Shown.Weather); } });
+			Steps.Add({ 3.0f, [Shown]() { Shot(Shown.Name); } });
+		}
+		// The morning summer starts, with its banner.
+		Steps.Add({ 0.5f, [World, Length]()
+		{
+			SetSeasonDay(World, Length, EFarmWeather::Sunny);
+			if (UFarmDayCycleSubsystem* Cycle = UFarmDayCycleSubsystem::Get(World))
+			{
+				Cycle->bAutosave = false;
+				Cycle->SkipToNextMorning();
+			}
+			if (UFarmWeatherSubsystem* Sky = UFarmWeatherSubsystem::Get(World)) Sky->SnapVisuals();
+		} });
+		Steps.Add({ 1.5f, []() { Shot(TEXT("SeasonBanner")); } });
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
 	void Orders(UWorld* World, bool bQuit)
 	{
 		AOrderBoard* Board = nullptr;
@@ -220,7 +272,7 @@ namespace FarmShowcase
 
 	FAutoConsoleCommandWithWorldAndArgs GShowcaseCommand(
 		TEXT("Farm.Showcase"),
-		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape, Inventory."),
+		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape, Inventory, Seasons."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const FString Scene = Args.IsValidIndex(0) ? Args[0] : FString();
@@ -229,6 +281,7 @@ namespace FarmShowcase
 			else if (Scene.Equals(TEXT("Milestones"), ESearchCase::IgnoreCase)) Milestones(World, bQuit);
 			else if (Scene.Equals(TEXT("Landscape"), ESearchCase::IgnoreCase)) Landscape(World, bQuit);
 			else if (Scene.Equals(TEXT("Inventory"), ESearchCase::IgnoreCase)) Inventory(World, bQuit);
+			else if (Scene.Equals(TEXT("Seasons"), ESearchCase::IgnoreCase)) Seasons(World, bQuit);
 			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
 		}));
 }
