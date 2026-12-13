@@ -5,6 +5,7 @@
 #include "Components/StorageComponent.h"
 #include "Buildings/FarmSprinkler.h"
 #include "Buildings/FeedTrough.h"
+#include "Buildings/Warehouse.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -25,6 +26,7 @@ namespace GridPlacement
 	const FName Farmland(TEXT("Farmland"));
 	const FName AnimalPen(TEXT("AnimalPen"));
 	const FName Barn(TEXT("BarnBlueprint"));
+	const FName Warehouse(TEXT("WarehouseBlueprint"));
 	const FName Workstation(TEXT("FarmhandWorkstationBlueprint"));
 	const FName Sprinkler(TEXT("SprinklerBlueprint"));
 	const FName FeedTrough(TEXT("FeedTroughBlueprint"));
@@ -47,6 +49,7 @@ AGridPlacement::AGridPlacement()
 	static ConstructorHelpers::FClassFinder<AActor> WorkstationClass(TEXT("/Game/_Main/Blueprints/NPC/BP_FarmhandWorkstation"));
 	PlacedClasses.Add(GridPlacement::Workstation, WorkstationClass.Succeeded() ? WorkstationClass.Class : TSubclassOf<AActor>(AFarmhandWorkstation::StaticClass()));
 	PlacedClasses.Add(GridPlacement::Barn, AStorageContainer::StaticClass());
+	PlacedClasses.Add(GridPlacement::Warehouse, AWarehouse::StaticClass());
 	// Automation (#33): sprinklers water the crops around them, troughs feed the pens beside them.
 	PlacedClasses.Add(GridPlacement::Sprinkler, AFarmSprinkler::StaticClass());
 	PlacedClasses.Add(GridPlacement::FeedTrough, AFeedTrough::StaticClass());
@@ -244,6 +247,10 @@ AActor* AGridPlacement::SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size
 	if (AAnimalPen* Pen = Cast<AAnimalPen>(Placed))
 	{
 		Pen->SetHalfSize(FVector2D(Size.X, Size.Y) * Cell * 0.5f);
+	}
+	else if (AWarehouse* Warehouse = Cast<AWarehouse>(Placed))
+	{
+		Warehouse->LayOut(FVector2D(Size.X, Size.Y) * Cell, Cell);
 	}
 	else if (AStorageContainer* Barn = Cast<AStorageContainer>(Placed))
 	{

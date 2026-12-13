@@ -42,6 +42,7 @@ UBuildModeComponent::UBuildModeComponent()
 
 	// Fixed footprints (#32): buildings never resize, moved or not.
 	BuildingFootprints.Add(TEXT("BarnBlueprint"), FIntPoint(4, 3));
+	BuildingFootprints.Add(TEXT("WarehouseBlueprint"), FIntPoint(5, 4));
 	BuildingFootprints.Add(TEXT("FeedTroughBlueprint"), FIntPoint(2, 1));
 	BuildingFootprints.Add(TEXT("SprinklerBlueprint"), FIntPoint(1, 1));
 	BuildingFootprints.Add(TEXT("FarmhandWorkstationBlueprint"), FIntPoint(2, 1));

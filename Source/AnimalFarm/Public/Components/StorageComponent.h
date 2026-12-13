@@ -14,6 +14,10 @@ class ANIMALFARM_API UStorageComponent : public UInventoryComponent
 public:
 	UStorageComponent();
 
+	// For the owning building's constructor: how many slots it has. The slots are made
+	// on first use, so call it before then.
+	void SetDefaultCapacity(int32 InCapacity) { Capacity = FMath::Clamp(InCapacity, 0, 200); }
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storage")
 	FText StorageName;
 };

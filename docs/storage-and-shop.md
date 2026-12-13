@@ -11,6 +11,8 @@
 - place or subclass `AStorageContainer` (cube placeholder mesh + storage component), or
 - add a `UStorageComponent` to the building Blueprint and call `APlayerCharacter::OpenStorage(Storage)` from its interaction.
 
+The barn (`BarnBlueprint`, 4 × 3) is an `AStorageContainer` with 30 slots. The warehouse (`WarehouseBlueprint`, 5 × 4) is `AWarehouse`, a subclass with 60 slots: a plank deck with crate piles, built from the farm-props pack. It unlocks later and costs more, for a farm that has outgrown its barn. Owners set a storage's size in their constructor with `UStorageComponent::SetDefaultCapacity`.
+
 Interacting opens the storage panel: player inventory on the left, storage on the right. Click a stack to move it to the other side; Shift-click moves one unit. Esc or I closes it. If the other side is full, the units that don't fit stay where they are.
 
 Gameplay code can move items directly with `UInventoryComponent::TransferTo(Target, SlotIndex, Quantity)`. It returns the number of units moved. `GetAddableQuantity(Item)` reports how many units would fit right now.
@@ -49,6 +51,7 @@ Zero means no requirement, which is the case for everything except the blueprint
 | Sprinkler | 12 | 0 |
 | Feed trough | 0 | $100 |
 | Barn | 25 | $300 |
+| Warehouse | 60 | $1,000 |
 
 These are first guesses for the balance pass (#61).
 

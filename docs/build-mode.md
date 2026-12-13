@@ -57,6 +57,7 @@ Each row has a flat price plus a price per tile and per edge tile, rounded up, s
 | Farmland | ½ per tile | – | 5 wood |
 | Animal pen | 1 per fence (edge) tile | – | 8 wood |
 | Barn | 20 | 15 | 20 wood, 15 stone |
+| Warehouse | 45 | 30 | 45 wood, 30 stone |
 | Feed trough | 6 | 2 | 6 wood, 2 stone |
 | Sprinkler | 2 | 4 | 2 wood, 4 stone |
 | Farmhand workstation | 10 | 4 | 10 wood, 4 stone |
