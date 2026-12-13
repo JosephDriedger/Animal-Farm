@@ -18,6 +18,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Environment/FarmDayCycleSubsystem.h"
+#include "Environment/FarmWeatherSubsystem.h"
 #include "UI/InventoryWidget.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/Pawn.h"
@@ -85,6 +86,7 @@ void UMainHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			ShippedItems = 0;
 			ShippedMoney = 0;
 			SaveLine = FText::GetEmpty();
+			DayLine = FText::GetEmpty();
 		}
 	}
 	// Milestone banners wait their turn, so they never cut the day's banner short.
@@ -128,6 +130,8 @@ void UMainHUD::CreateDayClock()
 	ClockText = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 14.0f, false, FarmUI::Colors::Muted);
 	Column->AddChildToVerticalBox(DayText)->SetHorizontalAlignment(HAlign_Center);
 	Column->AddChildToVerticalBox(ClockText)->SetHorizontalAlignment(HAlign_Center);
+	SeasonText = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 13.0f, true, FarmUI::Colors::Muted);
+	Column->AddChildToVerticalBox(SeasonText)->SetHorizontalAlignment(HAlign_Center);
 	Pill->SetContent(Column);
 	Pill->SetVisibility(ESlateVisibility::HitTestInvisible);
 
@@ -163,10 +167,22 @@ void UMainHUD::RefreshDayClock()
 	if (!DayText->GetText().EqualTo(Day)) DayText->SetText(Day);
 	const FText Clock = Cycle->GetClockText();
 	if (!ClockText->GetText().EqualTo(Clock)) ClockText->SetText(Clock);
+	const UFarmWeatherSubsystem* Weather = UFarmWeatherSubsystem::Get(this);
+	if (SeasonText && Weather)
+	{
+		const FText Season = FText::Format(NSLOCTEXT("HUD", "SeasonLine", "{0} {1}  ·  {2}"),
+			UFarmWeatherSubsystem::SeasonName(Weather->GetSeason()), FText::AsNumber(UFarmWeatherSubsystem::DayOfSeason(Cycle->GetDay())),
+			UFarmWeatherSubsystem::WeatherName(Weather->GetWeather()));
+		if (!SeasonText->GetText().EqualTo(Season)) SeasonText->SetText(Season);
+	}
 }
 
 void UMainHUD::HandleNewDay(int32 Day)
 {
+	if (const UFarmWeatherSubsystem* Weather = UFarmWeatherSubsystem::Get(this))
+	{
+		DayLine = UFarmWeatherSubsystem::DescribeDay(Weather->GetSeason(), Weather->GetWeather(), UFarmWeatherSubsystem::DayOfSeason(Day) == 1);
+	}
 	ShowBanner(FText::Format(NSLOCTEXT("HUD", "NewDay", "Day {0}"), FText::AsNumber(Day)),
 		NSLOCTEXT("HUD", "NewDaySubtitle", "A new day on the farm"));
 	// A cart may have sold before this ran; keep its line.
@@ -200,6 +216,7 @@ void UMainHUD::RefreshBannerSubtitle(const FText& Fallback)
 {
 	if (!BannerSubtitle) return;
 	TArray<FText> Lines;
+	if (!DayLine.IsEmpty()) Lines.Add(DayLine);
 	if (ShippedItems > 0)
 	{
 		Lines.Add(FText::Format(NSLOCTEXT("HUD", "ShippedLine", "The shipping cart sold {0} {0}|plural(one=item,other=items) for ${1}"),

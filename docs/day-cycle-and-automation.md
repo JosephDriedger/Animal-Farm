@@ -9,9 +9,9 @@ Covers the day/night cycle (#37), sprinklers and feed troughs (#33) and the end-
 - A new game starts on day 1 at 7 AM. The sun rises at 6 AM, is highest at noon and sets at 6 PM.
 - A whole day takes `Farm.DayLength` real seconds (console variable, default 720: twelve minutes).
 - The clock only runs while the game does. The menus pause it along with everything else.
-- At midnight a new day starts. First every animal moves on a day (`AFarmAnimal::AdvanceDayForAll`). Then `OnNewDay` fires. Then the farm autosaves.
+- At midnight a new day starts. First the day's weather is rolled (see `seasons-and-weather.md`). Then every animal moves on a day (`AFarmAnimal::AdvanceDayForAll`). Then `OnNewDay` fires. Then the farm autosaves.
 - Lighting: it finds the level's sun (the directional light used as the atmosphere sun light, or else the first directional light) and its sky light. It makes the sun movable and turns it across the sky. It dims the sun to nothing at night and the sky light to 30%, so the farm stays playable in the dark. A level with no lights just keeps the clock.
-- The HUD shows the day and the clock in the top-left. A banner announces each new day and the slot it autosaved to.
+- The HUD shows the day, the clock, and the season and weather in the top-left. A banner announces each new day, with the season or weather and the slot it autosaved to.
 
 Console commands:
 

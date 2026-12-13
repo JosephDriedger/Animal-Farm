@@ -142,6 +142,10 @@ public:
 	UPROPERTY()
 	float TimeOfDay = 7.0f;
 
+	// Today's weather (EFarmWeather). Format 8 and older roll it again for the saved day.
+	UPROPERTY()
+	uint8 Weather = 0;
+
 	// Progression (#50): what unlocks blueprints in the shop. Older saves load these as zero.
 	UPROPERTY()
 	int32 TilesCleared = 0;
@@ -213,7 +217,7 @@ public:
 
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 8;
+	int32 FormatVersion = 9;
 
 	// Stacks as saved, and back into a storage or inventory (emptied first).
 	static TArray<FFarmSavedStack> SaveStacks(const UInventoryComponent* Inventory);

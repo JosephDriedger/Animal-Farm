@@ -68,6 +68,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> ClockText;
 
+	// "Spring 3 · Rain" under the clock.
+	UPROPERTY()
+	TObjectPtr<UTextBlock> SeasonText;
+
+	// What the new day's season and weather mean, first on the day's banner.
+	FText DayLine;
+
 	UPROPERTY()
 	TObjectPtr<UWidget> Banner;
 

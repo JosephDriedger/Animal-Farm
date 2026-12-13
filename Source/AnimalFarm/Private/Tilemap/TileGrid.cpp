@@ -3,6 +3,7 @@
 
 #include "Tilemap/TileGrid.h"
 #include "Tilemap/TileWildernessComponent.h"
+#include "Environment/FarmWeatherSubsystem.h"
 
 #include "Components/FarmMilestonesComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -626,10 +627,15 @@ TArray<FIntPoint> ATileGrid::GetRipeCrops() const
 void ATileGrid::UpdateTiles(const float DeltaTime)
 {
 	if (DeltaTime <= 0.0f || GrowthSpeed <= 0.0f) return;
+	// Rain waters every crop; the season sets how fast they grow (not at all in winter).
+	const UFarmWeatherSubsystem* Weather = UFarmWeatherSubsystem::Get(this);
+	const bool bRain = Weather && Weather->IsRaining();
+	SeasonGrowth = Weather ? Weather->GetGrowthMultiplier() : 1.0f;
 	for (const TPair<FIntPoint, TSharedPtr<FTileData>>& Pair : Tiles)
 	{
 		if (Pair.Value.IsValid() && Pair.Value->PlantType != NoPlant)
 		{
+			if (bRain) WaterAt(Pair.Key);
 			UpdateTile(Pair.Key, *Pair.Value, DeltaTime);
 		}
 	}
@@ -647,9 +653,11 @@ void ATileGrid::UpdateTile(const FIntPoint Position, FTileData& Tile, const floa
 		return;
 	}
 
+	// Winter: crops lie dormant, keeping their water for spring.
+	if (SeasonGrowth <= 0.0f) return;
 	const int32 StageBefore = Row->StageAt(Tile.Growth);
 	const float Watered = FMath::Min(DeltaTime * GrowthSpeed, Tile.WaterRemaining);
-	const float Grown = Watered * GetDemoGrowth();
+	const float Grown = Watered * GetDemoGrowth() * SeasonGrowth;
 	Tile.WaterRemaining = FMath::Max(Tile.WaterRemaining - Watered, 0.0f);
 	Tile.bWatered = Tile.WaterRemaining > 0.0f;
 	Tile.Growth = FMath::Min(Tile.Growth + Grown / Total, 1.0f);
