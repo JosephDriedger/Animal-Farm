@@ -338,6 +338,8 @@ private:
 	FIntPoint BuildPreviewSize = FIntPoint::ZeroValue;
 	FName BuildPreviewOption;
 	int8 BuildPreviewValid = -1;
+	// Whether the previewed build was affordable last frame, to notice materials arriving.
+	bool bBuildAffordable = true;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> BuildPreviewMaterial;
@@ -349,6 +351,8 @@ private:
 
 	// Leaves a little wood or stone where overgrown ground was cleared.
 	void DropClearedMaterial(FIntPoint Cell);
+	// Drops refunded wood and stone that didn't fit in the inventory at the player's feet.
+	void DropBuildMaterials(const struct FBuildCost& Materials);
 	int32 ClearedDropCount = 0;
 
 	// Plants, waters or harvests the crop tile in front of the player.

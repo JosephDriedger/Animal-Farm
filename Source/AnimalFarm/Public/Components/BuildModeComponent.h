@@ -2,9 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Data/BuildCostData.h"
 #include "BuildModeComponent.generated.h"
 
+class UDataTable;
 class UInventoryComponent;
+class UItemCatalog;
 class UItemDataAsset;
 
 UENUM(BlueprintType)
@@ -170,6 +173,42 @@ public:
 	// Defaults to the owner's inventory; set it explicitly when the owner has none.
 	UPROPERTY(BlueprintReadWrite, Category = "Build")
 	TObjectPtr<UInventoryComponent> Inventory;
+
+	// --- Costs (design doc: materials from clearing pay for plots and buildings). ---
+
+	// What each option costs in wood and stone (FBuildCostRow). Defaults to DT_BuildCosts.
+	// An option with no row is free.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build|Cost")
+	TObjectPtr<UDataTable> CostTable;
+
+	// Where Wood and Stone come from. Defaults to DA_ItemCatalog.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build|Cost")
+	TObjectPtr<UItemCatalog> ItemCatalog;
+
+	// What placing Option at InSize costs. Moving and removing cost nothing.
+	UFUNCTION(BlueprintPure, Category = "Build|Cost")
+	FBuildCost GetCost(const FBuildOption& Option, FIntPoint InSize) const;
+
+	// What a build option ID costs at InSize, whatever the tool.
+	FBuildCost GetCostFor(FName OptionID, FIntPoint InSize) const;
+
+	// Whether the inventory holds enough wood and stone. OutReason names what's missing.
+	UFUNCTION(BlueprintPure, Category = "Build|Cost")
+	bool CanAfford(const FBuildOption& Option, FIntPoint InSize, FText& OutReason) const;
+
+	// Takes the cost out of the inventory. False, taking nothing, if it can't be afforded.
+	UFUNCTION(BlueprintCallable, Category = "Build|Cost")
+	bool Pay(const FBuildOption& Option, FIntPoint InSize);
+
+	// Gives back what OptionID at InSize cost, when it's removed. Returns what didn't fit in
+	// the inventory, for the caller to drop on the ground.
+	FBuildCost Refund(FName OptionID, FIntPoint InSize);
+
+	// The Wood or Stone item, or null.
+	UItemDataAsset* FindMaterial(FName ItemID) const;
+
+	// "10 wood, 6 stone", or "Free".
+	static FText DescribeCost(const FBuildCost& Cost);
 
 private:
 	EBuildModeState State = EBuildModeState::Inactive;

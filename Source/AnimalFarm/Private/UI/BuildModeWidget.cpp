@@ -180,8 +180,11 @@ void UBuildModeWidget::Refresh()
 				AddButton(Body, EBuildAction::Select, Option.DisplayName, true, Option.ID);
 				continue;
 			}
+			// Buildings show their size and price; a plot's price depends on the size picked next.
+			const FBuildCost Cost = BuildMode->GetCost(Option, Option.Size);
 			const FText Detail = Option.bIsPlot ? NSLOCTEXT("Build", "PlotOption", "Resizable")
-				: FText::Format(NSLOCTEXT("Build", "BuildingOption", "{0} × {1}"), FText::AsNumber(Option.Size.X), FText::AsNumber(Option.Size.Y));
+				: Cost.IsFree() ? FText::Format(NSLOCTEXT("Build", "BuildingOption", "{0} × {1}"), FText::AsNumber(Option.Size.X), FText::AsNumber(Option.Size.Y))
+				: FText::Format(NSLOCTEXT("Build", "BuildingOptionCost", "{0} × {1} · {2}"), FText::AsNumber(Option.Size.X), FText::AsNumber(Option.Size.Y), UBuildModeComponent::DescribeCost(Cost));
 			AddButton(Body, EBuildAction::Select, Option.DisplayName, true, Option.ID, Detail);
 		}
 		Body->AddChildToVerticalBox(WidgetTree->ConstructWidget<USizeBox>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -215,6 +218,12 @@ void UBuildModeWidget::Refresh()
 		CardBody->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, Option.DisplayName, 18.0f, true))->SetPadding(FMargin(0.0f, 2.0f));
 		CardBody->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Build", "Size", "{0} × {1} tiles"),
 			FText::AsNumber(Size.X), FText::AsNumber(Size.Y)), 13.0f, false, FarmUI::Colors::Muted));
+		if (!bCarrying)
+		{
+			// Moving is free; placing shows what it takes out of the inventory.
+			CardBody->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, FText::Format(NSLOCTEXT("Build", "Costs", "Costs: {0}"),
+				UBuildModeComponent::DescribeCost(BuildMode->GetCost(Option, Size))), 13.0f, true, FarmUI::Colors::Gold))->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
+		}
 	}
 	Card->SetContent(CardBody);
 	Body->AddChildToVerticalBox(Card);

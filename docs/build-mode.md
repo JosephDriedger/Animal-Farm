@@ -46,6 +46,27 @@ Saves keep every cleared tile, so the clearing only matters for a new game. Slot
 
 Placement systems implement this through `IFarmPlacement::FindPlaced`, `CanRemoveAt`/`RemoveAt` and `CanMove`/`Move`. `AGridPlacement` moves a plot's tiles with `ATileGrid::MovePlot`. Moved buildings keep their saved record up to date, so a save after a move restores the new layout.
 
+## Building costs
+
+Plots and buildings are paid for with the wood and stone that clearing land drops, so clearing feeds building, as the design document describes. Prices live in `/Game/_Main/Data/DT_BuildCosts` (`FBuildCostRow`, one row per build option ID; its CSV sits beside it). An option with no row is free.
+
+Each row has a flat price plus a price per tile and per edge tile, rounded up, so a plot's price follows the size picked:
+
+| Option | Wood | Stone | 3 × 3 costs |
+| --- | --- | --- | --- |
+| Farmland | ½ per tile | – | 5 wood |
+| Animal pen | 1 per fence (edge) tile | – | 8 wood |
+| Barn | 20 | 15 | 20 wood, 15 stone |
+| Feed trough | 6 | 2 | 6 wood, 2 stone |
+| Sprinkler | 2 | 4 | 2 wood, 4 stone |
+| Farmhand workstation | 10 | 4 | 10 wood, 4 stone |
+
+- The build panel lists each building's price and shows the price of what's being placed, which changes as a plot is resized.
+- The preview turns red with "Needs N more: clear land or buy them at the shop" when the inventory is short, and confirming does nothing.
+- The materials leave the inventory when the plot or building is placed.
+- Moving is free. Removing gives the full price back; what doesn't fit in the inventory drops at the player's feet.
+- Tilling a single tile with the hoe stays free, so the first day works without materials.
+
 ## Contract with the placement system (#27–#29)
 
 `UBuildModeComponent` (`APlayerCharacter::BuildModeComponent`) holds the state and never touches the world. The placement code binds to its events:

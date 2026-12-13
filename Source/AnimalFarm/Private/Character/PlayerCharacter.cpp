@@ -376,9 +376,15 @@ void APlayerCharacter::UpdateBuildPreview()
 		Origin = FarmPlacement::OriginFor(*Placement, Aim, Size);
 	}
 
+	// Whether the materials are there can change while standing still (picking some up).
+	FText CostReason;
+	const bool bAffordable = BuildModeComponent->CanAfford(Option, Size, CostReason);
+	const bool bAffordChanged = bAffordable != bBuildAffordable;
+	bBuildAffordable = bAffordable;
+
 	// Build mode forgets the verdict whenever the size changes, so check again then too. The
 	// tools check every frame (what they face can change under them) but only report changes.
-	const bool bMoved = bPicking || Origin != BuildOrigin || Size != BuildPreviewSize || Option.ID != BuildPreviewOption
+	const bool bMoved = bPicking || bAffordChanged || Origin != BuildOrigin || Size != BuildPreviewSize || Option.ID != BuildPreviewOption
 		|| (BuildPreviewValid == 1 && !BuildModeComponent->IsPlacementValid());
 	if (bMoved)
 	{
@@ -386,6 +392,12 @@ void APlayerCharacter::UpdateBuildPreview()
 		{
 			bValid = bCarrying ? Placement->CanMove(BuildModeComponent->GetCarryFrom(), Origin, Reason)
 				: Placement->CanPlace(Option, Origin, Size, Reason);
+			// A good spot still needs the materials to build it.
+			if (bValid && !bAffordable)
+			{
+				bValid = false;
+				Reason = CostReason;
+			}
 		}
 		const bool bChanged = Origin != BuildOrigin || Size != BuildPreviewSize || Option.ID != BuildPreviewOption
 			|| BuildPreviewValid != (bValid ? 1 : 0) || bValid != BuildModeComponent->IsPlacementValid()
@@ -424,11 +436,20 @@ void APlayerCharacter::OnBuildConfirmed(const FBuildOption& Option, FIntPoint Si
 	switch (Option.Tool)
 	{
 	case EBuildTool::Build:
-		Placement->Place(Option, BuildOrigin, Size);
+		if (Placement->Place(Option, BuildOrigin, Size) && BuildModeComponent) BuildModeComponent->Pay(Option, Size);
 		break;
 	case EBuildTool::Remove:
-		Placement->RemoveAt(BuildTargetCell);
+	{
+		// Taking something down gives back what it cost; what doesn't fit lands at the player's feet.
+		FName PlacedID;
+		FIntPoint PlacedOrigin, PlacedSize;
+		const bool bFound = Placement->FindPlaced(BuildTargetCell, PlacedID, PlacedOrigin, PlacedSize);
+		if (Placement->RemoveAt(BuildTargetCell) && bFound && BuildModeComponent)
+		{
+			DropBuildMaterials(BuildModeComponent->Refund(PlacedID, PlacedSize));
+		}
 		break;
+	}
 	case EBuildTool::Move:
 		if (BuildModeComponent && BuildModeComponent->IsCarrying())
 		{
@@ -945,6 +966,25 @@ bool APlayerCharacter::ClearFacingTile()
 	if (Grid->CreatePlot(Cell, Cell, Field) == nullptr) return false;
 	UFirstDayGuideComponent::Report(this, EGuideStep::PlacePlot);
 	return true;
+}
+
+void APlayerCharacter::DropBuildMaterials(const FBuildCost& Materials)
+{
+	if (Materials.IsFree() || !ItemCatalog || !GetWorld()) return;
+	int32 Index = 0;
+	for (const TPair<FName, int32>& Entry : { TPair<FName, int32>(TEXT("Wood"), Materials.Wood), TPair<FName, int32>(TEXT("Stone"), Materials.Stone) })
+	{
+		UItemDataAsset* Material = Entry.Value > 0 ? ItemCatalog->FindItem(Entry.Key) : nullptr;
+		if (!Material) continue;
+		const FVector Location = GetActorLocation() + GetActorRightVector() * (Index++ * 60.0f - 30.0f) - FVector(0.0f, 0.0f, 50.0f);
+		const FTransform Transform(FRotator::ZeroRotator, Location);
+		AItemPickup* Pickup = GetWorld()->SpawnActorDeferred<AItemPickup>(AItemPickup::StaticClass(), Transform, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!Pickup) continue;
+		Pickup->Item = Material;
+		Pickup->Quantity = Entry.Value;
+		UGameplayStatics::FinishSpawningActor(Pickup, Transform);
+	}
 }
 
 void APlayerCharacter::DropClearedMaterial(FIntPoint Cell)
