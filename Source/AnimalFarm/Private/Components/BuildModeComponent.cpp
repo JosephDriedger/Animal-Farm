@@ -46,6 +46,7 @@ UBuildModeComponent::UBuildModeComponent()
 	BuildingFootprints.Add(TEXT("ShippingCartBlueprint"), FIntPoint(2, 1));
 	BuildingFootprints.Add(TEXT("MillBlueprint"), FIntPoint(2, 2));
 	BuildingFootprints.Add(TEXT("CheesePressBlueprint"), FIntPoint(1, 1));
+	BuildingFootprints.Add(TEXT("LoomBlueprint"), FIntPoint(2, 1));
 	BuildingFootprints.Add(TEXT("FeedTroughBlueprint"), FIntPoint(2, 1));
 	BuildingFootprints.Add(TEXT("SprinklerBlueprint"), FIntPoint(1, 1));
 	BuildingFootprints.Add(TEXT("FarmhandWorkstationBlueprint"), FIntPoint(2, 1));

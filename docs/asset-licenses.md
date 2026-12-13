@@ -26,7 +26,7 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 
 | Asset(s) | Path | Source | License | Status |
 | --- | --- | --- | --- | --- |
-| Item icons (26): Barn/Warehouse/ShippingCart/Mill/CheesePress/FeedTrough/Sprinkler/FarmhandWorkstation blueprints, Hoe, Sheep, SheepCrate, Cow, CowCrate, Milk, Stone, WateringCan, Wheat, WheatSeed, Carrot, CarrotSeed, Potato, PotatoSeed, Flour, Wood, Wool, Cheese | `Content/_Main/UI/Icons/T_Icon_*`, sources in `Art/Icons/*.svg`, `*.png` | Drawn for this project (JosephDriedger) | Ours | Pass |
+| Item icons (28): Barn/Warehouse/ShippingCart/Mill/CheesePress/Loom/FeedTrough/Sprinkler/FarmhandWorkstation blueprints, Hoe, Sheep, SheepCrate, Cow, CowCrate, Milk, Stone, WateringCan, Wheat, WheatSeed, Carrot, CarrotSeed, Potato, PotatoSeed, Flour, Wood, Wool, Cheese, Cloth | `Content/_Main/UI/Icons/T_Icon_*`, sources in `Art/Icons/*.svg`, `*.png` | Drawn for this project (JosephDriedger) | Ours | Pass |
 | Hero meshes `SK_XBot`, `SK_YBot`, skeleton `SKL_Bot`, physics `PHYS_Bot`, materials `MI_Alpha_*`, `MI_Beta_*` | `Content/_Main/Character/Hero/` | Mixamo X Bot and Y Bot, brought in with the lecture tutorial | Mixamo | Pass |
 | Hero animations `Anim_Idle`, `Anim_Walking`, `Anim_WalkBack`, `Anim_StrafeLeft`, `Anim_StrafeRight`, `Anim_Floating`, blend space `BS_GroundLocomotion`, `ABP_Bot` | `Content/_Main/Character/Hero/Animations/` | Mixamo animations, assembled in the lecture tutorial | Mixamo | Pass. `Anim_Floating` is from the removed flying mechanic and can go when #21 adds the farm animations. |
 | Item data `DT_Items`, `DA_*` item assets | `Content/_Main/Data/` | Made for this project | Ours | Pass |
