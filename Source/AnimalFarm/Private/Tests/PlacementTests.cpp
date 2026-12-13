@@ -148,6 +148,42 @@ bool FGridPlacementTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlotBordersTest, "AnimalFarm.Placement.PlotBorders",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPlotBordersTest::RunTest(const FString& Parameters)
+{
+	using namespace PlacementTests;
+	FWorldScope Scope;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATileGrid* Grid = Scope.World->SpawnActor<ATileGrid>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
+	for (int32 X = 0; X < 8; ++X)
+	{
+		for (int32 Y = 0; Y < 8; ++Y) Grid->PlaceTile(FIntPoint(X, Y), PlaceholderTile);
+	}
+
+	TestNotNull(TEXT("A field"), Grid->CreatePlot(FIntPoint(0, 0), FIntPoint(1, 2), Field));
+	TestEqual(TEXT("A field gets four edges"), Grid->GetPlotBorderCount(Field), 4);
+	TestNotNull(TEXT("A foundation"), Grid->CreatePlot(FIntPoint(4, 0), FIntPoint(5, 1), Building));
+	TestEqual(TEXT("So does a foundation"), Grid->GetPlotBorderCount(Building), 4);
+	TestNotNull(TEXT("A pasture"), Grid->CreatePlot(FIntPoint(0, 5), FIntPoint(2, 7), Pasture));
+	TestEqual(TEXT("A pasture has its pen's fence instead"), Grid->GetPlotBorderCount(Pasture), 0);
+	TestNotNull(TEXT("A second field"), Grid->CreatePlot(FIntPoint(2, 0), FIntPoint(3, 1), Field));
+	TestEqual(TEXT("Each field has its own edges"), Grid->GetPlotBorderCount(Field), 8);
+
+	TestTrue(TEXT("Move a field"), Grid->MovePlot(FIntPoint(2, 0), FIntPoint(6, 4)));
+	TestEqual(TEXT("Its edges move with it"), Grid->GetPlotBorderCount(Field), 8);
+	Grid->RemovePlot(FIntPoint(6, 4));
+	TestEqual(TEXT("Removing it takes them away"), Grid->GetPlotBorderCount(Field), 4);
+
+	Grid->bShowPlotBorders = false;
+	Grid->RefreshPlotBorders();
+	TestEqual(TEXT("Borders can be turned off"), Grid->GetPlotBorderCount(Field) + Grid->GetPlotBorderCount(Building), 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridMoveRemoveTest, "AnimalFarm.Placement.MoveAndRemove",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

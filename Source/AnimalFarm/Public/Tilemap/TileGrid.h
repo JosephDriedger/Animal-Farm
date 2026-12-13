@@ -234,6 +234,40 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Materials")
 	TObjectPtr<UMaterialInterface> PastureTileMaterial;
 
+	// --- Plot borders (#8): a thin edging inside every field and building foundation, so
+	// plots side by side read as separate. Pens have fences instead.
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Borders")
+	bool bShowPlotBorders = true;
+
+	// Stretched along each edge. Defaults to the engine cube.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Borders")
+	TObjectPtr<UStaticMesh> PlotBorderMesh;
+
+	// Tinted per plot type through its "Color" parameter. Defaults to BasicShapeMaterial.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Borders")
+	TObjectPtr<UMaterialInterface> PlotBorderMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Borders")
+	FLinearColor FieldBorderColor = FLinearColor(0.24f, 0.14f, 0.07f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Borders")
+	FLinearColor FoundationBorderColor = FLinearColor(0.42f, 0.4f, 0.37f);
+
+	// Width and height of the edging, as a share of a tile's size.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Borders", meta=(ClampMin="0.01", ClampMax="0.5"))
+	float PlotBorderWidth = 0.06f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grid|Borders", meta=(ClampMin="0.01", ClampMax="0.5"))
+	float PlotBorderHeight = 0.04f;
+
+	// Rebuilds every border from the plots. Placing, removing, moving and loading plots do this.
+	UFUNCTION(BlueprintCallable, Category="Grid|Borders")
+	void RefreshPlotBorders();
+
+	// How many edge pieces are drawn for plots of Type, for tests.
+	int32 GetPlotBorderCount(EPlotType Type) const;
+
 	// Re-applies meshes/materials to every tile (call after changing properties at runtime)
 	UFUNCTION(BlueprintCallable, Category="Grid")
 	void RefreshAllTiles();
@@ -255,6 +289,10 @@ protected:
 	UPROPERTY()
 	TMap<FIntPoint, TObjectPtr<UStaticMeshComponent>> CropMeshes;
 
+	// One instanced mesh per bordered plot type, made the first time a border is drawn.
+	UPROPERTY(Transient)
+	TMap<uint8, TObjectPtr<class UInstancedStaticMeshComponent>> BorderMeshes;
+
 private:
 	float UpdateAccumulator = 0.0f;
 
@@ -263,6 +301,7 @@ private:
 
 	static bool PlotContains(const FPlotData& Plot, const FIntPoint Position);
 	static ETileType TileTypeForPlot(const EPlotType Type);
+	class UInstancedStaticMeshComponent* FindOrMakeBorderMesh(const EPlotType Type);
 	UStaticMesh* GetMeshForType(const ETileType Type) const;
 	void RefreshTileVisual(const FIntPoint Position);
 	void RefreshCropVisual(const FIntPoint Position);
