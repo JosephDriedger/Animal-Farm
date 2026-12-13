@@ -7,9 +7,9 @@
 | Property | Meaning |
 | --- | --- |
 | `AcceptedFood` | What it eats. Leave it empty and any crop will do. |
-| `DaysToGrow` | How many fed days a baby needs before it becomes an adult. |
 | `ProductItem` | What an adult gives, such as wool. Leave it empty and the animal gives nothing. |
-| `BabyScale` | How big a baby is next to an adult. |
+| `GrowthTable` / `GrowthRow` | Where its growth rules come from (see below). `GrowthRow` left empty means the Blueprint's name without `BP_`. |
+| `DaysToGrow` / `BabyScale` | Fallbacks used only when the growth table has no row for the animal. |
 | `BabyMesh` / `AdultMesh` | Optional skeletal mesh for each stage. If neither is set, the Blueprint's own mesh is used and scaled. |
 
 The cube placeholder body only shows while the animal has no skeletal mesh.
@@ -18,7 +18,9 @@ The cube placeholder body only shows while the animal has no skeletal mesh.
 
 - `GetStage()` returns `Baby` or `Adult`.
 - `IsFedToday()` says whether the animal has eaten today.
-- `GetDaysFed()` returns how many fed days count towards growing up.
+- `GetDaysFed()` returns how many meals (fed days) it has eaten.
+- `GetGrowthProgress()` goes from 0 (newborn) to 1 (adult).
+- `GetMealsTowardProduct()` counts an adult's meals towards its next product.
 - `HasProductReady()` says whether there is a product to collect.
 
 The animal's need indicator (#52) only tracks food. It shows "hungry" until the animal is fed.
@@ -27,20 +29,31 @@ The animal's need indicator (#52) only tracks food. It shows "hungry" until the 
 
 `AdvanceDay()` ends the current day:
 
-- A fed day counts towards growing up.
-- A baby with enough fed days becomes an adult.
-- A fed adult has its product ready to collect.
+- A fed day is one meal. A hungry day counts for nothing, but takes nothing away either.
+- A baby grows a little bigger with each meal, and becomes an adult after `MealsToGrow` meals.
+- A fed adult counts a meal towards its product, which is ready after `MealsPerProduct` meals. Until it's collected, meals don't count towards the next one.
 - Every animal is then hungry again.
 
 The day/night cycle (#37) calls `AFarmAnimal::AdvanceDayForAll(World)` at midnight. To skip ahead, type `Farm.NextDay` in the console (`~`). Feed troughs can feed animals automatically (see `day-cycle-and-automation.md`).
 
-### Hooks for the growth system (#36)
+### Growth table (#36)
+
+`Content/_Main/Data/DT_AnimalGrowth` (row struct `FAnimalGrowthRow`, `Data/AnimalGrowthData.h`) holds one row per kind of animal. Edit it in the editor, or edit `DT_AnimalGrowth.csv` and reimport.
+
+| Column | Meaning | Sheep |
+| --- | --- | --- |
+| Row name | The kind: the Blueprint's name without `BP_`. | `Sheep` |
+| `MealsToGrow` | Meals a baby eats before it becomes an adult. | 3 |
+| `BabyScale` | A newborn's size next to an adult. | 0.6 |
+| `MealsPerProduct` | Meals an adult eats for each product. | 1 |
+
+A new kind of animal only needs a Blueprint and a row. Saves keep each animal's meals and its count towards the next product.
+
+### Hooks
 
 - `OnFed(Animal, Food)` fires after a successful feed.
 - `OnStageChanged(Animal, NewStage)` fires when a baby grows up.
 - `SetStage` sets the stage directly, for loading a save.
-
-`DaysToGrow` is a simple placeholder rule. The growth system can listen to `OnFed` and call `SetStage` itself instead.
 
 ## Pen (`AAnimalPen`, #15, #17)
 

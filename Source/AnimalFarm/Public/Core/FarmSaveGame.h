@@ -75,6 +75,10 @@ struct ANIMALFARM_API FFarmSavedAnimal
 	UPROPERTY()
 	bool bProductReady = false;
 
+	// An adult's meals towards its next product (#36). Slots before version 5 load 0.
+	UPROPERTY()
+	int32 MealsTowardProduct = 0;
+
 	// The centre of its pen, which finds the pen again after a load (placed pens come back
 	// in the same spot, and the level's own pens never move). Unset: it had no pen.
 	UPROPERTY()
@@ -174,7 +178,7 @@ public:
 
 	// Set when the save was written by a different build of the game's save format.
 	UPROPERTY()
-	int32 FormatVersion = 4;
+	int32 FormatVersion = 5;
 
 	// Stacks as saved, and back into a storage or inventory (emptied first).
 	static TArray<FFarmSavedStack> SaveStacks(const UInventoryComponent* Inventory);

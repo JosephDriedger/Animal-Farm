@@ -6,7 +6,9 @@
 #include "Character/PlayerCharacter.h"
 #include "Components/InventoryComponent.h"
 #include "Components/NeedIndicatorComponent.h"
+#include "Data/AnimalGrowthData.h"
 #include "Data/ItemDataAsset.h"
+#include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "UObject/Script.h"
@@ -259,6 +261,68 @@ bool FFarmAnimalPenTest::RunTest(const FString& Parameters)
 	for (AFarmAnimal* Animal : Pen->GetAnimals()) Animal->Destroy();
 	Player->Destroy();
 	Pen->Destroy();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAnimalGrowthTableTest, "AnimalFarm.Animals.GrowthTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmAnimalGrowthTableTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	FWorldScope Scope;
+	AFarmAnimal* Lamb = Spawn<AFarmAnimal>(Scope.World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("The animal spawns"), Lamb)) return false;
+
+	UDataTable* Table = NewObject<UDataTable>();
+	Table->RowStruct = FAnimalGrowthRow::StaticStruct();
+	FAnimalGrowthRow Row;
+	Row.MealsToGrow = 2;
+	Row.BabyScale = 0.5f;
+	Row.MealsPerProduct = 2;
+	Table->AddRow(TEXT("Lamb"), Row);
+
+	TestEqual(TEXT("With no row set, the row is the class name"), Lamb->GetGrowthRowName(), FName(TEXT("FarmAnimal")));
+	Lamb->GrowthTable = Table;
+	Lamb->DaysToGrow = 9;
+	TestEqual(TEXT("Without a row the old rule applies"), Lamb->GetMealsToGrow(), 9);
+	Lamb->GrowthRow = TEXT("Lamb");
+	TestEqual(TEXT("The table row decides"), Lamb->GetMealsToGrow(), 2);
+
+	UItemDataAsset* Wheat = MakeItem(TEXT("Wheat"), EItemType::Crop);
+	Lamb->ProductItem = MakeItem(TEXT("Wool"), EItemType::AnimalProduct);
+	Lamb->SetStage(EAnimalStage::Baby);
+	TestEqual(TEXT("A newborn has the row's size"), (float)Lamb->GetActorScale3D().X, 0.5f);
+
+	// Growth only moves on fed days.
+	Lamb->AdvanceDay();
+	TestEqual(TEXT("A hungry day doesn't grow it"), Lamb->GetGrowthProgress(), 0.0f);
+	Lamb->Feed(Wheat);
+	Lamb->AdvanceDay();
+	TestEqual(TEXT("A meal is half way"), Lamb->GetGrowthProgress(), 0.5f);
+	TestEqual(TEXT("It grew a little"), (float)Lamb->GetActorScale3D().X, 0.75f);
+	Lamb->Feed(Wheat);
+	Lamb->AdvanceDay();
+	TestEqual(TEXT("Two meals grow it up"), Lamb->GetStage(), EAnimalStage::Adult);
+
+	// Products every second meal, and an uncollected one doesn't stack.
+	Lamb->Feed(Wheat);
+	Lamb->AdvanceDay();
+	TestFalse(TEXT("One meal isn't enough for a product"), Lamb->HasProductReady());
+	TestEqual(TEXT("It counts towards one"), Lamb->GetMealsTowardProduct(), 1);
+	Lamb->Feed(Wheat);
+	Lamb->AdvanceDay();
+	TestTrue(TEXT("The second meal gives a product"), Lamb->HasProductReady());
+	Lamb->Feed(Wheat);
+	Lamb->AdvanceDay();
+	TestEqual(TEXT("Meals wait while the product isn't collected"), Lamb->GetMealsTowardProduct(), 0);
+
+	// A save brings the count back.
+	Lamb->RestoreState(EAnimalStage::Adult, 4, false, false, 1);
+	TestEqual(TEXT("Restored count"), Lamb->GetMealsTowardProduct(), 1);
+	Lamb->RestoreState(EAnimalStage::Baby, 1, false, false, 1);
+	TestEqual(TEXT("A baby has no product count"), Lamb->GetMealsTowardProduct(), 0);
+	TestEqual(TEXT("A restored baby is sized by its growth"), (float)Lamb->GetActorScale3D().X, 0.75f);
 	return true;
 }
 

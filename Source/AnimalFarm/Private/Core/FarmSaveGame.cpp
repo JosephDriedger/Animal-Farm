@@ -138,6 +138,7 @@ void UFarmSaveGame::CaptureFarmActors(UWorld* World)
 		Saved.DaysFed = Animal->GetDaysFed();
 		Saved.bFedToday = Animal->IsFedToday();
 		Saved.bProductReady = Animal->HasProductReady();
+		Saved.MealsTowardProduct = Animal->GetMealsTowardProduct();
 		if (const AAnimalPen* Pen = Animal->GetPen())
 		{
 			Saved.bHasPen = true;
@@ -179,7 +180,7 @@ void UFarmSaveGame::ApplyFarmActors(UWorld* World) const
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 		AFarmAnimal* Animal = World->SpawnActor<AFarmAnimal>(Class, Saved.Transform, Params);
 		if (!Animal) continue;
-		Animal->RestoreState(static_cast<EAnimalStage>(Saved.Stage), Saved.DaysFed, Saved.bFedToday, Saved.bProductReady);
+		Animal->RestoreState(static_cast<EAnimalStage>(Saved.Stage), Saved.DaysFed, Saved.bFedToday, Saved.bProductReady, Saved.MealsTowardProduct);
 		if (Saved.bHasPen)
 		{
 			if (AAnimalPen* Pen = AAnimalPen::FindPenAt(World, Saved.PenLocation)) Pen->AddAnimal(Animal);

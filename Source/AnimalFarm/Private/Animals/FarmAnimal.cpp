@@ -9,7 +9,9 @@
 #include "Components/ProceduralMotionComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/AnimalGrowthData.h"
 #include "Data/ItemDataAsset.h"
+#include "Engine/DataTable.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -81,6 +83,9 @@ AFarmAnimal::AFarmAnimal()
 	PlaceholderBody->SetGenerateOverlapEvents(false);
 	PlaceholderBody->CanCharacterStepUpOn = ECB_No;
 	PlaceholderBody->SetRelativeScale3D(FVector(0.8f, 0.5f, 0.6f));
+	static ConstructorHelpers::FObjectFinder<UDataTable> DefaultGrowth(TEXT("/Game/_Main/Data/DT_AnimalGrowth.DT_AnimalGrowth"));
+	if (DefaultGrowth.Succeeded()) GrowthTable = DefaultGrowth.Object;
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BodyMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (BodyMesh.Succeeded()) PlaceholderBody->SetStaticMesh(BodyMesh.Object);
 }
@@ -148,20 +153,63 @@ bool AFarmAnimal::Feed(UItemDataAsset* Food)
 
 void AFarmAnimal::AdvanceDay()
 {
+	// Growth only moves on a fed day (#36); a hungry day neither counts nor sets it back.
 	if (bFedToday)
 	{
 		++DaysFed;
 		if (Stage == EAnimalStage::Baby)
 		{
-			if (DaysFed >= DaysToGrow) SetStage(EAnimalStage::Adult);
+			if (DaysFed >= GetMealsToGrow()) SetStage(EAnimalStage::Adult);
+			else ApplyStageLook();
 		}
-		else
+		else if (!bProductReady && ++MealsTowardProduct >= GetMealsPerProduct())
 		{
+			// An uncollected product doesn't stack: the count waits until it's collected.
 			bProductReady = true;
+			MealsTowardProduct = 0;
 		}
 	}
 	bFedToday = false;
 	RefreshNeeds();
+}
+
+FName AFarmAnimal::GetGrowthRowName() const
+{
+	if (!GrowthRow.IsNone()) return GrowthRow;
+	FString Kind = GetClass()->GetName();
+	Kind.RemoveFromEnd(TEXT("_C"));
+	Kind.RemoveFromStart(TEXT("BP_"));
+	return FName(*Kind);
+}
+
+const FAnimalGrowthRow* AFarmAnimal::FindGrowth() const
+{
+	if (!GrowthTable) return nullptr;
+	return GrowthTable->FindRow<FAnimalGrowthRow>(GetGrowthRowName(), TEXT("AFarmAnimal::FindGrowth"), false);
+}
+
+int32 AFarmAnimal::GetMealsToGrow() const
+{
+	const FAnimalGrowthRow* Row = FindGrowth();
+	return FMath::Max(Row ? Row->MealsToGrow : DaysToGrow, 1);
+}
+
+float AFarmAnimal::GetBabyScaleForGrowth() const
+{
+	const FAnimalGrowthRow* Row = FindGrowth();
+	return FMath::Clamp(Row ? Row->BabyScale : BabyScale, 0.1f, 1.0f);
+}
+
+int32 AFarmAnimal::GetMealsPerProduct() const
+{
+	const FAnimalGrowthRow* Row = FindGrowth();
+	return FMath::Max(Row ? Row->MealsPerProduct : 1, 1);
+}
+
+float AFarmAnimal::GetGrowthProgress() const
+{
+	if (Stage == EAnimalStage::Adult) return 1.0f;
+	return FMath::Clamp(static_cast<float>(DaysFed) / GetMealsToGrow(), 0.0f, 1.0f);
 }
 
 bool AFarmAnimal::CollectProduct(UInventoryComponent* Inventory)
@@ -255,7 +303,8 @@ void AFarmAnimal::TickWander(float DeltaTime)
 void AFarmAnimal::ApplyStageLook()
 {
 	const bool bBaby = Stage == EAnimalStage::Baby;
-	SetActorScale3D(FVector(bBaby ? BabyScale : 1.0f));
+	// A baby grows a little with every meal, from its newborn size towards an adult's.
+	SetActorScale3D(FVector(bBaby ? FMath::Lerp(GetBabyScaleForGrowth(), 1.0f, GetGrowthProgress()) : 1.0f));
 
 	USkeletalMeshComponent* Body = GetMesh();
 	if (USkeletalMesh* StageMesh = bBaby ? BabyMesh.Get() : AdultMesh.Get())
@@ -280,9 +329,10 @@ void AFarmAnimal::ApplyStageLook()
 	}
 }
 
-void AFarmAnimal::RestoreState(EAnimalStage InStage, int32 InDaysFed, bool bInFedToday, bool bInProductReady)
+void AFarmAnimal::RestoreState(EAnimalStage InStage, int32 InDaysFed, bool bInFedToday, bool bInProductReady, int32 InMealsTowardProduct)
 {
 	DaysFed = FMath::Max(InDaysFed, 0);
+	MealsTowardProduct = InStage == EAnimalStage::Adult ? FMath::Max(InMealsTowardProduct, 0) : 0;
 	bFedToday = bInFedToday;
 	bProductReady = bInProductReady && InStage == EAnimalStage::Adult;
 	SetStage(InStage);

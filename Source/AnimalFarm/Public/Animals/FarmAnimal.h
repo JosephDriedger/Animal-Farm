@@ -12,6 +12,8 @@ class UItemDataAsset;
 class UNeedIndicatorComponent;
 class UProceduralMotionComponent;
 class UAnimSequenceBase;
+class UDataTable;
+struct FAnimalGrowthRow;
 class UStaticMeshComponent;
 class USkeletalMesh;
 
@@ -27,7 +29,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAnimalFed, AFarmAnimal*, Animal,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAnimalStageChanged, AFarmAnimal*, Animal, EAnimalStage, NewStage);
 
 // A farm animal (#14). It arrives from a crate as a baby (#15), eats once a day (#16), grows
-// into an adult after DaysToGrow fed days, and wanders inside its pen (#17).
+// into an adult after the fed days its row of DT_AnimalGrowth asks for (#36), and wanders
+// inside its pen (#17).
 //
 // Make one Blueprint per kind of animal (BP_Sheep) and set its food, product and meshes there.
 // The day/night and growth systems (#36, #37) drive it through AdvanceDay and the delegates.
@@ -79,7 +82,40 @@ public:
 	bool CollectProduct(UInventoryComponent* Inventory);
 
 	// Puts back the state a save recorded. Only an adult can have its product ready.
-	void RestoreState(EAnimalStage InStage, int32 InDaysFed, bool bInFedToday, bool bInProductReady);
+	void RestoreState(EAnimalStage InStage, int32 InDaysFed, bool bInFedToday, bool bInProductReady, int32 InMealsTowardProduct = 0);
+
+	// --- Growth table (#36). ---
+
+	// Where the growth rules come from. Defaults to DT_AnimalGrowth.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal|Growth")
+	TObjectPtr<UDataTable> GrowthTable;
+
+	// The row to use. None: the Blueprint's name without BP_ (BP_Sheep reads "Sheep").
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal|Growth")
+	FName GrowthRow;
+
+	UFUNCTION(BlueprintPure, Category = "Animal|Growth")
+	FName GetGrowthRowName() const;
+
+	// The table row, or null when there is none (then DaysToGrow and BabyScale apply).
+	const FAnimalGrowthRow* FindGrowth() const;
+
+	UFUNCTION(BlueprintPure, Category = "Animal|Growth")
+	int32 GetMealsToGrow() const;
+
+	UFUNCTION(BlueprintPure, Category = "Animal|Growth")
+	float GetBabyScaleForGrowth() const;
+
+	UFUNCTION(BlueprintPure, Category = "Animal|Growth")
+	int32 GetMealsPerProduct() const;
+
+	// How grown up it is, 0 (newborn) to 1 (adult).
+	UFUNCTION(BlueprintPure, Category = "Animal|Growth")
+	float GetGrowthProgress() const;
+
+	// Meals an adult has eaten towards its next product.
+	UFUNCTION(BlueprintPure, Category = "Animal|Growth")
+	int32 GetMealsTowardProduct() const { return MealsTowardProduct; }
 
 	// Fired after a successful Feed. The growth system listens here (#16).
 	UPROPERTY(BlueprintAssignable, Category = "Animal")
@@ -88,7 +124,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Animal")
 	FOnAnimalStageChanged OnStageChanged;
 
-	// Fed days a baby needs before it becomes an adult.
+	// Fed days a baby needs before it becomes an adult, when the growth table has no row for it.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal", meta = (ClampMin = "1"))
 	int32 DaysToGrow = 3;
 
@@ -102,7 +138,7 @@ public:
 
 	// --- Baby and adult looks (#14). ---
 
-	// Size of a baby next to an adult.
+	// Size of a baby next to an adult, when the growth table has no row for it.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal|Look", meta = (ClampMin = "0.1", ClampMax = "1"))
 	float BabyScale = 0.6f;
 
@@ -190,6 +226,9 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Animal")
 	bool bFedToday = false;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Animal")
+	int32 MealsTowardProduct = 0;
 
 	// Editable so a level can start an adult with its product ready to collect.
 	UPROPERTY(EditAnywhere, Category = "Animal")
