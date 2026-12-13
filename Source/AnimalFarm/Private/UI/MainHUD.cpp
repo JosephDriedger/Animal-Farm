@@ -2,6 +2,7 @@
 
 
 #include "UI/MainHUD.h"
+#include "Buildings/ShippingCart.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
@@ -52,6 +53,7 @@ void UMainHUD::NativeConstruct()
 		CreateDayClock();
 		Cycle->OnNewDay.AddUniqueDynamic(this, &UMainHUD::HandleNewDay);
 		Cycle->OnAutosaved.AddUniqueDynamic(this, &UMainHUD::HandleAutosaved);
+		if (!ShippedHandle.IsValid()) ShippedHandle = AShippingCart::OnShipped.AddUObject(this, &UMainHUD::HandleShipped);
 		RefreshDayClock();
 	}
 }
@@ -65,7 +67,14 @@ void UMainHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		BannerTimeLeft -= InDeltaTime;
 		// Fade out over the last half second.
 		Banner->SetRenderOpacity(FMath::Clamp(BannerTimeLeft / 0.5f, 0.0f, 1.0f));
-		if (BannerTimeLeft <= 0.0f) Banner->SetVisibility(ESlateVisibility::Collapsed);
+		if (BannerTimeLeft <= 0.0f)
+		{
+			Banner->SetVisibility(ESlateVisibility::Collapsed);
+			// The next banner starts with no lines of its own.
+			ShippedItems = 0;
+			ShippedMoney = 0;
+			SaveLine = FText::GetEmpty();
+		}
 	}
 }
 
@@ -124,14 +133,38 @@ void UMainHUD::HandleNewDay(int32 Day)
 {
 	ShowBanner(FText::Format(NSLOCTEXT("HUD", "NewDay", "Day {0}"), FText::AsNumber(Day)),
 		NSLOCTEXT("HUD", "NewDaySubtitle", "A new day on the farm"));
+	// A cart may have sold before this ran; keep its line.
+	RefreshBannerSubtitle(NSLOCTEXT("HUD", "NewDaySubtitle", "A new day on the farm"));
 }
 
 void UMainHUD::HandleAutosaved(int32 SlotIndex)
 {
-	if (BannerSubtitle)
+	SaveLine = FText::Format(NSLOCTEXT("HUD", "Autosaved", "Farm saved to slot {0}"), FText::AsNumber(SlotIndex + 1));
+	RefreshBannerSubtitle(SaveLine);
+}
+
+void UMainHUD::HandleShipped(AShippingCart* Cart, const FShipment& Sold)
+{
+	if (Sold.IsEmpty()) return;
+	ShippedItems += Sold.Items;
+	ShippedMoney += Sold.Money;
+	const FText Title = NSLOCTEXT("HUD", "ShippedTitle", "Shipped");
+	// The cart sells at the start of a day, so the day banner is usually up already.
+	if (BannerTimeLeft <= 0.0f) ShowBanner(Title, FText::GetEmpty());
+	RefreshBannerSubtitle(FText::GetEmpty());
+}
+
+void UMainHUD::RefreshBannerSubtitle(const FText& Fallback)
+{
+	if (!BannerSubtitle) return;
+	TArray<FText> Lines;
+	if (ShippedItems > 0)
 	{
-		BannerSubtitle->SetText(FText::Format(NSLOCTEXT("HUD", "Autosaved", "Farm saved to slot {0}"), FText::AsNumber(SlotIndex + 1)));
+		Lines.Add(FText::Format(NSLOCTEXT("HUD", "ShippedLine", "The shipping cart sold {0} {0}|plural(one=item,other=items) for ${1}"),
+			FText::AsNumber(ShippedItems), FText::AsNumber(ShippedMoney)));
 	}
+	if (!SaveLine.IsEmpty()) Lines.Add(SaveLine);
+	BannerSubtitle->SetText(Lines.IsEmpty() ? Fallback : FText::Join(NSLOCTEXT("HUD", "LineSeparator", "  ·  "), Lines));
 }
 
 void UMainHUD::ShowBanner(const FText& Title, const FText& Subtitle)
@@ -151,6 +184,8 @@ void UMainHUD::NativeDestruct()
 		Cycle->OnNewDay.RemoveDynamic(this, &UMainHUD::HandleNewDay);
 		Cycle->OnAutosaved.RemoveDynamic(this, &UMainHUD::HandleAutosaved);
 	}
+	AShippingCart::OnShipped.Remove(ShippedHandle);
+	ShippedHandle.Reset();
 	if (CurrencyComponent)
 	{
 		CurrencyComponent->OnMoneyChanged.RemoveDynamic(this, &UMainHUD::RefreshMoneyText);
