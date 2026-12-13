@@ -4,7 +4,10 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/BuildModeComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Data/BuildCostData.h"
+#include "Data/ItemCatalog.h"
 #include "Data/ItemDataAsset.h"
+#include "Engine/DataTable.h"
 #include "UI/BuildModeWidget.h"
 
 namespace BuildModeTests
@@ -42,6 +45,7 @@ bool FBuildModeFlowTest::RunTest(const FString& Parameters)
 	UInventoryComponent* Inventory = NewObject<UInventoryComponent>();
 	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
 	Build->Inventory = Inventory;
+	Build->CostTable = nullptr; // Prices are covered by AnimalFarm.Build.Costs.
 
 	// Plots and the Move and Remove tools are always there.
 	TestEqual(TEXT("Only plots and tools without blueprints"), Build->GetAvailableOptions().Num(), 4);
@@ -124,6 +128,65 @@ bool FBuildModeToolsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBuildCostTest, "AnimalFarm.Build.Costs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBuildCostTest::RunTest(const FString& Parameters)
+{
+	using namespace BuildModeTests;
+	// Size scaling: per tile, per edge tile, and rounding up.
+	FBuildCostRow Row;
+	Row.WoodPerTile = 0.5f;
+	TestEqual(TEXT("Half a wood a tile, rounded up"), Row.CostFor(FIntPoint(3, 3)).Wood, 5);
+	Row = FBuildCostRow();
+	Row.WoodPerEdgeTile = 1.0f;
+	TestEqual(TEXT("A 4 x 4 pen has 12 fence tiles"), Row.CostFor(FIntPoint(4, 4)).Wood, 12);
+	TestEqual(TEXT("A 2 x 5 pen is all fence"), Row.CostFor(FIntPoint(2, 5)).Wood, 10);
+	Row = FBuildCostRow();
+	Row.Wood = 20.0f;
+	Row.Stone = 15.0f;
+	TestEqual(TEXT("Flat price ignores size"), Row.CostFor(FIntPoint(4, 3)).Stone, 15);
+
+	// The shipped table has a price for every option that can be built.
+	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
+	TestNotNull(TEXT("DT_BuildCosts loads"), Build->CostTable.Get());
+	TestNotNull(TEXT("DA_ItemCatalog loads"), Build->ItemCatalog.Get());
+	for (const FName ID : { FName(TEXT("Farmland")), FName(TEXT("AnimalPen")), FName(TEXT("BarnBlueprint")), FName(TEXT("FeedTroughBlueprint")),
+		FName(TEXT("SprinklerBlueprint")), FName(TEXT("FarmhandWorkstationBlueprint")) })
+	{
+		TestFalse(*FString::Printf(TEXT("%s has a price"), *ID.ToString()), Build->GetCostFor(ID, FIntPoint(3, 3)).IsFree());
+	}
+	TestTrue(TEXT("Moving is free"), Build->GetCost(Build->FindOption(TEXT("Move")), FIntPoint(3, 3)).IsFree());
+
+	// Paying and refunding against an inventory.
+	UInventoryComponent* Inventory = NewObject<UInventoryComponent>();
+	Build->Inventory = Inventory;
+	UItemDataAsset* Wood = Build->FindMaterial(TEXT("Wood"));
+	TestNotNull(TEXT("Wood in the catalog"), Wood);
+	if (!Wood) return false;
+	const FBuildOption Farmland = Build->FindOption(TEXT("Farmland"));
+	const FIntPoint Size(3, 3);
+	const int32 Price = Build->GetCost(Farmland, Size).Wood;
+	FText Reason;
+	TestFalse(TEXT("Empty inventory can't afford farmland"), Build->CanAfford(Farmland, Size, Reason));
+	TestTrue(TEXT("Says what's missing"), Reason.ToString().Contains(TEXT("wood")));
+	Build->Enter();
+	Build->SelectOption(TEXT("Farmland"));
+	Build->SetPlotSize(Size);
+	Build->SetPlacementValidity(true, FText::GetEmpty());
+	TestFalse(TEXT("Can't confirm without the materials"), Build->Confirm());
+	Inventory->AddItems(Wood, Price);
+	TestTrue(TEXT("Affordable once the wood is there"), Build->CanAfford(Farmland, Size, Reason));
+	TestTrue(TEXT("Pay"), Build->Pay(Farmland, Size));
+	TestEqual(TEXT("Wood spent"), Inventory->GetQuantity(Wood), 0);
+	TestFalse(TEXT("Can't pay twice"), Build->Pay(Farmland, Size));
+	const FBuildCost Left = Build->Refund(TEXT("Farmland"), Size);
+	TestTrue(TEXT("Refund fits"), Left.IsFree());
+	TestEqual(TEXT("Wood back"), Inventory->GetQuantity(Wood), Price);
+	TestEqual(TEXT("Describe"), UBuildModeComponent::DescribeCost(Build->GetCostFor(TEXT("BarnBlueprint"), FIntPoint(4, 3))).ToString(), FString(TEXT("20 wood, 15 stone")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBuildModeWidgetTest, "AnimalFarm.Build.Panel",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -133,6 +196,7 @@ bool FBuildModeWidgetTest::RunTest(const FString& Parameters)
 	UInventoryComponent* Inventory = NewObject<UInventoryComponent>();
 	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
 	Build->Inventory = Inventory;
+	Build->CostTable = nullptr; // Prices are covered by AnimalFarm.Build.Costs.
 	Build->Enter();
 	UBuildModeWidget* Widget = NewObject<UBuildModeWidget>();
 	Widget->Initialize();
@@ -158,8 +222,9 @@ bool FBuildModeWidgetTest::RunTest(const FString& Parameters)
 		Confirm->OnClicked.Broadcast();
 	}
 	TestEqual(TEXT("Confirm returns to menu"), Build->GetState(), EBuildModeState::Selecting);
-	TestNotNull(TEXT("Menu shown again"), FindButton(Widget, EBuildAction::Select, TEXT("AnimalPen")));
-	FindButton(Widget, EBuildAction::Select, TEXT("AnimalPen"))->OnClicked.Broadcast();
+	UBuildActionButton* Pen = FindButton(Widget, EBuildAction::Select, TEXT("AnimalPen"));
+	if (!TestNotNull(TEXT("Menu shown again"), Pen)) { Widget->RemoveFromRoot(); return false; }
+	Pen->OnClicked.Broadcast();
 	UBuildActionButton* Cancel = FindButton(Widget, EBuildAction::Cancel);
 	if (TestNotNull(TEXT("Cancel shown"), Cancel)) Cancel->OnClicked.Broadcast();
 	TestEqual(TEXT("Cancel returns to menu"), Build->GetState(), EBuildModeState::Selecting);

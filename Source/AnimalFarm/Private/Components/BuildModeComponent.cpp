@@ -2,8 +2,17 @@
 
 #include "Audio/FarmAudioSubsystem.h"
 #include "Components/InventoryComponent.h"
+#include "Data/ItemCatalog.h"
 #include "Data/ItemDataAsset.h"
+#include "Engine/DataTable.h"
 #include "GameFramework/Actor.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace BuildCosts
+{
+	const FName Wood(TEXT("Wood"));
+	const FName Stone(TEXT("Stone"));
+}
 
 UBuildModeComponent::UBuildModeComponent()
 {
@@ -36,6 +45,74 @@ UBuildModeComponent::UBuildModeComponent()
 	BuildingFootprints.Add(TEXT("FeedTroughBlueprint"), FIntPoint(2, 1));
 	BuildingFootprints.Add(TEXT("SprinklerBlueprint"), FIntPoint(1, 1));
 	BuildingFootprints.Add(TEXT("FarmhandWorkstationBlueprint"), FIntPoint(2, 1));
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> DefaultCosts(TEXT("/Game/_Main/Data/DT_BuildCosts.DT_BuildCosts"));
+	if (DefaultCosts.Succeeded()) CostTable = DefaultCosts.Object;
+	static ConstructorHelpers::FObjectFinder<UItemCatalog> DefaultCatalog(TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+	if (DefaultCatalog.Succeeded()) ItemCatalog = DefaultCatalog.Object;
+}
+
+FBuildCost UBuildModeComponent::GetCostFor(FName OptionID, FIntPoint InSize) const
+{
+	const FBuildCostRow* Row = CostTable ? CostTable->FindRow<FBuildCostRow>(OptionID, TEXT("UBuildModeComponent::GetCostFor"), false) : nullptr;
+	return Row ? Row->CostFor(InSize) : FBuildCost();
+}
+
+FBuildCost UBuildModeComponent::GetCost(const FBuildOption& Option, FIntPoint InSize) const
+{
+	return Option.Tool == EBuildTool::Build ? GetCostFor(Option.ID, InSize) : FBuildCost();
+}
+
+UItemDataAsset* UBuildModeComponent::FindMaterial(FName ItemID) const
+{
+	return ItemCatalog ? ItemCatalog->FindItem(ItemID) : nullptr;
+}
+
+FText UBuildModeComponent::DescribeCost(const FBuildCost& Cost)
+{
+	if (Cost.IsFree()) return NSLOCTEXT("Build", "Free", "Free");
+	if (Cost.Stone <= 0) return FText::Format(NSLOCTEXT("Build", "CostWood", "{0} wood"), FText::AsNumber(Cost.Wood));
+	if (Cost.Wood <= 0) return FText::Format(NSLOCTEXT("Build", "CostStone", "{0} stone"), FText::AsNumber(Cost.Stone));
+	return FText::Format(NSLOCTEXT("Build", "CostBoth", "{0} wood, {1} stone"), FText::AsNumber(Cost.Wood), FText::AsNumber(Cost.Stone));
+}
+
+bool UBuildModeComponent::CanAfford(const FBuildOption& Option, FIntPoint InSize, FText& OutReason) const
+{
+	OutReason = FText::GetEmpty();
+	const FBuildCost Cost = GetCost(Option, InSize);
+	if (Cost.IsFree()) return true;
+	const UInventoryComponent* Source = ResolveInventory();
+	UItemDataAsset* Wood = FindMaterial(BuildCosts::Wood);
+	UItemDataAsset* Stone = FindMaterial(BuildCosts::Stone);
+	const int32 MissingWood = FMath::Max(Cost.Wood - (Source && Wood ? Source->GetQuantity(Wood) : 0), 0);
+	const int32 MissingStone = FMath::Max(Cost.Stone - (Source && Stone ? Source->GetQuantity(Stone) : 0), 0);
+	if (MissingWood <= 0 && MissingStone <= 0) return true;
+	FBuildCost Missing;
+	Missing.Wood = MissingWood;
+	Missing.Stone = MissingStone;
+	OutReason = FText::Format(NSLOCTEXT("Build", "NeedMore", "Needs {0} more: clear land or buy them at the shop"), DescribeCost(Missing));
+	return false;
+}
+
+bool UBuildModeComponent::Pay(const FBuildOption& Option, FIntPoint InSize)
+{
+	FText Reason;
+	if (!CanAfford(Option, InSize, Reason)) return false;
+	const FBuildCost Cost = GetCost(Option, InSize);
+	UInventoryComponent* Source = ResolveInventory();
+	if (Cost.Wood > 0) Source->RemoveItems(FindMaterial(BuildCosts::Wood), Cost.Wood);
+	if (Cost.Stone > 0) Source->RemoveItems(FindMaterial(BuildCosts::Stone), Cost.Stone);
+	return true;
+}
+
+FBuildCost UBuildModeComponent::Refund(FName OptionID, FIntPoint InSize)
+{
+	FBuildCost Left = GetCostFor(OptionID, InSize);
+	UInventoryComponent* Target = ResolveInventory();
+	if (!Target) return Left;
+	if (UItemDataAsset* Wood = FindMaterial(BuildCosts::Wood); Wood && Left.Wood > 0) Left.Wood -= Target->AddItems(Wood, Left.Wood);
+	if (UItemDataAsset* Stone = FindMaterial(BuildCosts::Stone); Stone && Left.Stone > 0) Left.Stone -= Target->AddItems(Stone, Left.Stone);
+	return Left;
 }
 
 UInventoryComponent* UBuildModeComponent::ResolveInventory() const
@@ -196,6 +273,8 @@ bool UBuildModeComponent::Confirm()
 		OnConfirmed.Broadcast(ToolOption, ToolSize);
 		return true;
 	}
+	FText CostReason;
+	if (!CanAfford(Selected, Size, CostReason)) return false;
 	const FBuildOption Placed = Selected;
 	const FIntPoint PlacedSize = Size;
 	ClearSelection();
