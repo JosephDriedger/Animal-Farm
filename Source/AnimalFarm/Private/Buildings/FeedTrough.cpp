@@ -1,5 +1,6 @@
 #include "Buildings/FeedTrough.h"
 
+#include "Buildings/FarmBuildingParts.h"
 #include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Character/PlayerCharacter.h"
@@ -19,13 +20,6 @@ namespace
 {
 	// The trough's size on its 2x1 foundation: long, narrow and low.
 	const FVector TroughSize(170.0f, 70.0f, 45.0f);
-
-	float FlatGap(const FBox2D& A, const FBox2D& B)
-	{
-		const float GapX = FMath::Max3(0.0, A.Min.X - B.Max.X, B.Min.X - A.Max.X);
-		const float GapY = FMath::Max3(0.0, A.Min.Y - B.Max.Y, B.Min.Y - A.Max.Y);
-		return FMath::Sqrt(GapX * GapX + GapY * GapY);
-	}
 }
 
 AFeedTrough::AFeedTrough()
@@ -80,7 +74,7 @@ FBox2D AFeedTrough::GetFootprint() const
 
 bool AFeedTrough::IsNextTo(const AAnimalPen* Pen) const
 {
-	return Pen && FlatGap(GetFootprint(), Pen->GetArea()) <= AdjacentDistance;
+	return Pen && FarmBuildingParts::FlatGap(GetFootprint(), Pen->GetArea()) <= AdjacentDistance;
 }
 
 int32 AFeedTrough::FeedAnimalsInRange()
