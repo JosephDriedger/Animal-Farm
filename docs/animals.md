@@ -2,7 +2,7 @@
 
 ## Animal (`AFarmAnimal`, #14)
 
-`Source/AnimalFarm/Public/Animals/FarmAnimal.h`. Each kind of animal gets its own Blueprint. `BP_Sheep` in `Content/_Main/Blueprints/Animals` eats `DA_Wheat` and gives `DA_Wool`. `BP_Cow` eats `DA_Wheat` and gives `DA_Milk`. `BP_AnimalPen` in the same folder turns `SheepCrate` into `BP_Sheep` and `CowCrate` into `BP_Cow`. Set these under **Animal**:
+`Source/AnimalFarm/Public/Animals/FarmAnimal.h`. Each kind of animal gets its own Blueprint. `BP_Sheep` in `Content/_Main/Blueprints/Animals` eats `DA_Wheat` and gives `DA_Wool`. `BP_Cow` eats `DA_Wheat` and gives `DA_Milk`, which the cheese press turns into cheese (see `storage-and-shop.md`). `BP_AnimalPen` in the same folder turns `SheepCrate` into `BP_Sheep` and `CowCrate` into `BP_Cow`. Set these under **Animal**:
 
 | Property | Meaning |
 | --- | --- |

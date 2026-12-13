@@ -47,9 +47,19 @@ The model is a farm-props crate for the box and a plank for the handle, with eng
 
 `AMill` (`MillBlueprint`, 2 × 2, 8 slots) is the farm's first processing step. Put wheat in it (E opens it). At the start of each day it grinds two wheat into one flour, up to 10 flour a day; an odd wheat waits for tomorrow. The flour stays in the mill until taken out. Flour sells for $30, more than the $24 the two wheat would fetch, so milling pays for the walk.
 
-Flour has the new item type `Goods`: things a building makes, which the shop and the shipping cart buy but animals don't eat. Recipes are on the actor (`Recipes`, `MaxOutputPerDay`), so a Blueprint subclass can make something else.
+Flour has the item type `Goods`: things a building makes, which the shop and the shipping cart buy but animals don't eat.
 
 The model is farm-props pieces: a flat stone footing, a crate stood up as the mill house, and four planks as sails, which turn while there's wheat to grind.
+
+## Cheese press
+
+`ACheesePress` (`CheesePressBlueprint`, 1 × 1, 6 slots) is what the cows' milk is for. Put milk in it (E opens it). At the start of each day it presses three milk into one cheese, up to 5 cheese a day; leftover milk waits for tomorrow. Cheese is goods and sells for $110, more than the $90 the three milk would fetch.
+
+The model is farm-props pieces: a crate as the vat, two fence posts and a plank as the frame, and a flat stone as the weight, which lifts and drops while there's milk to press.
+
+## Processing buildings
+
+The mill and the cheese press share `AProcessingBuilding` (`Public/Buildings/ProcessingBuilding.h`). It holds the storage, the recipes (`Recipes`, a list of `FProcessingRecipe`: so many of one item ID make so many of another), `MaxOutputPerDay` and the item catalog. It runs `Process()` at the start of each day and opens its storage when the player presses E. `HasWork()` says whether a recipe could run now; the mill turns its sails and the press works its weight on it. A new processing building only needs its model and its recipes.
 
 ## Progression gating (#50)
 
@@ -69,6 +79,7 @@ Zero means no requirement. Only the blueprints, the newer seeds and the cow crat
 | Barn | 25 | $300 |
 | Shipping cart | 0 | $150 |
 | Mill | 40 | $500 |
+| Cheese press | 0 | $400 |
 | Warehouse | 60 | $1,000 |
 
 Seeds and crates unlock the same way: carrot seeds after 10 tiles cleared, potato seeds after $80 earned (see `crops.md`), and the baby cow crate ($150) after $250 earned (see `animals.md`).
