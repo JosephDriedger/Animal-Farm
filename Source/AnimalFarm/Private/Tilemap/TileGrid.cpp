@@ -3,12 +3,14 @@
 
 #include "Tilemap/TileGrid.h"
 
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/CropGrowthData.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 
@@ -37,6 +39,80 @@ ATileGrid::ATileGrid()
 	if (DefaultGrowth.Succeeded()) CropGrowthTable = DefaultGrowth.Object;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> DefaultCrop(TEXT("/Engine/BasicShapes/Cone.Cone"));
 	if (DefaultCrop.Succeeded()) CropPlaceholderMesh = DefaultCrop.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DefaultBorder(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (DefaultBorder.Succeeded()) PlotBorderMesh = DefaultBorder.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> DefaultBorderMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (DefaultBorderMaterial.Succeeded()) PlotBorderMaterial = DefaultBorderMaterial.Object;
+}
+
+void ATileGrid::RefreshPlotBorders()
+{
+	for (const TPair<uint8, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : BorderMeshes)
+	{
+		if (Pair.Value) Pair.Value->ClearInstances();
+	}
+	if (!bShowPlotBorders || !PlotBorderMesh) return;
+
+	const float Thickness = CellSize * PlotBorderWidth;
+	const float Height = CellSize * PlotBorderHeight;
+	// The engine cube is 100 units on a side, centred on its origin.
+	const FVector MeshSize = PlotBorderMesh->GetBounds().BoxExtent * 2.0f;
+	auto MeshScale = [&MeshSize](const FVector& Size)
+	{
+		return FVector(Size.X / FMath::Max(MeshSize.X, 1.0f), Size.Y / FMath::Max(MeshSize.Y, 1.0f), Size.Z / FMath::Max(MeshSize.Z, 1.0f));
+	};
+
+	for (const TSharedPtr<FPlotData>& Plot : Plots)
+	{
+		if (!Plot.IsValid() || Plot->Type == Pasture) continue;
+		UInstancedStaticMeshComponent* Mesh = FindOrMakeBorderMesh(Plot->Type);
+		if (!Mesh) continue;
+
+		// Plot corners in the grid's own space; the edging sits just inside them, on the tiles.
+		const FVector Low(Plot->Min.X * CellSize, Plot->Min.Y * CellSize, 0.0f);
+		const FVector High((Plot->Max.X + 1) * CellSize, (Plot->Max.Y + 1) * CellSize, 0.0f);
+		const float Surface = GetActorTransform().InverseTransformPosition(FVector(0.0f, 0.0f, GetSurfaceHeight(Plot->Min))).Z;
+		const float Z = Surface + Height * 0.5f;
+		const float LengthX = High.X - Low.X;
+		const float LengthY = High.Y - Low.Y;
+		const float MidX = (Low.X + High.X) * 0.5f;
+		const float MidY = (Low.Y + High.Y) * 0.5f;
+		const FTransform Edges[] = {
+			FTransform(FRotator::ZeroRotator, FVector(MidX, Low.Y + Thickness * 0.5f, Z), MeshScale(FVector(LengthX, Thickness, Height))),
+			FTransform(FRotator::ZeroRotator, FVector(MidX, High.Y - Thickness * 0.5f, Z), MeshScale(FVector(LengthX, Thickness, Height))),
+			FTransform(FRotator::ZeroRotator, FVector(Low.X + Thickness * 0.5f, MidY, Z), MeshScale(FVector(Thickness, LengthY - Thickness * 2.0f, Height))),
+			FTransform(FRotator::ZeroRotator, FVector(High.X - Thickness * 0.5f, MidY, Z), MeshScale(FVector(Thickness, LengthY - Thickness * 2.0f, Height))),
+		};
+		for (const FTransform& Edge : Edges) Mesh->AddInstance(Edge);
+	}
+}
+
+UInstancedStaticMeshComponent* ATileGrid::FindOrMakeBorderMesh(const EPlotType Type)
+{
+	if (TObjectPtr<UInstancedStaticMeshComponent>* Found = BorderMeshes.Find(static_cast<uint8>(Type)))
+	{
+		return *Found;
+	}
+	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
+	Mesh->SetStaticMesh(PlotBorderMesh);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+	Mesh->SetupAttachment(Root);
+	if (PlotBorderMaterial)
+	{
+		UMaterialInstanceDynamic* Tinted = UMaterialInstanceDynamic::Create(PlotBorderMaterial, this);
+		Tinted->SetVectorParameterValue(TEXT("Color"), Type == Field ? FieldBorderColor : FoundationBorderColor);
+		Mesh->SetMaterial(0, Tinted);
+	}
+	if (GetWorld()) Mesh->RegisterComponent();
+	BorderMeshes.Add(static_cast<uint8>(Type), Mesh);
+	return Mesh;
+}
+
+int32 ATileGrid::GetPlotBorderCount(const EPlotType Type) const
+{
+	const TObjectPtr<UInstancedStaticMeshComponent>* Found = BorderMeshes.Find(static_cast<uint8>(Type));
+	return Found && *Found ? (*Found)->GetInstanceCount() : 0;
 }
 
 void ATileGrid::RefreshAllTiles()
@@ -61,6 +137,7 @@ void ATileGrid::Clear()
 	}
 	CropMeshes.Empty();
 	Plots.Empty();
+	RefreshPlotBorders();
 	Tiles.Empty();
 	UpdateAccumulator = 0.0f;
 	InitializeGrid();
@@ -169,6 +246,7 @@ void ATileGrid::LoadTileGrid(FTileGridSaveData TileGridSaveData)
 	{
 		RemoveTile(Cell);
 	}
+	RefreshPlotBorders();
 }
 
 void ATileGrid::InitializeGrid()
@@ -300,6 +378,7 @@ FPlotData* ATileGrid::CreatePlot(const FIntPoint Position1, const FIntPoint Posi
 	Plot->Min = Min;
 	Plot->Max = Max;
 	Plots.Add(Plot);
+	RefreshPlotBorders();
 
 	return Plot.Get();
 }
@@ -325,6 +404,7 @@ void ATileGrid::RemovePlot(const FIntPoint Position)
 			}
 
 			Plots.RemoveAt(i);
+			RefreshPlotBorders();
 			return;
 		}
 	}
@@ -396,6 +476,7 @@ bool ATileGrid::MovePlot(const FIntPoint From, const FIntPoint NewMin)
 			}
 		}
 	}
+	RefreshPlotBorders();
 	return true;
 }
 

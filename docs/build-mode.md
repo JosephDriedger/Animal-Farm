@@ -68,3 +68,16 @@ Defaults you can edit on the component:
 - `BuildingFootprints`: Barn 4×3, Feed trough 2×1, Sprinkler 1×1, Farmhand workstation 2×1 (#20). The barn, sprinkler, feed trough and workstation can all be placed (sprinklers and troughs: see `day-cycle-and-automation.md`). These are the agreed footprints (#32).
 
 Blueprints are unlocks: confirming doesn't consume the item. The shop only sells each blueprint once the player has cleared enough land and earned enough (#50, see `storage-and-shop.md`).
+
+## Plot borders (#8)
+
+Every field and building foundation gets a thin edging just inside its edge, so two plots side by side read as two. Fields are edged in dark soil brown and foundations in stone grey. Pens already have their fences, so pastures get none. The edging follows its plot when the plot is placed, moved, removed or loaded.
+
+It is placeholder art: the engine cube, stretched and tinted. Change it on the tile grid under **Grid | Borders**:
+
+| Property | Meaning | Default |
+| --- | --- | --- |
+| `bShowPlotBorders` | Draws the edging at all. | On |
+| `PlotBorderMesh` / `PlotBorderMaterial` | The mesh stretched along each edge, and its material (tinted through its `Color` parameter). | Engine `Cube`, `BasicShapeMaterial` |
+| `FieldBorderColor` / `FoundationBorderColor` | The tint for each plot type. | Soil brown / stone grey |
+| `PlotBorderWidth` / `PlotBorderHeight` | Size of the edging as a share of a tile. | 0.06 / 0.04 (about 19 × 13 cm on `Lvl_Main`) |
