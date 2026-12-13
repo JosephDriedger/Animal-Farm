@@ -19,7 +19,9 @@ enum class EItemType : uint8
 	Crop UMETA(DisplayName = "Crop"),
 	GrownAnimal UMETA(DisplayName = "Grown Animal"),
 	AnimalProduct UMETA(DisplayName = "Animal Product"),
-	BuildingBlueprint UMETA(DisplayName = "Building Blueprint")
+	BuildingBlueprint UMETA(DisplayName = "Building Blueprint"),
+	// Made from crops or animal products by a building, like flour from the mill. Sold, not eaten.
+	Goods UMETA(DisplayName = "Goods")
 };
 
 USTRUCT(BlueprintType)

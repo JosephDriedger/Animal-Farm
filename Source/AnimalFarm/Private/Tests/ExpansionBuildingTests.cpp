@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Buildings/Mill.h"
 #include "Buildings/ShippingCart.h"
 #include "Buildings/Warehouse.h"
 #include "Components/CurrencyComponent.h"
@@ -158,6 +159,54 @@ bool FShippingCartTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The wheat is gone"), Placed->Storage->GetQuantity(Wheat), 0);
 	TestEqual(TEXT("The seeds stay"), Placed->Storage->GetQuantity(Seed), 3);
 	TestTrue(TEXT("Nothing left to ship"), Placed->Ship(Seller).IsEmpty());
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMillTest, "AnimalFarm.Buildings.Mill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMillTest::RunTest(const FString& Parameters)
+{
+	using namespace ExpansionBuildingTests;
+	const FBuildOption Mill = OfferedBuilding(TEXT("MillBlueprint"));
+	TestEqual(TEXT("A 2 x 2 footprint"), Mill.Size, FIntPoint(2, 2));
+	TestEqual(TEXT("Named from its blueprint"), Mill.DisplayName.ToString(), FString(TEXT("Mill")));
+
+	UBuildModeComponent* Build = NewObject<UBuildModeComponent>();
+	UItemCatalog* Catalog = Build->ItemCatalog;
+	UItemDataAsset* Blueprint = Catalog ? Catalog->FindItem(TEXT("MillBlueprint")) : nullptr;
+	UItemDataAsset* Wheat = Catalog ? Catalog->FindItem(TEXT("Wheat")) : nullptr;
+	UItemDataAsset* Flour = Catalog ? Catalog->FindItem(TEXT("Flour")) : nullptr;
+	if (!TestNotNull(TEXT("Blueprint in the catalog"), Blueprint) || !TestNotNull(TEXT("Wheat"), Wheat) || !TestNotNull(TEXT("Flour"), Flour)) return false;
+	TestNotNull(TEXT("The blueprint has an icon"), Blueprint->GetItemData().Icon.LoadSynchronous());
+	TestNotNull(TEXT("Flour has an icon"), Flour->GetItemData().Icon.LoadSynchronous());
+	TestEqual(TEXT("Flour is goods"), Flour->GetItemData().ItemType, EItemType::Goods);
+	TestTrue(TEXT("Flour sells for more than the two wheat it takes"), Flour->GetItemData().SellPrice > 2 * Wheat->GetItemData().SellPrice);
+	TestTrue(TEXT("The shop buys flour"), NewObject<UShopComponent>()->WillBuy(Flour));
+	TestTrue(TEXT("The shipping cart ships it"), AShippingCart::CanShip(Flour));
+	TestFalse(TEXT("Has a material price"), Build->GetCostFor(TEXT("MillBlueprint"), Mill.Size).IsFree());
+
+	FFarmWorld Farm(FIntPoint(4, 4));
+	if (!TestNotNull(TEXT("The farm spawns"), Farm.Placement)) return false;
+	AMill* Placed = Cast<AMill>(Farm.Placement->Place(Mill, FIntPoint(1, 1), Mill.Size));
+	if (!TestNotNull(TEXT("A mill spawns"), Placed)) return false;
+	TestFalse(TEXT("Nothing to grind when empty"), Placed->HasWork());
+	TestEqual(TEXT("An empty mill makes nothing"), Placed->Grind(), 0);
+
+	// Two wheat make one flour; an odd one waits for tomorrow.
+	Placed->Storage->AddItems(Wheat, 7);
+	TestTrue(TEXT("Wheat to grind"), Placed->HasWork());
+	TestEqual(TEXT("Seven wheat make three flour"), Placed->Grind(), 3);
+	TestEqual(TEXT("Flour in the mill"), Placed->Storage->GetQuantity(Flour), 3);
+	TestEqual(TEXT("One wheat left over"), Placed->Storage->GetQuantity(Wheat), 1);
+	TestFalse(TEXT("One wheat isn't enough"), Placed->HasWork());
+
+	// Only a day's work at a time.
+	Placed->MaxOutputPerDay = 2;
+	Placed->Storage->AddItems(Wheat, 9);
+	TestEqual(TEXT("Stops at the day's limit"), Placed->Grind(), 2);
+	TestEqual(TEXT("Wheat waits for tomorrow"), Placed->Storage->GetQuantity(Wheat), 6);
 	return true;
 }
 

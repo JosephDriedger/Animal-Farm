@@ -26,7 +26,7 @@ Add a `UShopComponent` to the shop actor. Prices always come from the item's `DT
 | `Stock` | Empty: sell every `Catalog` item of a buyable type |
 | `Catalog` | Assign `DA_ItemCatalog` |
 | `BuyableTypes` | Seed, AnimalCrate (baby animals), BuildingMaterial, BuildingBlueprint |
-| `SellableTypes` | Crop, GrownAnimal, AnimalProduct |
+| `SellableTypes` | Crop, GrownAnimal, AnimalProduct, Goods |
 
 `Buy(Inventory, Wallet, Item, Quantity)` and `Sell(...)` return an `EShopResult`. Each transaction is checked completely before anything changes, so a failure leaves money and inventory untouched:
 
@@ -42,6 +42,14 @@ Add a `UShopComponent` to the shop actor. Prices always come from the item's `DT
 The day banner says what was sold, e.g. "The shipping cart sold 7 items for $114", next to the autosave line. Several carts add up into one line. Code can call `Ship(Seller)` directly, read `GetPendingShipment()` for what it would pay, and listen to `AShippingCart::OnShipped`.
 
 The model is a farm-props crate for the box and a plank for the handle, with engine cylinders stained dark for wheels.
+
+## Mill
+
+`AMill` (`MillBlueprint`, 2 × 2, 8 slots) is the farm's first processing step. Put wheat in it (E opens it). At the start of each day it grinds two wheat into one flour, up to 10 flour a day; an odd wheat waits for tomorrow. The flour stays in the mill until taken out. Flour sells for $30, more than the $24 the two wheat would fetch, so milling pays for the walk.
+
+Flour has the new item type `Goods`: things a building makes, which the shop and the shipping cart buy but animals don't eat. Recipes are on the actor (`Recipes`, `MaxOutputPerDay`), so a Blueprint subclass can make something else.
+
+The model is farm-props pieces: a flat stone footing, a crate stood up as the mill house, and four planks as sails, which turn while there's wheat to grind.
 
 ## Progression gating (#50)
 
@@ -60,6 +68,7 @@ Zero means no requirement, which is the case for everything except the blueprint
 | Feed trough | 0 | $100 |
 | Barn | 25 | $300 |
 | Shipping cart | 0 | $150 |
+| Mill | 40 | $500 |
 | Warehouse | 60 | $1,000 |
 
 These are first guesses for the balance pass (#61).
