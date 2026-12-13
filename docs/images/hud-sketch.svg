@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="Fredoka, 'Segoe UI', Arial, sans-serif">
+  <!-- Animal Farm: primary game screen (HUD) sketch, #59. Positions and sizes follow the code:
+       MainHUD.cpp (day pill, money, hotbar, banner), FirstDayGuideComponent.cpp (tips),
+       PlayerCharacter.cpp ShowPanel calls (inventory, storage, shop, build). 1920x1080 reference. -->
+  <defs>
+    <pattern id="tiles" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#7FA35A"/>
+      <path d="M64 0H0V64" fill="none" stroke="#6E9150" stroke-width="2"/>
+    </pattern>
+    <pattern id="overgrown" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#4F7A3A"/>
+      <path d="M10 50l6-16 6 16M34 40l5-14 5 14M48 58l4-10 4 10" fill="none" stroke="#3C622B" stroke-width="3" stroke-linecap="round"/>
+      <path d="M64 0H0V64" fill="none" stroke="#45703A" stroke-width="2"/>
+    </pattern>
+    <pattern id="soil" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#8B5E3C"/>
+      <path d="M0 21h64M0 43h64" stroke="#7A5134" stroke-width="3"/>
+    </pattern>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#2B1A0E" flood-opacity="0.35"/>
+    </filter>
+    <style>
+      .note { font-size: 19px; fill: #FFFFFF; font-weight: 600; }
+      .noteSmall { font-size: 16px; fill: #F4EBDD; }
+      .label { font-size: 22px; fill: #4A2F1B; font-weight: 600; }
+      .muted { font-size: 16px; fill: #7A5C42; }
+      .key { font-size: 14px; fill: #4A2F1B; font-weight: 600; }
+      .callout { fill: none; stroke: #FFFFFF; stroke-width: 2.5; stroke-dasharray: 8 6; }
+      .tag { fill: #2E3B4E; opacity: 0.9; }
+    </style>
+  </defs>
+
+  <!-- The farm, seen from the follow camera: overgrown land around the starting clearing. -->
+  <rect width="1920" height="1080" fill="url(#overgrown)"/>
+  <polygon points="560,250 1380,250 1560,900 380,900" fill="url(#tiles)"/>
+  <!-- A field with its plot border and a few crops. -->
+  <polygon points="1050,560 1290,560 1330,720 1030,720" fill="url(#soil)" stroke="#3D2412" stroke-width="7"/>
+  <g fill="#E3C55A" stroke="#9C8430" stroke-width="2">
+    <path d="M1090 620l8-26 8 26z"/><path d="M1150 620l8-26 8 26z"/><path d="M1210 620l8-26 8 26z"/>
+    <path d="M1085 690l9-30 9 30z"/><path d="M1155 690l9-30 9 30z"/><path d="M1225 690l9-30 9 30z"/>
+  </g>
+  <!-- The starter pen with its sheep. -->
+  <polygon points="560,560 860,560 890,780 520,780" fill="#93B868" stroke="#8A5A33" stroke-width="8" stroke-dasharray="26 8"/>
+  <g>
+    <ellipse cx="660" cy="680" rx="42" ry="28" fill="#F5F2EA" stroke="#8C877C" stroke-width="3"/>
+    <circle cx="700" cy="664" r="14" fill="#3E3A35"/>
+    <ellipse cx="790" cy="720" rx="34" ry="22" fill="#F5F2EA" stroke="#8C877C" stroke-width="3"/>
+    <circle cx="822" cy="707" r="11" fill="#3E3A35"/>
+  </g>
+  <!-- Need indicators over the animals (world-space widgets). -->
+  <g filter="url(#soft)">
+    <rect x="618" y="590" width="84" height="40" rx="20" fill="#F3E3C3" stroke="#5B3A22" stroke-width="2.5"/>
+    <text x="660" y="617" text-anchor="middle" class="key">Hungry</text>
+    <rect x="740" y="640" width="104" height="40" rx="20" fill="#E4F0D2" stroke="#4E7A33" stroke-width="2.5"/>
+    <text x="792" y="667" text-anchor="middle" class="key">Wool ready</text>
+  </g>
+  <!-- The shop stall and the shopkeeper. -->
+  <g>
+    <rect x="1040" y="330" width="220" height="110" fill="#B07A4A" stroke="#5B3A22" stroke-width="4"/>
+    <path d="M1025 330l25-50h200l25 50z" fill="#C4463A" stroke="#7E2A22" stroke-width="4"/>
+    <path d="M1075 280v50M1125 280v50M1175 280v50M1225 280v50" stroke="#F1E6D2" stroke-width="10"/>
+    <circle cx="1290" cy="400" r="20" fill="#E8C29E" stroke="#5B3A22" stroke-width="3"/>
+    <rect x="1274" y="420" width="32" height="44" rx="8" fill="#5C7FA8" stroke="#2F4561" stroke-width="3"/>
+  </g>
+  <!-- The player, with the highlighted target in front of them. -->
+  <g>
+    <rect x="904" y="640" width="64" height="64" fill="none" stroke="#FFD43B" stroke-width="5"/>
+    <circle cx="936" cy="770" r="22" fill="#E8C29E" stroke="#5B3A22" stroke-width="3"/>
+    <rect x="916" y="792" width="40" height="56" rx="10" fill="#6C8E3E" stroke="#3E5422" stroke-width="3"/>
+  </g>
+
+  <!-- Day and clock: top left, 32 px in, 24 px down (MainHUD::CreateDayClock). -->
+  <g filter="url(#soft)">
+    <rect x="32" y="24" width="168" height="76" rx="22" fill="#F7EAD0" stroke="#5B3A22" stroke-width="2.5"/>
+    <text x="116" y="58" text-anchor="middle" class="label">Day 3</text>
+    <text x="116" y="84" text-anchor="middle" class="muted">7:40 AM</text>
+  </g>
+
+  <!-- Money: top right, mirrored (MainHUD::CreateDefaultMoneyText). -->
+  <g filter="url(#soft)">
+    <rect x="1716" y="24" width="172" height="56" rx="28" fill="#F7EAD0" stroke="#5B3A22" stroke-width="2.5"/>
+    <circle cx="1752" cy="52" r="16" fill="#E0A82E" stroke="#8A6214" stroke-width="2.5"/>
+    <text x="1752" y="58" text-anchor="middle" font-size="16" font-weight="700" fill="#6E4A0E">$</text>
+    <text x="1840" y="61" text-anchor="middle" font-size="26" font-weight="600" fill="#8A5A0B">$240</text>
+  </g>
+
+  <!-- First-day tips: top centre, 640 wide, only on the first day (FirstDayGuideComponent). -->
+  <g filter="url(#soft)">
+    <rect x="640" y="24" width="640" height="128" rx="12" fill="#F3E3C3" stroke="#6B4426" stroke-width="5"/>
+    <rect x="640" y="24" width="10" height="128" rx="4" fill="#6BA34B"/>
+    <text x="670" y="56" font-size="15" font-weight="600" fill="#9A6A12">First day · Step 1 of 8</text>
+    <rect x="1150" y="38" width="34" height="24" rx="5" fill="#FFFDF7" stroke="#5B3A22" stroke-width="2"/>
+    <text x="1167" y="56" text-anchor="middle" class="key">F1</text>
+    <text x="1192" y="56" class="key" font-weight="400">Skip tips</text>
+    <text x="670" y="92" font-size="19" fill="#4A2F1B">Hold the hoe (1) and press Space on overgrown ground to clear a tile.</text>
+    <g fill="#6BA34B"><rect x="670" y="120" width="44" height="6" rx="3"/></g>
+    <g fill="#D8C4A0"><rect x="719" y="120" width="26" height="6" rx="3"/><rect x="750" y="120" width="26" height="6" rx="3"/><rect x="781" y="120" width="26" height="6" rx="3"/><rect x="812" y="120" width="26" height="6" rx="3"/><rect x="843" y="120" width="26" height="6" rx="3"/><rect x="874" y="120" width="26" height="6" rx="3"/><rect x="905" y="120" width="26" height="6" rx="3"/></g>
+  </g>
+
+  <!-- Hotbar: bottom centre, 20 px up, 8 slots with key hints (MainHUD::CreateHotbar). -->
+  <g filter="url(#soft)">
+    <rect x="536" y="902" width="848" height="158" rx="14" fill="#F3E3C3" stroke="#6B4426" stroke-width="5"/>
+    <g stroke="#7A5134" stroke-width="2.5">
+      <rect x="556" y="922" width="92" height="92" rx="10" fill="#DDEBC8" stroke="#4E7A33" stroke-width="4"/>
+      <rect x="658" y="922" width="92" height="92" rx="10" fill="#FBF3E2"/>
+      <rect x="760" y="922" width="92" height="92" rx="10" fill="#FBF3E2"/>
+      <rect x="862" y="922" width="92" height="92" rx="10" fill="#FBF3E2"/>
+      <rect x="964" y="922" width="92" height="92" rx="10" fill="#FBF3E2"/>
+      <rect x="1066" y="922" width="92" height="92" rx="10" fill="#FBF3E2"/>
+      <rect x="1168" y="922" width="92" height="92" rx="10" fill="#FBF3E2"/>
+      <rect x="1270" y="922" width="92" height="92" rx="10" fill="#FBF3E2"/>
+    </g>
+    <!-- Item icons, simplified: hoe, watering can, seeds, wheat. -->
+    <path d="M582 992l40-46" stroke="#8A5A33" stroke-width="8" stroke-linecap="round"/><path d="M612 942l20 0 0 16" stroke="#7B8794" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <rect x="680" y="950" width="42" height="36" rx="8" fill="#6FA1C9" stroke="#3E6688" stroke-width="3"/><path d="M722 958l18-10" stroke="#3E6688" stroke-width="6" stroke-linecap="round"/>
+    <rect x="786" y="946" width="40" height="46" rx="6" fill="#D9B77A" stroke="#8A6A32" stroke-width="3"/>
+    <path d="M908 996v-50M898 958l10-12 10 12M898 974l10-12 10 12" stroke="#C9A43C" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <g class="key" font-size="15"><text x="636" y="1008" text-anchor="end">1</text><text x="836" y="1008" text-anchor="end">12</text><text x="938" y="1008" text-anchor="end">5</text></g>
+    <g transform="translate(556 1032)">
+      <rect width="40" height="22" rx="5" fill="#FFFDF7" stroke="#5B3A22" stroke-width="2"/><text x="20" y="16" text-anchor="middle" class="key">1-8</text>
+      <text x="48" y="16" class="key" font-weight="400">Hold</text>
+      <rect x="104" width="54" height="22" rx="5" fill="#FFFDF7" stroke="#5B3A22" stroke-width="2"/><text x="131" y="16" text-anchor="middle" class="key">Q / R</text>
+      <text x="166" y="16" class="key" font-weight="400">Switch</text>
+      <rect x="236" width="112" height="22" rx="5" fill="#FFFDF7" stroke="#5B3A22" stroke-width="2"/><text x="292" y="16" text-anchor="middle" class="key">Space / Click</text>
+      <text x="356" y="16" class="key" font-weight="400">Use</text>
+    </g>
+  </g>
+
+  <!-- Where panels open (dashed: not on screen while playing). -->
+  <rect x="600" y="240" width="720" height="600" class="callout"/>
+  <rect x="1536" y="260" width="360" height="560" class="callout"/>
+
+  <!-- Callout labels. -->
+  <g>
+    <rect x="32" y="114" width="300" height="58" rx="8" class="tag"/>
+    <text x="46" y="140" class="note">Day and time</text>
+    <text x="46" y="162" class="noteSmall">"Day N" banner mid-screen on a new day</text>
+
+    <rect x="1588" y="94" width="300" height="58" rx="8" class="tag"/>
+    <text x="1602" y="120" class="note">Money</text>
+    <text x="1602" y="142" class="noteSmall">Updates on every sale and buy</text>
+
+    <rect x="1296" y="40" width="270" height="58" rx="8" class="tag"/>
+    <text x="1310" y="66" class="note">First-day tips</text>
+    <text x="1310" y="88" class="noteSmall">Day one only; F1 hides them</text>
+
+    <rect x="620" y="250" width="470" height="58" rx="8" class="tag"/>
+    <text x="634" y="276" class="note">Inventory (I / Tab), shop, storage: centred</text>
+    <text x="634" y="298" class="noteSmall">720×600 · shop 720×640 · storage 1180×640</text>
+
+    <rect x="1546" y="270" width="340" height="58" rx="8" class="tag"/>
+    <text x="1560" y="296" class="note">Build mode (B): docked right</text>
+    <text x="1560" y="318" class="noteSmall">360×560; the player can still walk</text>
+
+    <rect x="460" y="806" width="300" height="58" rx="8" class="tag"/>
+    <text x="474" y="832" class="note">Need indicators</text>
+    <text x="474" y="854" class="noteSmall">Over animals: hungry, product ready</text>
+
+    <rect x="986" y="812" width="300" height="58" rx="8" class="tag"/>
+    <text x="1000" y="838" class="note">Interact target</text>
+    <text x="1000" y="860" class="noteSmall">Outlined in front of the player</text>
+
+    <rect x="1400" y="960" width="300" height="58" rx="8" class="tag"/>
+    <text x="1414" y="986" class="note">Hotbar</text>
+    <text x="1414" y="1008" class="noteSmall">8 slots; the held one is green</text>
+  </g>
+</svg>
