@@ -25,6 +25,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mill")
 	float SailSpeed = 45.0f;
 
+	// Swaps the plank sails for a model's blades, which then turn about Axis (in the actor's
+	// space) through Hub while there's work.
+	void UseBlades(UStaticMeshComponent* Blades, const FVector& Hub, const FVector& Axis);
+
 protected:
 	// A crate, tall and narrow: the mill house. It blocks the player and takes the interact trace.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")

@@ -30,6 +30,32 @@ UBuildModeComponent::UBuildModeComponent()
 	Pen.Size = FIntPoint(4, 4);
 	PlotOptions = { Farmland, Pen };
 
+	// Roads are dragged out like plots; decorations have a fixed size. Neither needs a blueprint.
+	auto Decor = [this](const TCHAR* ID, const FText& Name, FIntPoint Footprint, bool bRoad)
+	{
+		FBuildOption Option;
+		Option.ID = ID;
+		Option.DisplayName = Name;
+		Option.Size = Footprint;
+		Option.bIsPlot = bRoad;
+		Option.bDecoration = true;
+		DecorOptions.Add(Option);
+	};
+	Decor(TEXT("CobblestoneRoad"), NSLOCTEXT("Build", "CobblestoneRoad", "Cobblestone Road"), FIntPoint(1, 3), true);
+	Decor(TEXT("GravelPath"), NSLOCTEXT("Build", "GravelPath", "Gravel Path"), FIntPoint(1, 3), true);
+	Decor(TEXT("DecorLantern"), NSLOCTEXT("Build", "Lantern", "Lantern"), FIntPoint(1, 1), false);
+	Decor(TEXT("DecorBench"), NSLOCTEXT("Build", "Bench", "Bench"), FIntPoint(1, 1), false);
+	Decor(TEXT("DecorHedge"), NSLOCTEXT("Build", "Hedge", "Hedge"), FIntPoint(1, 1), false);
+	Decor(TEXT("DecorTree"), NSLOCTEXT("Build", "Tree", "Tree"), FIntPoint(1, 1), false);
+	Decor(TEXT("DecorRock"), NSLOCTEXT("Build", "Rock", "Boulder"), FIntPoint(1, 1), false);
+	Decor(TEXT("DecorWell"), NSLOCTEXT("Build", "Well", "Well"), FIntPoint(1, 1), false);
+	Decor(TEXT("DecorFountain"), NSLOCTEXT("Build", "Fountain", "Fountain"), FIntPoint(2, 2), false);
+	Decor(TEXT("DecorChickenCoop"), NSLOCTEXT("Build", "ChickenCoop", "Chicken Coop"), FIntPoint(2, 2), false);
+	Decor(TEXT("DecorWaterTower"), NSLOCTEXT("Build", "WaterTower", "Water Tower"), FIntPoint(2, 2), false);
+	Decor(TEXT("DecorSilo"), NSLOCTEXT("Build", "Silo", "Silo"), FIntPoint(2, 2), false);
+	Decor(TEXT("DecorWindPump"), NSLOCTEXT("Build", "WindPump", "Wind Pump"), FIntPoint(2, 2), false);
+	Decor(TEXT("DecorShed"), NSLOCTEXT("Build", "Shed", "Shed"), FIntPoint(3, 3), false);
+
 	FBuildOption Move;
 	Move.ID = TEXT("Move");
 	Move.DisplayName = NSLOCTEXT("Build", "MoveTool", "Move");
@@ -180,6 +206,7 @@ TArray<FBuildOption> UBuildModeComponent::GetAvailableOptions() const
 			Result.Add(Option);
 		}
 	}
+	Result.Append(DecorOptions);
 	Result.Append(ToolOptions);
 	return Result;
 }
@@ -195,7 +222,8 @@ FBuildOption UBuildModeComponent::FindOption(FName OptionID) const
 	FString Name = OptionID.ToString();
 	Name.RemoveFromEnd(TEXT("Blueprint"));
 	Bare.DisplayName = FText::FromString(FName::NameToDisplayString(Name, false));
-	Bare.bIsPlot = OptionID == TEXT("Farmland") || OptionID == TEXT("AnimalPen");
+	auto Listed = [OptionID](const FBuildOption& Option) { return Option.ID == OptionID && Option.bIsPlot; };
+	Bare.bIsPlot = PlotOptions.ContainsByPredicate(Listed) || DecorOptions.ContainsByPredicate(Listed);
 	return Bare;
 }
 

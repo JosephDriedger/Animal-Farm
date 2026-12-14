@@ -284,6 +284,81 @@ namespace FarmShowcase
 		RunSteps(World, Steps);
 	}
 
+	// A small farmyard: the buildings in their models along a cobbled road, with gravel paths to
+	// their doors and decorations on the near side.
+	void FarmyardScene(UWorld* World, bool bQuit)
+	{
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World]() { StandAt(World, -1700.0f, 1900.0f, -6.0f); } });
+		Steps.Add({ 1.0f, [World]()
+		{
+			AGridPlacement* Placement = nullptr;
+			for (TActorIterator<AGridPlacement> It(World); It; ++It) Placement = *It;
+			APlayerCharacter* Player = FindPlayer(World);
+			if (!Placement || !Player)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: no grid placement in this level"));
+				return;
+			}
+			const FIntPoint Here = Placement->WorldToCell(Player->GetActorLocation());
+			for (int32 X = -8; X <= 9; ++X)
+			{
+				for (int32 Y = -10; Y <= 10; ++Y) Placement->ClearTile(Here + FIntPoint(X, Y), nullptr);
+			}
+			auto Put = [&](const TCHAR* ID, int32 X, int32 Y, int32 SizeX, int32 SizeY, bool bPlot = false)
+			{
+				FBuildOption Option;
+				Option.ID = ID;
+				Option.bIsPlot = bPlot;
+				FText Why;
+				Placement->CanPlace(Option, Here + FIntPoint(X, Y), FIntPoint(SizeX, SizeY), Why);
+				if (!Placement->Place(Option, Here + FIntPoint(X, Y), FIntPoint(SizeX, SizeY)))
+				{
+					UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: couldn't place %s at %d,%d: %s"), ID, X, Y, *Why.ToString());
+				}
+			};
+			Put(TEXT("CobblestoneRoad"), 0, -9, 1, 12, true);
+			Put(TEXT("CobblestoneRoad"), 0, 3, 1, 7, true);
+			Put(TEXT("GravelPath"), 1, -8, 1, 2, true);
+			Put(TEXT("GravelPath"), 1, 7, 1, 2, true);
+			Put(TEXT("BarnBlueprint"), 2, -9, 4, 3);
+			Put(TEXT("WarehouseBlueprint"), 2, 6, 5, 4);
+			Put(TEXT("DecorSilo"), 2, 0, 2, 2);
+			Put(TEXT("MillBlueprint"), 2, 2, 2, 2);
+			Put(TEXT("DecorShed"), -7, -4, 3, 3);
+			Put(TEXT("DecorWindPump"), 5, 2, 2, 2);
+			Put(TEXT("DecorWaterTower"), 7, -1, 2, 2);
+			Put(TEXT("ShippingCartBlueprint"), -2, -8, 2, 1);
+			Put(TEXT("DecorChickenCoop"), -4, -5, 2, 2);
+			Put(TEXT("DecorFountain"), -3, -1, 2, 2);
+			Put(TEXT("DecorLantern"), -1, -3, 1, 1);
+			Put(TEXT("DecorLantern"), -1, 2, 1, 1);
+			Put(TEXT("DecorBench"), -1, -5, 1, 1);
+			Put(TEXT("DecorRock"), -5, -8, 1, 1);
+			Put(TEXT("DecorTree"), -3, 4, 1, 1);
+			Put(TEXT("DecorTree"), -5, 6, 1, 1);
+			Put(TEXT("DecorWell"), -2, 6, 1, 1);
+			Put(TEXT("DecorHedge"), -1, 7, 1, 1);
+			Put(TEXT("DecorHedge"), -1, 8, 1, 1);
+			Player->SetActorLocation(Placement->CellToWorld(Here + FIntPoint(0, -1)) + FVector(0.0f, 0.0f, 120.0f));
+			// Higher than players can zoom out, so the whole yard is in one shot.
+			Player->MaxZoom = 3400.0f;
+			Player->ZoomCamera(-20.0f);
+		} });
+		Steps.Add({ 24.0f, []() { Shot(TEXT("Farmyard")); } });
+		Steps.Add({ 0.5f, [World]()
+		{
+			APlayerCharacter* Player = FindPlayer(World);
+			if (!Player) return;
+			Player->SetActorLocation(Player->GetActorLocation() + FVector(-500.0f, 800.0f, 0.0f));
+			Player->MaxZoom = 1800.0f;
+			Player->ZoomCamera(10.0f);
+		} });
+		Steps.Add({ 2.0f, []() { Shot(TEXT("FarmyardClose")); } });
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
 	void Orders(UWorld* World, bool bQuit)
 	{
 		AOrderBoard* Board = nullptr;
@@ -350,6 +425,7 @@ namespace FarmShowcase
 			else if (Scene.Equals(TEXT("Inventory"), ESearchCase::IgnoreCase)) Inventory(World, bQuit);
 			else if (Scene.Equals(TEXT("Seasons"), ESearchCase::IgnoreCase)) Seasons(World, bQuit);
 			else if (Scene.Equals(TEXT("Greenhouse"), ESearchCase::IgnoreCase)) GreenhouseScene(World, bQuit);
+			else if (Scene.Equals(TEXT("Farmyard"), ESearchCase::IgnoreCase)) FarmyardScene(World, bQuit);
 			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
 		}));
 }

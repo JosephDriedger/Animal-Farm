@@ -55,6 +55,20 @@ AMill::AMill()
 	}
 }
 
+void AMill::UseBlades(UStaticMeshComponent* Blades, const FVector& Hub, const FVector& Axis)
+{
+	if (!Blades || !SailHub) return;
+	for (UStaticMeshComponent* Sail : Sails)
+	{
+		if (Sail) Sail->SetVisibility(false);
+	}
+	// The hub turns about its own X, so point X along the blades' axle.
+	const FTransform Was = Blades->GetRelativeTransform();
+	SailHub->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromX(Axis).ToQuat(), Hub));
+	Blades->AttachToComponent(SailHub, FAttachmentTransformRules::KeepRelativeTransform);
+	Blades->SetRelativeTransform(Was * SailHub->GetRelativeTransform().Inverse());
+}
+
 void AMill::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

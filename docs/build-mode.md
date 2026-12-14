@@ -2,7 +2,7 @@
 
 Press **B** to open the build panel on the right of the screen. The player can still walk around while it's open, so they can move the preview into place.
 
-1. **Choose** a plot or building. Farmland and animal pens are always available. Each building blueprint item in the player's inventory (bought at the shop) unlocks that building.
+1. **Choose** a plot or building. Farmland and animal pens are always available, and so are roads and decorations (listed under **Roads & Decorations**; see [farm-buildings.md](farm-buildings.md)). Each building blueprint item in the player's inventory (bought at the shop) unlocks that building. The list scrolls when it outgrows the panel.
 2. **Size** plots with Width +/− and Length +/− (1×1 up to 12×12 tiles). Buildings use a fixed footprint.
 3. **Confirm** (button or Enter) places it once the spot is valid; you can then pick the next thing to build. **Cancel** (button or Esc) goes back to the list. B, or Esc from the list, closes build mode.
 
@@ -66,6 +66,9 @@ Each row has a flat price plus a price per tile and per edge tile, rounded up, s
 | Sprinkler | 2 | 4 | 2 wood, 4 stone |
 | Farmhand workstation | 10 | 4 | 10 wood, 4 stone |
 | Greenhouse | 40 | 30 | 40 wood, 30 stone (4 × 3) |
+| Cobblestone road | – | 1 per tile | 9 stone |
+| Gravel path | – | ½ per tile | 5 stone |
+| Decorations | see [farm-buildings.md](farm-buildings.md#decorations) | | |
 
 - The build panel lists each building's price and shows the price of what's being placed, which changes as a plot is resized.
 - The preview turns red with "Needs N more: clear land or buy them at the shop" when the inventory is short, and confirming does nothing.

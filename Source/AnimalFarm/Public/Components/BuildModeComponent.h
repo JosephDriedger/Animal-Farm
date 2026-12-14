@@ -44,6 +44,10 @@ struct ANIMALFARM_API FBuildOption
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
 	bool bIsPlot = false;
 
+	// Roads and decorations: always on offer, listed under their own heading.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
+	bool bDecoration = false;
+
 	// Footprint in tiles. For plots this is the starting size.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
 	FIntPoint Size = FIntPoint(1, 1);
@@ -155,6 +159,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
 	TArray<FBuildOption> PlotOptions;
+
+	// Roads (resizable, like plots) and decorations (fixed size), listed after the buildings.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
+	TArray<FBuildOption> DecorOptions;
 
 	// Move and Remove, listed after the plots and buildings.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")

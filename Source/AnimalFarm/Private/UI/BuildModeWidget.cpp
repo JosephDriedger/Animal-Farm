@@ -7,6 +7,7 @@
 #include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -166,28 +167,40 @@ void UBuildModeWidget::Refresh()
 
 	if (!bPlacing)
 	{
-		Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Options", "Available")))->SetPadding(FMargin(2.0f, 0.0f, 0.0f, 4.0f));
+		// The list scrolls once roads, decorations and blueprints outgrow the panel.
+		UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
+		FarmUI::StyleScrollBox(Scroll);
+		UVerticalBox* List = WidgetTree->ConstructWidget<UVerticalBox>();
+		Scroll->AddChild(List);
+		Body->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		List->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Options", "Available")))->SetPadding(FMargin(2.0f, 0.0f, 0.0f, 4.0f));
 		bool bToolsLabelled = false;
+		bool bDecorLabelled = false;
 		for (const FBuildOption& Option : BuildMode->GetAvailableOptions())
 		{
 			if (Option.Tool != EBuildTool::Build)
 			{
 				if (!bToolsLabelled)
 				{
-					Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Tools", "Change What's Built")))->SetPadding(FMargin(2.0f, 10.0f, 0.0f, 4.0f));
+					List->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Tools", "Change What's Built")))->SetPadding(FMargin(2.0f, 10.0f, 0.0f, 4.0f));
 					bToolsLabelled = true;
 				}
-				AddButton(Body, EBuildAction::Select, Option.DisplayName, true, Option.ID);
+				AddButton(List, EBuildAction::Select, Option.DisplayName, true, Option.ID);
 				continue;
+			}
+			if (Option.bDecoration && !bDecorLabelled)
+			{
+				List->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Decor", "Roads & Decorations")))->SetPadding(FMargin(2.0f, 10.0f, 0.0f, 4.0f));
+				bDecorLabelled = true;
 			}
 			// Buildings show their size and price; a plot's price depends on the size picked next.
 			const FBuildCost Cost = BuildMode->GetCost(Option, Option.Size);
 			const FText Detail = Option.bIsPlot ? NSLOCTEXT("Build", "PlotOption", "Resizable")
 				: Cost.IsFree() ? FText::Format(NSLOCTEXT("Build", "BuildingOption", "{0} × {1}"), FText::AsNumber(Option.Size.X), FText::AsNumber(Option.Size.Y))
 				: FText::Format(NSLOCTEXT("Build", "BuildingOptionCost", "{0} × {1} · {2}"), FText::AsNumber(Option.Size.X), FText::AsNumber(Option.Size.Y), UBuildModeComponent::DescribeCost(Cost));
-			AddButton(Body, EBuildAction::Select, Option.DisplayName, true, Option.ID, Detail);
+			AddButton(List, EBuildAction::Select, Option.DisplayName, true, Option.ID, Detail);
 		}
-		Body->AddChildToVerticalBox(WidgetTree->ConstructWidget<USizeBox>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		Body->AddChildToVerticalBox(WidgetTree->ConstructWidget<USizeBox>())->SetPadding(FMargin(0.0f, 4.0f));
 		AddButton(Body, EBuildAction::Close, NSLOCTEXT("Build", "Close", "Close Build Mode"));
 		Body->AddChildToVerticalBox(FarmUI::MakeHintBar(WidgetTree, {
 			{ NSLOCTEXT("Build", "CloseKey", "B / Esc"), NSLOCTEXT("Build", "CloseAction", "Close") } }))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));

@@ -47,17 +47,19 @@ bool FBuildModeFlowTest::RunTest(const FString& Parameters)
 	Build->Inventory = Inventory;
 	Build->CostTable = nullptr; // Prices are covered by AnimalFarm.Build.Costs.
 
-	// Plots and the Move and Remove tools are always there.
-	TestEqual(TEXT("Only plots and tools without blueprints"), Build->GetAvailableOptions().Num(), 4);
+	// Plots, roads and decorations, and the Move and Remove tools are always there.
+	const int32 Always = 4 + Build->DecorOptions.Num();
+	TestEqual(TEXT("Only plots, decorations and tools without blueprints"), Build->GetAvailableOptions().Num(), Always);
 	Inventory->AddItem(MakeItem(TEXT("BarnBlueprint"), EItemType::BuildingBlueprint));
 	Inventory->AddItem(MakeItem(TEXT("Hoe"), EItemType::Tool));
 	const TArray<FBuildOption> Options = Build->GetAvailableOptions();
-	TestEqual(TEXT("Owned blueprint unlocks a building"), Options.Num(), 5);
-	if (Options.Num() == 5)
+	TestEqual(TEXT("Owned blueprint unlocks a building"), Options.Num(), Always + 1);
+	if (Options.Num() == Always + 1)
 	{
 		TestEqual(TEXT("Building uses its footprint"), Options[2].Size, FIntPoint(4, 3));
 		TestFalse(TEXT("Building isn't a plot"), Options[2].bIsPlot);
-		TestEqual(TEXT("Tools come last"), Options[4].Tool, EBuildTool::Remove);
+		TestTrue(TEXT("Decorations follow the buildings"), Options[3].bDecoration);
+		TestEqual(TEXT("Tools come last"), Options.Last().Tool, EBuildTool::Remove);
 	}
 
 	TestFalse(TEXT("Can't select while inactive"), Build->SelectOption(TEXT("Farmland")));

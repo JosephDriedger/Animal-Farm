@@ -2,11 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Buildings/FarmBuildingModel.h"
 #include "Placement/FarmPlacement.h"
 #include "GridPlacement.generated.h"
 
 class ATileGrid;
 class UStaticMesh;
+class UMaterialInterface;
 
 // Build-mode placement on the real tile grid (#24, #26-#29). Plots and buildings go only on
 // cleared tiles that hold nothing else. Placing turns the tiles into a plot on the grid
@@ -31,6 +33,14 @@ public:
 	// Mesh shown for a placed storage barn, stretched to its footprint.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Placement")
 	TObjectPtr<UStaticMesh> BarnMesh;
+
+	// The finished model each building or decoration ID is dressed in when it spawns.
+	UPROPERTY()
+	TMap<FName, FFarmBuildingModel> Models;
+
+	// The paving each road ID is laid with.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Placement")
+	TMap<FName, TObjectPtr<UMaterialInterface>> RoadSurfaces;
 
 	virtual float GetCellSize() const override;
 	virtual FIntPoint WorldToCell(const FVector& Location) const override;

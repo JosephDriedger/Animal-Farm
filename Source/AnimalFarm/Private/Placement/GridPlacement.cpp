@@ -4,7 +4,10 @@
 #include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Components/StorageComponent.h"
+#include "Buildings/FarmBuildingModel.h"
+#include "Buildings/FarmDecoration.h"
 #include "Buildings/FarmGreenhouse.h"
+#include "Buildings/FarmRoad.h"
 #include "Buildings/FarmSprinkler.h"
 #include "Buildings/FeedTrough.h"
 #include "Buildings/CheesePress.h"
@@ -16,6 +19,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Interactable/ShopStall.h"
@@ -41,6 +45,45 @@ namespace GridPlacement
 	const FName Sprinkler(TEXT("SprinklerBlueprint"));
 	const FName FeedTrough(TEXT("FeedTroughBlueprint"));
 	const FName Greenhouse(TEXT("GreenhouseBlueprint"));
+	const FName CobblestoneRoad(TEXT("CobblestoneRoad"));
+	const FName GravelPath(TEXT("GravelPath"));
+
+	// The finished models (Quaternius farm buildings and Kenney's fantasy town props, both
+	// CC0) and which build option each dresses. Yaw 90 turns a model's front to the camera.
+	struct FModelSpec
+	{
+		const TCHAR* ID;
+		TArray<const TCHAR*> Parts;
+		float Yaw;
+		float MaxScale;
+		TSubclassOf<AActor> Class;
+	};
+
+	const TCHAR* const Farm = TEXT("/Game/_Main/Environment/Buildings/Farm/");
+	const TCHAR* const Decor = TEXT("/Game/_Main/Environment/Decor/");
+
+	TArray<FModelSpec> ModelSpecs()
+	{
+		const TSubclassOf<AActor> Decoration = AFarmDecoration::StaticClass();
+		return {
+			{ TEXT("BarnBlueprint"), { TEXT("F:Barn"), TEXT("F:Barn_Door"), TEXT("F:Barn_Door2"), TEXT("F:Barn_Window"), TEXT("F:Barn_Window2") }, 90.0f, 100.0f, nullptr },
+			{ TEXT("WarehouseBlueprint"), { TEXT("F:BigBarn"), TEXT("F:BigBarn_Door"), TEXT("F:BigBarn_Door2"), TEXT("F:BigBarn_Window"), TEXT("F:BigBarn_Window2") }, 90.0f, 100.0f, nullptr },
+			{ TEXT("MillBlueprint"), { TEXT("F:Windmill"), TEXT("F:Windmill_Blades") }, 90.0f, 100.0f, nullptr },
+			{ TEXT("ShippingCartBlueprint"), { TEXT("D:cart"), TEXT("D:cart-wheel-left"), TEXT("D:cart-wheel-right") }, 90.0f, 1.4f, nullptr },
+			{ TEXT("DecorLantern"), { TEXT("D:lantern") }, 0.0f, 1.0f, Decoration },
+			{ TEXT("DecorBench"), { TEXT("D:stall-bench") }, 0.0f, 1.3f, Decoration },
+			{ TEXT("DecorHedge"), { TEXT("D:hedge-large") }, 0.0f, 1.0f, Decoration },
+			{ TEXT("DecorTree"), { TEXT("D:tree-high-round") }, 0.0f, 1.2f, Decoration },
+			{ TEXT("DecorRock"), { TEXT("D:rock-large") }, 0.0f, 1.0f, Decoration },
+			{ TEXT("DecorFountain"), { TEXT("D:fountain-round"), TEXT("D:fountain-center"), TEXT("D:fountain-water") }, 0.0f, 1.0f, Decoration },
+			{ TEXT("DecorWell"), { TEXT("F:Well") }, 90.0f, 100.0f, Decoration },
+			{ TEXT("DecorChickenCoop"), { TEXT("F:ChickenCoop") }, 90.0f, 100.0f, Decoration },
+			{ TEXT("DecorWaterTower"), { TEXT("F:WaterTower") }, 90.0f, 100.0f, Decoration },
+			{ TEXT("DecorSilo"), { TEXT("F:Silo") }, 90.0f, 100.0f, Decoration },
+			{ TEXT("DecorWindPump"), { TEXT("F:TowerWindmill"), TEXT("F:TowerWindmill_Blades") }, 90.0f, 100.0f, Decoration },
+			{ TEXT("DecorShed"), { TEXT("F:Small_Barn"), TEXT("F:Small_Barn_Door"), TEXT("F:SmallBarn_Window"), TEXT("F:SmallBarn_Window2") }, 90.0f, 100.0f, Decoration },
+		};
+	}
 
 	EPlotType PlotTypeFor(FName ID)
 	{
@@ -74,6 +117,31 @@ AGridPlacement::AGridPlacement()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Crate(TEXT("/Game/_Main/Environment/FarmProps/Crate.Crate"));
 	if (Crate.Succeeded()) BarnMesh = Crate.Object;
+
+	for (const GridPlacement::FModelSpec& Spec : GridPlacement::ModelSpecs())
+	{
+		FFarmBuildingModel Model;
+		Model.Yaw = Spec.Yaw;
+		Model.MaxScale = Spec.MaxScale;
+		for (const TCHAR* Part : Spec.Parts)
+		{
+			// "F:" parts are farm buildings, "D:" ones decor props.
+			const FString Name(Part + 2);
+			const FString Path = FString(Part[0] == TEXT('F') ? GridPlacement::Farm : GridPlacement::Decor) + Name + TEXT(".") + Name;
+			ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(*Path);
+			if (Mesh.Succeeded()) Model.Parts.Add(Mesh.Object);
+		}
+		if (!Model.IsValid()) continue;
+		Models.Add(Spec.ID, Model);
+		if (Spec.Class) PlacedClasses.Add(Spec.ID, Spec.Class);
+	}
+
+	PlacedClasses.Add(GridPlacement::CobblestoneRoad, AFarmRoad::StaticClass());
+	PlacedClasses.Add(GridPlacement::GravelPath, AFarmRoad::StaticClass());
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Cobbles(TEXT("/Game/_Main/Environment/Roads/M_RoadCobblestone.M_RoadCobblestone"));
+	if (Cobbles.Succeeded()) RoadSurfaces.Add(GridPlacement::CobblestoneRoad, Cobbles.Object);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Gravel(TEXT("/Game/_Main/Environment/Roads/M_RoadGravel.M_RoadGravel"));
+	if (Gravel.Succeeded()) RoadSurfaces.Add(GridPlacement::GravelPath, Gravel.Object);
 }
 
 void AGridPlacement::BeginPlay()
@@ -220,6 +288,8 @@ AActor* AGridPlacement::Place(const FBuildOption& Option, FIntPoint Origin, FInt
 	if (!Plot) return nullptr;
 	// The grid saves this with the plot, so a loaded greenhouse keeps its crops under glass.
 	if (Option.ID == GridPlacement::Greenhouse) Found->SetUnderGlass(Origin, true);
+	// Roads and modelled buildings stand on plain earth; the model shows where the building is.
+	if (Models.Contains(Option.ID) || RoadSurfaces.Contains(Option.ID)) Found->SetNoFoundation(Origin, true);
 
 	// Farmland is only tiles; everything else gets an actor on top.
 	AActor* Placed = SpawnBuilding(Option.ID, Origin, Size);
@@ -279,10 +349,14 @@ AActor* AGridPlacement::SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size
 	{
 		Warehouse->LayOut(FVector2D(Size.X, Size.Y) * Cell, Cell);
 	}
+	else if (AFarmRoad* Road = Cast<AFarmRoad>(Placed))
+	{
+		Road->LayOut(Size, Cell, RoadSurfaces.FindRef(ID));
+	}
 	else if (AStorageContainer* Barn = Cast<AStorageContainer>(Placed))
 	{
-		// Stretch the crate model over most of the footprint, standing on the tiles.
-		if (BarnMesh && Barn->Mesh)
+		// Without its model, stretch the crate over most of the footprint, standing on the tiles.
+		if (BarnMesh && Barn->Mesh && !Models.Contains(ID))
 		{
 			Barn->Mesh->SetStaticMesh(BarnMesh);
 			const FVector MeshSize = BarnMesh->GetBounds().BoxExtent * 2.0f;
@@ -291,6 +365,20 @@ AActor* AGridPlacement::SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size
 			Barn->SetActorScale3D(Scale);
 			const float Bottom = (BarnMesh->GetBounds().Origin.Z - BarnMesh->GetBounds().BoxExtent.Z) * Scale.Z;
 			Barn->SetActorLocation(Centre - FVector(0.0f, 0.0f, Bottom));
+		}
+	}
+
+	// The finished model goes over whatever the building made of placeholder props.
+	if (const FFarmBuildingModel* Model = Models.Find(ID))
+	{
+		const TArray<UStaticMeshComponent*> Parts = FarmBuildingModels::Dress(Placed, *Model, FVector2D(Size.X, Size.Y) * Cell);
+		// The windmill's blades take over from the mill's plank sails, turning while it grinds.
+		AMill* Mill = Cast<AMill>(Placed);
+		if (Mill && Parts.Num() > 1 && Model->Parts[1])
+		{
+			const FTransform Fit = Parts[1]->GetRelativeTransform();
+			const FVector Hub = Fit.TransformPosition(Model->Parts[1]->GetBoundingBox().GetCenter());
+			Mill->UseBlades(Parts[1], Hub, Fit.TransformVectorNoScale(FVector::YAxisVector));
 		}
 	}
 

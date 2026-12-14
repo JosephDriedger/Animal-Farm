@@ -11,3 +11,17 @@ FeedTroughBlueprint,6,2,0,0,0,0
 SprinklerBlueprint,2,4,0,0,0,0
 FarmhandWorkstationBlueprint,10,4,0,0,0,0
 GreenhouseBlueprint,40,30,0,0,0,0
+CobblestoneRoad,0,0,0,1,0,0
+GravelPath,0,0,0,0.5,0,0
+DecorLantern,2,1,0,0,0,0
+DecorBench,4,0,0,0,0,0
+DecorHedge,3,0,0,0,0,0
+DecorTree,5,0,0,0,0,0
+DecorRock,0,6,0,0,0,0
+DecorWell,4,10,0,0,0,0
+DecorFountain,0,20,0,0,0,0
+DecorChickenCoop,15,0,0,0,0,0
+DecorWaterTower,20,5,0,0,0,0
+DecorSilo,10,20,0,0,0,0
+DecorWindPump,25,0,0,0,0,0
+DecorShed,30,5,0,0,0,0

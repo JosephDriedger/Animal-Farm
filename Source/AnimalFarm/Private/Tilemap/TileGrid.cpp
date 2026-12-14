@@ -69,7 +69,7 @@ void ATileGrid::RefreshPlotBorders()
 
 	for (const TSharedPtr<FPlotData>& Plot : Plots)
 	{
-		if (!Plot.IsValid() || Plot->Type == Pasture) continue;
+		if (!Plot.IsValid() || Plot->Type == Pasture || Plot->bNoFoundation) continue;
 		UInstancedStaticMeshComponent* Mesh = FindOrMakeBorderMesh(Plot->Type);
 		if (!Mesh) continue;
 
@@ -246,7 +246,7 @@ void ATileGrid::LoadTileGrid(FTileGridSaveData TileGridSaveData)
 	{
 		Plots.Add(MakeShared<FPlotData>(Plot));
 		// The ground under a greenhouse was drawn before its plot came back.
-		if (Plot.BuildingType == Greenhouse) RefreshPlotTiles(Plot);
+		if (Plot.BuildingType == Greenhouse || Plot.bNoFoundation) RefreshPlotTiles(Plot);
 	}
 
 	for (const FIntPoint& Cell : TileGridSaveData.RemovedTiles)
@@ -793,13 +793,16 @@ void ATileGrid::RefreshTileVisual(const FIntPoint Position)
 		TileMeshes.Add(Position, Comp);
 	}
 
-	Comp->SetStaticMesh(GetMeshForType((*Tile)->Type));
+	// Roads, decorations and modelled buildings stand on plain earth, not a foundation pad.
+	const FPlotData* Over = (*Tile)->Type == FoundationTile ? GetPlot(Position) : nullptr;
+	const ETileType Shown = Over && Over->bNoFoundation ? PlaceholderTile : (*Tile)->Type.GetValue();
+	Comp->SetStaticMesh(GetMeshForType(Shown));
 	if (TileMeshes.FindRef(Position))
 	{
-		Comp->SetStaticMesh(GetMeshForType((*Tile)->Type));
+		Comp->SetStaticMesh(GetMeshForType(Shown));
 
 		// Only override if one was assigned; otherwise the mesh's own material is kept
-		if (UMaterialInterface* Mat = GetMaterialForType((*Tile)->Type))
+		if (UMaterialInterface* Mat = GetMaterialForType(Shown))
 		{
 			// Under glass: no snow settles and no rain soaks in.
 			if (IsUnderGlass(Position))
@@ -892,4 +895,14 @@ float ATileGrid::GetSurfaceHeight(const FIntPoint Position) const
 		if (*TileComp && (*TileComp)->GetStaticMesh()) return (*TileComp)->Bounds.GetBox().Max.Z;
 	}
 	return GetActorLocation().Z;
+}
+
+bool ATileGrid::SetNoFoundation(const FIntPoint Position, const bool bNoFoundation)
+{
+	FPlotData* Plot = GetPlot(Position);
+	if (!Plot) return false;
+	Plot->bNoFoundation = bNoFoundation;
+	RefreshPlotTiles(*Plot);
+	RefreshPlotBorders();
+	return true;
 }

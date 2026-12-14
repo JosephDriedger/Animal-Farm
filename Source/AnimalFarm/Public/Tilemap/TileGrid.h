@@ -61,6 +61,11 @@ struct FPlotData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TEnumAsByte<EBuildingType> BuildingType = NoBuilding;
+
+	// A road, a decoration or a building with its own model stands here: the ground stays
+	// plain earth, with no foundation pad or edging.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bNoFoundation = false;
 };
 
 USTRUCT(BlueprintType)
@@ -179,6 +184,11 @@ public:
 	// False when there is no farmland plot there. The greenhouse building calls it.
 	UFUNCTION(BlueprintCallable, Category="Growth")
 	bool SetUnderGlass(FIntPoint Position, bool bGlass);
+
+	// Shows plain earth instead of the foundation pad and edging under the plot at Position.
+	// False when there is no plot there. Placement calls it for roads, decorations and modelled buildings.
+	UFUNCTION(BlueprintCallable, Category="Plots")
+	bool SetNoFoundation(FIntPoint Position, bool bNoFoundation);
 
 	// How fast the crop at Position grows now, next to spring outdoors: the season's speed,
 	// its own WinterGrowth outdoors in winter, and at least spring's under glass.
