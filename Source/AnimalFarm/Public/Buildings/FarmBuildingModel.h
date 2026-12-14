@@ -17,6 +17,13 @@ struct ANIMALFARM_API FFarmBuildingModel
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> Parts;
 
+	// Where each part sits in the model's own space, before it is turned and scaled (zero, or
+	// missing, for parts modelled in place). Lets a loose prop sit on a table or beside it.
+	UPROPERTY()
+	TArray<FVector> Offsets;
+
+	FVector OffsetOf(int32 Index) const { return Offsets.IsValidIndex(Index) ? Offsets[Index] : FVector::ZeroVector; }
+
 	// Turn about Z, so the model's front faces the camera.
 	UPROPERTY()
 	float Yaw = 0.0f;

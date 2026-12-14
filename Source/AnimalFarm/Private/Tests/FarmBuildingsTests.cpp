@@ -114,6 +114,59 @@ bool FFarmBuildingModelsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmWorkshopModelsTest, "AnimalFarm.FarmBuildings.Workshops",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmWorkshopModelsTest::RunTest(const FString& Parameters)
+{
+	using namespace FarmBuildingsTests;
+	FWorldScope Scope;
+	ATileGrid* Grid = nullptr;
+	AGridPlacement* Placement = MakePlacement(Scope.World, Grid);
+	if (!TestNotNull(TEXT("The grid and placement spawn"), Placement)) return false;
+
+	struct FCase { const TCHAR* ID; FIntPoint Cell; FIntPoint Size; int32 Parts; };
+	const FCase Cases[] = {
+		{ TEXT("CheesePressBlueprint"), FIntPoint(0, 0), FIntPoint(1, 1), 1 },
+		{ TEXT("LoomBlueprint"), FIntPoint(2, 0), FIntPoint(2, 1), 3 },
+		{ TEXT("FeedTroughBlueprint"), FIntPoint(5, 0), FIntPoint(2, 1), 3 },
+		{ TEXT("FarmhandWorkstationBlueprint"), FIntPoint(8, 0), FIntPoint(2, 1), 3 },
+	};
+	TMap<FName, TArray<UStaticMeshComponent*>> Made;
+	for (const FCase& Case : Cases)
+	{
+		FBuildOption Option;
+		Option.ID = Case.ID;
+		AActor* Placed = Placement->Place(Option, Case.Cell, Case.Size);
+		if (!TestNotNull(*FString::Printf(TEXT("%s is placed"), Case.ID), Placed)) continue;
+		const TArray<UStaticMeshComponent*> Parts = ModelParts(Placed);
+		TestEqual(*FString::Printf(TEXT("%s wears its model"), Case.ID), Parts.Num(), Case.Parts);
+		Made.Add(Case.ID, Parts);
+
+		FBox Bounds(ForceInit);
+		for (const UStaticMeshComponent* Part : Parts) Bounds += Part->Bounds.GetBox();
+		const FVector Low = Placement->CellToWorld(Case.Cell) - FVector(Placement->GetCellSize() * 0.5f);
+		const FVector High = Placement->CellToWorld(Case.Cell + Case.Size - FIntPoint(1, 1)) + FVector(Placement->GetCellSize() * 0.5f);
+		TestTrue(*FString::Printf(TEXT("%s fits its footprint"), Case.ID), Bounds.IsValid && Bounds.Min.X >= Low.X - 1.0f && Bounds.Min.Y >= Low.Y - 1.0f
+			&& Bounds.Max.X <= High.X + 1.0f && Bounds.Max.Y <= High.Y + 1.0f);
+		TestTrue(*FString::Printf(TEXT("%s stands on the ground"), Case.ID), FMath::IsNearlyEqual(Bounds.Min.Z, Placed->GetActorLocation().Z, 2.0f));
+	}
+
+	// Loose props sit where their offsets put them: the loom's yarn on its table, the trough's
+	// crates side by side.
+	if (const TArray<UStaticMeshComponent*>* Loom = Made.Find(TEXT("LoomBlueprint")); Loom && Loom->Num() == 3)
+	{
+		TestTrue(TEXT("The loom's yarn lies on the table top"), (*Loom)[1]->Bounds.GetBox().Min.Z > (*Loom)[0]->Bounds.GetBox().GetCenter().Z);
+	}
+	if (const TArray<UStaticMeshComponent*>* Trough = Made.Find(TEXT("FeedTroughBlueprint")); Trough && Trough->Num() == 3)
+	{
+		const FBox First = (*Trough)[0]->Bounds.GetBox();
+		const FBox Last = (*Trough)[2]->Bounds.GetBox();
+		TestTrue(TEXT("The trough's crates stand in a row"), !First.Intersect(Last) && FMath::Abs(First.GetCenter().X - Last.GetCenter().X) > 100.0f);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmRoadsTest, "AnimalFarm.FarmBuildings.Roads",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

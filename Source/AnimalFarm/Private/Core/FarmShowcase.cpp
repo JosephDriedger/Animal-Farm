@@ -340,6 +340,11 @@ namespace FarmShowcase
 			Put(TEXT("DecorWell"), -2, 6, 1, 1);
 			Put(TEXT("DecorHedge"), -1, 7, 1, 1);
 			Put(TEXT("DecorHedge"), -1, 8, 1, 1);
+			Put(TEXT("CheesePressBlueprint"), -5, 1, 1, 1);
+			Put(TEXT("SprinklerBlueprint"), -4, 1, 1, 1);
+			Put(TEXT("LoomBlueprint"), -6, 2, 2, 1);
+			Put(TEXT("FeedTroughBlueprint"), -6, -1, 2, 1);
+			Put(TEXT("FarmhandWorkstationBlueprint"), -4, 3, 2, 1);
 			Player->SetActorLocation(Placement->CellToWorld(Here + FIntPoint(0, -1)) + FVector(0.0f, 0.0f, 120.0f));
 			// Higher than players can zoom out, so the whole yard is in one shot.
 			Player->MaxZoom = 3400.0f;
@@ -355,6 +360,12 @@ namespace FarmShowcase
 			Player->ZoomCamera(10.0f);
 		} });
 		Steps.Add({ 2.0f, []() { Shot(TEXT("FarmyardClose")); } });
+		Steps.Add({ 0.5f, [World]()
+		{
+			// The workshop buildings, at the near left of the yard.
+			if (APlayerCharacter* Player = FindPlayer(World)) Player->SetActorLocation(Player->GetActorLocation() + FVector(-1100.0f, -200.0f, 0.0f));
+		} });
+		Steps.Add({ 2.0f, []() { Shot(TEXT("FarmyardWorkshops")); } });
 		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
 		RunSteps(World, Steps);
 	}

@@ -57,10 +57,13 @@ namespace GridPlacement
 		float Yaw;
 		float MaxScale;
 		TSubclassOf<AActor> Class;
+		// Where each part sits in model space, for loose props (see FFarmBuildingModel::Offsets).
+		TArray<FVector> Offsets;
 	};
 
 	const TCHAR* const Farm = TEXT("/Game/_Main/Environment/Buildings/Farm/");
 	const TCHAR* const Decor = TEXT("/Game/_Main/Environment/Decor/");
+	const TCHAR* const Workshop = TEXT("/Game/_Main/Environment/Buildings/Workshop/");
 
 	TArray<FModelSpec> ModelSpecs()
 	{
@@ -70,6 +73,13 @@ namespace GridPlacement
 			{ TEXT("WarehouseBlueprint"), { TEXT("F:BigBarn"), TEXT("F:BigBarn_Door"), TEXT("F:BigBarn_Door2"), TEXT("F:BigBarn_Window"), TEXT("F:BigBarn_Window2") }, 90.0f, 100.0f, nullptr },
 			{ TEXT("MillBlueprint"), { TEXT("F:Windmill"), TEXT("F:Windmill_Blades") }, 90.0f, 100.0f, nullptr },
 			{ TEXT("ShippingCartBlueprint"), { TEXT("D:cart"), TEXT("D:cart-wheel-left"), TEXT("D:cart-wheel-right") }, 90.0f, 1.4f, nullptr },
+			{ TEXT("CheesePressBlueprint"), { TEXT("W:Barrel_Holder") }, 90.0f, 1.3f, nullptr },
+			{ TEXT("LoomBlueprint"), { TEXT("W:Table_Large"), TEXT("W:Rope_1"), TEXT("W:Rope_2") }, 0.0f, 1.3f, nullptr,
+				{ FVector::ZeroVector, FVector(-70.0f, 0.0f, 84.0f), FVector(60.0f, 5.0f, 81.0f) } },
+			{ TEXT("FeedTroughBlueprint"), { TEXT("W:FarmCrate_Empty"), TEXT("W:FarmCrate_Empty"), TEXT("W:FarmCrate_Empty") }, 0.0f, 1.6f, nullptr,
+				{ FVector(-75.0f, 0.0f, 0.0f), FVector::ZeroVector, FVector(75.0f, 0.0f, 0.0f) } },
+			{ TEXT("FarmhandWorkstationBlueprint"), { TEXT("W:Workbench"), TEXT("W:Workbench_Drawers"), TEXT("W:Bucket_Wooden_1") }, 0.0f, 1.3f, nullptr,
+				{ FVector::ZeroVector, FVector::ZeroVector, FVector(135.0f, 10.0f, 0.0f) } },
 			{ TEXT("DecorLantern"), { TEXT("D:lantern") }, 0.0f, 1.0f, Decoration },
 			{ TEXT("DecorBench"), { TEXT("D:stall-bench") }, 0.0f, 1.3f, Decoration },
 			{ TEXT("DecorHedge"), { TEXT("D:hedge-large") }, 0.0f, 1.0f, Decoration },
@@ -123,11 +133,13 @@ AGridPlacement::AGridPlacement()
 		FFarmBuildingModel Model;
 		Model.Yaw = Spec.Yaw;
 		Model.MaxScale = Spec.MaxScale;
+		Model.Offsets = Spec.Offsets;
 		for (const TCHAR* Part : Spec.Parts)
 		{
-			// "F:" parts are farm buildings, "D:" ones decor props.
+			// "F:" parts are farm buildings, "D:" decor props, "W:" workshop props.
 			const FString Name(Part + 2);
-			const FString Path = FString(Part[0] == TEXT('F') ? GridPlacement::Farm : GridPlacement::Decor) + Name + TEXT(".") + Name;
+			const TCHAR* Dir = Part[0] == TEXT('F') ? GridPlacement::Farm : Part[0] == TEXT('W') ? GridPlacement::Workshop : GridPlacement::Decor;
+			const FString Path = FString(Dir) + Name + TEXT(".") + Name;
 			ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(*Path);
 			if (Mesh.Succeeded()) Model.Parts.Add(Mesh.Object);
 		}
