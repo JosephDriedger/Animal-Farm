@@ -2,13 +2,14 @@
 
 Every asset that ships with Animal Farm, where it came from, and whether its license lets us use it. Add a row whenever you import something from outside the project, **before** you commit it.
 
-Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`, plus every engine and plugin asset those reference (found with the asset registry).
+Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`, plus every engine and plugin asset those reference (found with the asset registry).
 
 ## Summary
 
 - **Free CC0 packs from Quaternius** (sheep and cow, farming animations) are listed below. The sheep arrived with #86.
 - **Two free Fab listings arrive with #86:** the Animated Farmer (Fab Standard License) for the shopkeeper, and Stylized farm objects (CC-BY, credited in the README) for the pen fences. Both were suggested by Quinn and added to Joseph's Fab library. The repo is private, as the Standard License requires.
 - **Free CC0 textures and models from Poly Haven** make up the ground and the wild plants (see [landscape.md](landscape.md)).
+- **Free CC0 building and decoration models** come from Quaternius (LowPoly Farm Buildings) and Kenney (Fantasy Town Kit), and the road textures from Poly Haven (see [farm-buildings.md](farm-buildings.md)).
 - All other content is ours, Epic engine content, or Mixamo. All of it passes.
 - The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
 
@@ -47,6 +48,10 @@ Last checked: 2026-11-27, against everything tracked under `Content/` and `Art/`
 | Ground textures `T_LeafyGrass`, `T_SparseGrass`, `T_FarmSoil`, `T_StonyDirtPath`, `T_GravelFloor` (each `_D`, `_N`, `_ARM`) | `Content/_Main/Environment/Terrain/Textures/`, licence note `Art/ThirdParty/PolyHaven/License.txt` | [Poly Haven](https://polyhaven.com/textures) | CC0 1.0 (`License.txt` written from polyhaven.com/license; raw downloads not kept) | Pass |
 | Wild plants and rocks: grass_medium_02, nettle_plant, dandelion_01, fern_02, shrub_02, shrub_04, stone_01, rock_moss_set_01, rock_moss_set_02, boulder_01, tree_stump_01, dead_tree_trunk, island_tree_02, tree_small_02, with their textures and materials | `Content/_Main/Environment/Nature/`, licence note `Art/ThirdParty/PolyHaven/License.txt` | [Poly Haven](https://polyhaven.com/models) | CC0 1.0 (`License.txt` written from polyhaven.com/license; raw downloads not kept) | Pass |
 | Font faces `Fredoka_Regular`, `Fredoka_SemiBold` (#89) | `Content/_Main/UI/Fonts/`, raw files `Art/ThirdParty/Fonts/Fredoka/` | [Fredoka on Google Fonts](https://github.com/google/fonts/tree/main/ofl/fredoka), fixed weights made from the variable font | SIL OFL 1.1 (`OFL.txt` kept; credited in the README) | Pass |
+| Farm buildings: `Barn`, `BigBarn`, `Windmill`, `Silo`, `Well`, `WaterTower`, `ChickenCoop`, `Small_Barn`, `TowerWindmill` with their doors, windows, blades and colour materials | `Content/_Main/Environment/Buildings/Farm/`, raw files `Art/ThirdParty/Quaternius/FarmBuildings/` | [LowPoly Farm Buildings by Quaternius](https://quaternius.itch.io/lowpoly-farm-buildings) | CC0 1.0 (`License.txt` written from the pack's pages; the download has none) | Pass |
+| Decoration props: `cart` (with its wheels), `lantern`, `fountain-round`, `fountain-center`, `fountain-water`, `stall-bench`, `hedge-large`, `rock-large`, `tree-high-round`, palette texture `colormap` | `Content/_Main/Environment/Decor/`, raw files `Art/ThirdParty/Kenney/FantasyTownKit/` | [Fantasy Town Kit by Kenney](https://kenney.nl/assets/fantasy-town-kit) | CC0 1.0 (`License.txt` kept) | Pass |
+| Road textures `cobblestone_floor_04`, `gravel_floor` (each `_diff`, `_nor_dx`, `_arm`, 2K) | `Content/_Main/Environment/Roads/`, licence note `Art/ThirdParty/PolyHaven/License.txt` | [Poly Haven](https://polyhaven.com/textures) | CC0 1.0 (raw downloads not kept) | Pass |
+| Materials `M_RoadCobblestone`, `M_RoadGravel`, `M_KenneyColormap`, `M_FountainWater` | `Content/_Main/Environment/Roads/`, `Content/_Main/Environment/Decor/` | Made for this project | Ours | Pass |
 | Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
 
 ## Removed
