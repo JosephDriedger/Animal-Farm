@@ -7,7 +7,7 @@ catalog = unreal.load_asset('/Game/_Main/Data/Items/DA_ItemCatalog')
 assert isinstance(catalog, unreal.ItemCatalog)
 rows = json.loads(unreal.DataTableFunctionLibrary.export_data_table_to_json_string(table))
 items = catalog.get_editor_property('items')
-assert len(items) == len(rows) == 28
+assert len(items) == len(rows) == 29
 validator = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem)
 
 

@@ -65,6 +65,7 @@ Each row has a flat price plus a price per tile and per edge tile, rounded up, s
 | Feed trough | 6 | 2 | 6 wood, 2 stone |
 | Sprinkler | 2 | 4 | 2 wood, 4 stone |
 | Farmhand workstation | 10 | 4 | 10 wood, 4 stone |
+| Greenhouse | 40 | 30 | 40 wood, 30 stone (4 × 3) |
 
 - The build panel lists each building's price and shows the price of what's being placed, which changes as a plot is resized.
 - The preview turns red with "Needs N more: clear land or buy them at the shop" when the inventory is short, and confirming does nothing.

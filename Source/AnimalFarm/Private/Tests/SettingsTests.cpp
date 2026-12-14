@@ -67,7 +67,7 @@ bool FFarmSettingsMenuTest::RunTest(const FString& Parameters)
 
 	Settings->SetFullscreenMode(EWindowMode::Windowed);
 	Menu->ChangeSetting(ESettingRow::WindowMode, -1);
-	TestEqual(TEXT("Window mode steps back"), Menu->GetValueText(ESettingRow::WindowMode).ToString(), FString(TEXT("Borderless window")));
+	TestEqual(TEXT("Window mode steps back"), Menu->GetValueText(ESettingRow::WindowMode).ToString(), FString(TEXT("Borderless Window")));
 
 	Menu->ChangeSetting(ESettingRow::ResetDefaults, 0);
 	TestEqual(TEXT("Reset restores volumes"), Settings->GetVolume(EFarmSoundChannel::Ambient), 0.8f);

@@ -20,12 +20,12 @@ UBuildModeComponent::UBuildModeComponent()
 
 	FBuildOption Farmland;
 	Farmland.ID = TEXT("Farmland");
-	Farmland.DisplayName = NSLOCTEXT("Build", "Farmland", "Farmland plot");
+	Farmland.DisplayName = NSLOCTEXT("Build", "Farmland", "Farmland Plot");
 	Farmland.bIsPlot = true;
 	Farmland.Size = FIntPoint(3, 3);
 	FBuildOption Pen;
 	Pen.ID = TEXT("AnimalPen");
-	Pen.DisplayName = NSLOCTEXT("Build", "AnimalPen", "Animal pen");
+	Pen.DisplayName = NSLOCTEXT("Build", "AnimalPen", "Animal Pen");
 	Pen.bIsPlot = true;
 	Pen.Size = FIntPoint(4, 4);
 	PlotOptions = { Farmland, Pen };
@@ -50,6 +50,7 @@ UBuildModeComponent::UBuildModeComponent()
 	BuildingFootprints.Add(TEXT("FeedTroughBlueprint"), FIntPoint(2, 1));
 	BuildingFootprints.Add(TEXT("SprinklerBlueprint"), FIntPoint(1, 1));
 	BuildingFootprints.Add(TEXT("FarmhandWorkstationBlueprint"), FIntPoint(2, 1));
+	BuildingFootprints.Add(TEXT("GreenhouseBlueprint"), FIntPoint(4, 3));
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> DefaultCosts(TEXT("/Game/_Main/Data/DT_BuildCosts.DT_BuildCosts"));
 	if (DefaultCosts.Succeeded()) CostTable = DefaultCosts.Object;

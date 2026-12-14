@@ -245,6 +245,8 @@ void ATileGrid::LoadTileGrid(FTileGridSaveData TileGridSaveData)
 	for (const FPlotData& Plot : TileGridSaveData.Plots)
 	{
 		Plots.Add(MakeShared<FPlotData>(Plot));
+		// The ground under a greenhouse was drawn before its plot came back.
+		if (Plot.BuildingType == Greenhouse) RefreshPlotTiles(Plot);
 	}
 
 	for (const FIntPoint& Cell : TileGridSaveData.RemovedTiles)
@@ -404,7 +406,9 @@ void ATileGrid::RemovePlot(const FIntPoint Position)
 	{
 		if (PlotContains(*Plots[i], Position))
 		{
-			const FPlotData& Plot = *Plots[i];
+			// Off the list first, so the tiles redraw as open ground (no longer under glass).
+			const FPlotData Plot = *Plots[i];
+			Plots.RemoveAt(i);
 			for (int32 X = Plot.Min.X; X <= Plot.Max.X; X++)
 			{
 				for (int32 Y = Plot.Min.Y; Y <= Plot.Max.Y; Y++)
@@ -418,7 +422,6 @@ void ATileGrid::RemovePlot(const FIntPoint Position)
 				}
 			}
 
-			Plots.RemoveAt(i);
 			RefreshPlotBorders();
 			return;
 		}
@@ -635,10 +638,47 @@ void ATileGrid::UpdateTiles(const float DeltaTime)
 	{
 		if (Pair.Value.IsValid() && Pair.Value->PlantType != NoPlant)
 		{
-			if (bRain) WaterAt(Pair.Key);
+			// The greenhouse roof keeps the rain off: its crops need watering all year.
+			if (bRain && !IsUnderGlass(Pair.Key)) WaterAt(Pair.Key);
 			UpdateTile(Pair.Key, *Pair.Value, DeltaTime);
 		}
 	}
+}
+
+bool ATileGrid::SetUnderGlass(const FIntPoint Position, const bool bGlass)
+{
+	FPlotData* Plot = GetPlot(Position);
+	if (!Plot || Plot->Type != Field) return false;
+	Plot->BuildingType = bGlass ? Greenhouse : NoBuilding;
+	RefreshPlotTiles(*Plot);
+	return true;
+}
+
+void ATileGrid::RefreshPlotTiles(const FPlotData& Plot)
+{
+	for (int32 X = Plot.Min.X; X <= Plot.Max.X; ++X)
+	{
+		for (int32 Y = Plot.Min.Y; Y <= Plot.Max.Y; ++Y) RefreshTileVisual(FIntPoint(X, Y));
+	}
+}
+
+bool ATileGrid::IsUnderGlass(const FIntPoint Position) const
+{
+	for (const TSharedPtr<FPlotData>& Plot : Plots)
+	{
+		if (Plot.IsValid() && Plot->BuildingType == Greenhouse && PlotContains(*Plot, Position)) return true;
+	}
+	return false;
+}
+
+float ATileGrid::GetCropGrowthSpeed(const FIntPoint Position) const
+{
+	if (IsUnderGlass(Position)) return FMath::Max(SeasonGrowth, 1.0f);
+	if (SeasonGrowth > 0.0f) return SeasonGrowth;
+	// Winter outdoors: only hardy crops grow, and slowly.
+	const FTileData* Tile = GetTile(Position);
+	const FCropGrowthRow* Row = Tile ? FindCropGrowth(Tile->PlantType) : nullptr;
+	return Row ? FMath::Clamp(Row->WinterGrowth, 0.0f, 1.0f) : 0.0f;
 }
 
 void ATileGrid::UpdateTile(const FIntPoint Position, FTileData& Tile, const float DeltaTime)
@@ -653,11 +693,12 @@ void ATileGrid::UpdateTile(const FIntPoint Position, FTileData& Tile, const floa
 		return;
 	}
 
-	// Winter: crops lie dormant, keeping their water for spring.
-	if (SeasonGrowth <= 0.0f) return;
+	// A crop that can't grow now (winter, outdoors, not hardy) lies dormant, keeping its water.
+	const float Speed = GetCropGrowthSpeed(Position);
+	if (Speed <= 0.0f) return;
 	const int32 StageBefore = Row->StageAt(Tile.Growth);
 	const float Watered = FMath::Min(DeltaTime * GrowthSpeed, Tile.WaterRemaining);
-	const float Grown = Watered * GetDemoGrowth() * SeasonGrowth;
+	const float Grown = Watered * GetDemoGrowth() * Speed;
 	Tile.WaterRemaining = FMath::Max(Tile.WaterRemaining - Watered, 0.0f);
 	Tile.bWatered = Tile.WaterRemaining > 0.0f;
 	Tile.Growth = FMath::Min(Tile.Growth + Grown / Total, 1.0f);
@@ -760,7 +801,17 @@ void ATileGrid::RefreshTileVisual(const FIntPoint Position)
 		// Only override if one was assigned; otherwise the mesh's own material is kept
 		if (UMaterialInterface* Mat = GetMaterialForType((*Tile)->Type))
 		{
-			Comp->SetMaterial(0, Mat);
+			// Under glass: no snow settles and no rain soaks in.
+			if (IsUnderGlass(Position))
+			{
+				UMaterialInstanceDynamic* Sheltered = UMaterialInstanceDynamic::Create(Mat, Comp);
+				Sheltered->SetScalarParameterValue(TEXT("Sheltered"), 1.0f);
+				Comp->SetMaterial(0, Sheltered);
+			}
+			else
+			{
+				Comp->SetMaterial(0, Mat);
+			}
 		}
 	}
 

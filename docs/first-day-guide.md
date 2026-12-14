@@ -11,7 +11,7 @@ There is no separate tutorial level. `UFirstDayGuideComponent` (on `APlayerChara
 7. Wait for the crops to grow
 8. Sell
 
-A prompt advances only when the player does that step. Actions done out of order are ignored, so the banner never skips ahead. Each finished step plays the `PromptComplete` sound (#58). After the last step the banner shows "First day complete" for a few seconds and removes itself. **F1** skips the prompts.
+A prompt advances only when the player does that step. Actions done out of order are ignored, so the banner never skips ahead. Each finished step plays the `PromptComplete` sound (#58). After the last step the banner shows "First Day Complete" for a few seconds and removes itself. **F1** skips the prompts.
 
 ## Already reported
 

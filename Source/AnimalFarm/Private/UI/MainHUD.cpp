@@ -111,7 +111,7 @@ void UMainHUD::HandleMilestoneReached(int32 MilestoneIndex)
 void UMainHUD::HandleRankReached(int32 RankIndex)
 {
 	if (!MilestonesComponent || !MilestonesComponent->Ranks.IsValidIndex(RankIndex)) return;
-	QueuedBanners.Emplace(FText::Format(NSLOCTEXT("HUD", "RankTitle", "New rank: {0}"), MilestonesComponent->Ranks[RankIndex].Title),
+	QueuedBanners.Emplace(FText::Format(NSLOCTEXT("HUD", "RankTitle", "New Rank: {0}"), MilestonesComponent->Ranks[RankIndex].Title),
 		FText::Format(NSLOCTEXT("HUD", "RankSubtitle", "{0} milestones reached. Press J to see what's next."),
 			FText::AsNumber(MilestonesComponent->GetReachedCount())));
 }

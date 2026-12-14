@@ -1,9 +1,9 @@
 Name,ItemID,DisplayName,Description,ItemType,Icon,BuyPrice,SellPrice,MaxStackSize,UnlockTilesCleared,UnlockMoneyEarned
-WheatSeed,WheatSeed,Wheat Seeds,Plant in a farmland plot.,Seed,/Game/_Main/UI/Icons/T_Icon_WheatSeed.T_Icon_WheatSeed,5,2,99,0,0
+WheatSeed,WheatSeed,Wheat Seeds,Plant in a farmland plot. Rests through winter unless it grows in a greenhouse.,Seed,/Game/_Main/UI/Icons/T_Icon_WheatSeed.T_Icon_WheatSeed,5,2,99,0,0
 Wheat,Wheat,Wheat,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon_Wheat.T_Icon_Wheat,0,12,99,0,0
-CarrotSeed,CarrotSeed,Carrot Seeds,Plant in a farmland plot. Slower than wheat but worth more.,Seed,/Game/_Main/UI/Icons/T_Icon_CarrotSeed.T_Icon_CarrotSeed,8,3,99,10,0
+CarrotSeed,CarrotSeed,Carrot Seeds,Plant in a farmland plot. Slower than wheat but worth more. Hardy: keeps growing slowly through winter.,Seed,/Game/_Main/UI/Icons/T_Icon_CarrotSeed.T_Icon_CarrotSeed,8,3,99,10,0
 Carrot,Carrot,Carrot,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon_Carrot.T_Icon_Carrot,0,20,99,0,0
-PotatoSeed,PotatoSeed,Potato Seeds,Plant in a farmland plot. The slowest crop and the most valuable.,Seed,/Game/_Main/UI/Icons/T_Icon_PotatoSeed.T_Icon_PotatoSeed,7,2,99,0,80
+PotatoSeed,PotatoSeed,Potato Seeds,Plant in a farmland plot. The slowest crop and the most valuable. Hardy: keeps growing slowly through winter.,Seed,/Game/_Main/UI/Icons/T_Icon_PotatoSeed.T_Icon_PotatoSeed,7,2,99,0,80
 Potato,Potato,Potato,A harvested crop for sale.,Crop,/Game/_Main/UI/Icons/T_Icon_Potato.T_Icon_Potato,0,22,99,0,0
 SheepCrate,SheepCrate,Baby Sheep Crate,Place a baby sheep in an animal pen.,AnimalCrate,/Game/_Main/UI/Icons/T_Icon_SheepCrate.T_Icon_SheepCrate,50,25,1,0,0
 Sheep,Sheep,Grown Sheep,A fully grown sheep for sale.,GrownAnimal,/Game/_Main/UI/Icons/T_Icon_Sheep.T_Icon_Sheep,0,100,1,0,0
@@ -27,3 +27,4 @@ LoomBlueprint,LoomBlueprint,Loom Blueprint,A loom that weaves two wool into one 
 FeedTroughBlueprint,FeedTroughBlueprint,Feed Trough Blueprint,A blueprint for automated animal feeding.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FeedTroughBlueprint.T_Icon_FeedTroughBlueprint,75,0,1,0,100
 SprinklerBlueprint,SprinklerBlueprint,Sprinkler Blueprint,A blueprint for automated crop watering.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_SprinklerBlueprint.T_Icon_SprinklerBlueprint,75,0,1,12,0
 FarmhandWorkstationBlueprint,FarmhandWorkstationBlueprint,Farmhand Workstation Blueprint,A tool crate that brings a farmhand to harvest the plots beside it.,BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_FarmhandWorkstationBlueprint.T_Icon_FarmhandWorkstationBlueprint,250,0,1,0,0
+GreenhouseBlueprint,GreenhouseBlueprint,Greenhouse Blueprint,"A glass house over a farmland plot. Crops inside grow all year round, even in winter.",BuildingBlueprint,/Game/_Main/UI/Icons/T_Icon_GreenhouseBlueprint.T_Icon_GreenhouseBlueprint,350,0,1,30,600

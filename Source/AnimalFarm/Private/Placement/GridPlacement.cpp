@@ -4,6 +4,7 @@
 #include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Components/StorageComponent.h"
+#include "Buildings/FarmGreenhouse.h"
 #include "Buildings/FarmSprinkler.h"
 #include "Buildings/FeedTrough.h"
 #include "Buildings/CheesePress.h"
@@ -39,10 +40,13 @@ namespace GridPlacement
 	const FName Workstation(TEXT("FarmhandWorkstationBlueprint"));
 	const FName Sprinkler(TEXT("SprinklerBlueprint"));
 	const FName FeedTrough(TEXT("FeedTroughBlueprint"));
+	const FName Greenhouse(TEXT("GreenhouseBlueprint"));
 
 	EPlotType PlotTypeFor(FName ID)
 	{
 		if (ID == Farmland) return Field;
+		// A greenhouse is farmland under glass.
+		if (ID == Greenhouse) return Field;
 		if (ID == AnimalPen) return Pasture;
 		return Building;
 	}
@@ -66,6 +70,7 @@ AGridPlacement::AGridPlacement()
 	// Automation (#33): sprinklers water the crops around them, troughs feed the pens beside them.
 	PlacedClasses.Add(GridPlacement::Sprinkler, AFarmSprinkler::StaticClass());
 	PlacedClasses.Add(GridPlacement::FeedTrough, AFeedTrough::StaticClass());
+	PlacedClasses.Add(GridPlacement::Greenhouse, AFarmGreenhouse::StaticClass());
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Crate(TEXT("/Game/_Main/Environment/FarmProps/Crate.Crate"));
 	if (Crate.Succeeded()) BarnMesh = Crate.Object;
@@ -211,7 +216,10 @@ AActor* AGridPlacement::Place(const FBuildOption& Option, FIntPoint Origin, FInt
 	FText Reason;
 	ATileGrid* Found = ResolveGrid();
 	if (!Found || !CanPlace(Option, Origin, Size, Reason)) return nullptr;
-	if (!Found->CreatePlot(Origin, Origin + Size - FIntPoint(1, 1), GridPlacement::PlotTypeFor(Option.ID))) return nullptr;
+	FPlotData* Plot = Found->CreatePlot(Origin, Origin + Size - FIntPoint(1, 1), GridPlacement::PlotTypeFor(Option.ID));
+	if (!Plot) return nullptr;
+	// The grid saves this with the plot, so a loaded greenhouse keeps its crops under glass.
+	if (Option.ID == GridPlacement::Greenhouse) Found->SetUnderGlass(Origin, true);
 
 	// Farmland is only tiles; everything else gets an actor on top.
 	AActor* Placed = SpawnBuilding(Option.ID, Origin, Size);
@@ -262,6 +270,10 @@ AActor* AGridPlacement::SpawnBuilding(FName ID, FIntPoint Origin, FIntPoint Size
 	{
 		Pen->SetHalfSize(FVector2D(Size.X, Size.Y) * Cell * 0.5f);
 		Pen->FaceGateTowardFarm();
+	}
+	else if (AFarmGreenhouse* House = Cast<AFarmGreenhouse>(Placed))
+	{
+		House->LayOut(FVector2D(Size.X, Size.Y) * Cell, Cell);
 	}
 	else if (AWarehouse* Warehouse = Cast<AWarehouse>(Placed))
 	{
@@ -356,7 +368,8 @@ bool AGridPlacement::CanRemoveAt(FIntPoint Cell, FText& OutReason) const
 	}
 
 	// The rules (#32) never throw anything away: what a plot or building holds must go first.
-	if (const FPlacedBuilding* Building = FindBuilding(Cell))
+	const FPlacedBuilding* Building = FindBuilding(Cell);
+	if (Building && !Cast<AFarmGreenhouse>(Building->Actor.Get()))
 	{
 		const AActor* Actor = Building->Actor.Get();
 		if (const AAnimalPen* Pen = Cast<AAnimalPen>(Actor); Pen && !Pen->GetAnimals().IsEmpty())

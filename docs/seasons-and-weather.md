@@ -21,7 +21,7 @@ The farm goes through the year: four seasons that change how fast crops grow, an
 | Spring | ×1 | 45 / 25 / 25 / 5 / 0 | Fresh green |
 | Summer | ×1.25 | 65 / 15 / 12 / 8 / 0 | Warm, dry grass |
 | Autumn | ×0.75 | 35 / 30 / 28 / 7 / 0 | Golden grass, trees start to thin |
-| Winter | none | 30 / 30 / 0 / 0 / 40 | Snow on the ground, bare trees |
+| Winter | none outdoors (hardy crops slowly) | 30 / 30 / 0 / 0 / 40 | Snow on the ground, bare trees |
 
 ## Weather
 
@@ -34,9 +34,25 @@ Each morning, before anything else hears of the new day, the weather is rolled f
 
 ## Crops through the year
 
-- The tile grid reads the season's growth speed each update (`ATileGrid::GetSeasonGrowth`). Water is used at the normal rate, so a faster season gets more growth out of the same watering.
-- In winter crops lie dormant: they neither grow nor use up their water, and pick up where they left off in spring. You can still plant and water.
+- The tile grid reads the season's growth speed each update (`ATileGrid::GetCropGrowthSpeed`). Water is used at the normal rate, so a faster season gets more growth out of the same watering.
+- In winter, crops outdoors grow at their own `WinterGrowth` (`DT_CropGrowth`). Wheat lies dormant: it neither grows nor uses up its water, and picks up where it left off in spring. Carrots (30%) and potatoes (25%) are hardy and keep growing slowly. You can still plant and water.
 - Animals, orders and shipping carry on as normal all year.
+
+## Greenhouse
+
+A greenhouse lets every crop grow through winter at full speed.
+
+![A greenhouse in winter beside an outdoor field sown the same morning](images/greenhouse-winter.png)
+![Inside the greenhouse](images/greenhouse-inside.png)
+
+- **Getting one:** buy the Greenhouse Blueprint at the shop ($350, after 30 tiles cleared and $600 earned), then place it in build mode. It's 4 × 3 tiles and costs 40 wood and 30 stone.
+- **Inside:** the floor is farmland. Walk in through the doorway at one end, then plant, water and harvest as in any field. Sprinklers and farmhands work there too; farmhands walk in by the door.
+- **Growth:** crops inside grow at least at spring's speed all year, faster in summer (`ATileGrid::GetCropGrowthSpeed`).
+- **Shelter:** the roof keeps the weather out. Rain doesn't water crops inside, so they need the watering can or a sprinkler all year. No snow settles on the floor and no rain or snow falls inside.
+- **Removing and moving:** it can't be taken down while crops grow inside. It can be moved, crops and all.
+- **How it works:** `AFarmGreenhouse` (`Buildings/`) is the model: a white frame and glass panes on two instanced meshes. They block pawns and the navmesh but not the camera or look traces. Its plot is a farmland plot with `BuildingType = Greenhouse`, saved with the grid. `ATileGrid::SetUnderGlass` marks it and redraws the floor with the ground material's `Sheltered` parameter on, which turns off snow and wetness. `AFarmPrecipitation` hides drops under any greenhouse's `GetShelter` box.
+- **Showcase:** `Farm.Showcase Greenhouse quit` takes the screenshots above.
+- **Tests:** `AnimalFarm.Greenhouse.HardyCrops`, `.Growth` and `.Placement`.
 
 ## How it works
 

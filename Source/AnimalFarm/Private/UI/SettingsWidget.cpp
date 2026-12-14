@@ -113,16 +113,16 @@ TSharedRef<SWidget> USettingsWidget::RebuildWidget()
 	else
 	{
 		UPanelWidget* Audio = AddSection(NSLOCTEXT("Settings", "Audio", "Audio"));
-		AddStepper(Audio, ESettingRow::MasterVolume, NSLOCTEXT("Settings", "Master", "Master volume"));
+		AddStepper(Audio, ESettingRow::MasterVolume, NSLOCTEXT("Settings", "Master", "Master Volume"));
 		AddStepper(Audio, ESettingRow::EffectsVolume, NSLOCTEXT("Settings", "Effects", "Effects"));
 		AddStepper(Audio, ESettingRow::InterfaceVolume, NSLOCTEXT("Settings", "Interface", "Interface"));
-		AddStepper(Audio, ESettingRow::AmbientVolume, NSLOCTEXT("Settings", "Ambient", "Ambient farm sounds"));
+		AddStepper(Audio, ESettingRow::AmbientVolume, NSLOCTEXT("Settings", "Ambient", "Ambient Farm Sounds"));
 
 		UPanelWidget* Graphics = AddSection(NSLOCTEXT("Settings", "Graphics", "Graphics"));
 		AddStepper(Graphics, ESettingRow::Quality, NSLOCTEXT("Settings", "Quality", "Quality"));
-		AddStepper(Graphics, ESettingRow::WindowMode, NSLOCTEXT("Settings", "WindowMode", "Window mode"));
+		AddStepper(Graphics, ESettingRow::WindowMode, NSLOCTEXT("Settings", "WindowMode", "Window Mode"));
 		AddStepper(Graphics, ESettingRow::Resolution, NSLOCTEXT("Settings", "Resolution", "Resolution"));
-		AddStepper(Graphics, ESettingRow::FrameRateLimit, NSLOCTEXT("Settings", "FrameRate", "Frame rate limit"));
+		AddStepper(Graphics, ESettingRow::FrameRateLimit, NSLOCTEXT("Settings", "FrameRate", "Frame Rate Limit"));
 		AddStepper(Graphics, ESettingRow::VSync, NSLOCTEXT("Settings", "VSync", "VSync"));
 	}
 	AddControls();
@@ -137,7 +137,7 @@ TSharedRef<SWidget> USettingsWidget::RebuildWidget()
 	for (const ESettingRow Row : { ESettingRow::ResetDefaults, ESettingRow::Close })
 	{
 		USettingsButton* Button = WidgetTree->ConstructWidget<USettingsButton>();
-		Button->Setup(this, Row, 0, Row == ESettingRow::Close ? NSLOCTEXT("Settings", "Done", "Done") : NSLOCTEXT("Settings", "Reset", "Reset to defaults"));
+		Button->Setup(this, Row, 0, Row == ESettingRow::Close ? NSLOCTEXT("Settings", "Done", "Done") : NSLOCTEXT("Settings", "Reset", "Reset to Defaults"));
 		Footer->AddChildToHorizontalBox(Button)->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
 	}
 	Layout->AddChildToVerticalBox(Footer);
@@ -209,14 +209,14 @@ void USettingsWidget::AddControls()
 	Grid->SetSlotPadding(FMargin(0.0f, 5.0f, 12.0f, 5.0f));
 	const TPair<FText, FText> Keys[] = {
 		{ NSLOCTEXT("Settings", "KeyMove", "W A S D"), NSLOCTEXT("Settings", "ActMove", "Move") },
-		{ NSLOCTEXT("Settings", "KeyLook", "Mouse"), NSLOCTEXT("Settings", "ActLook", "Look around") },
+		{ NSLOCTEXT("Settings", "KeyLook", "Mouse"), NSLOCTEXT("Settings", "ActLook", "Look Around") },
 		{ NSLOCTEXT("Settings", "KeyJump", "Space"), NSLOCTEXT("Settings", "ActJump", "Jump") },
 		{ NSLOCTEXT("Settings", "KeyInv", "I"), NSLOCTEXT("Settings", "ActInv", "Inventory") },
-		{ NSLOCTEXT("Settings", "KeyBuild", "B"), NSLOCTEXT("Settings", "ActBuild", "Build mode") },
-		{ NSLOCTEXT("Settings", "KeyDrop", "G"), NSLOCTEXT("Settings", "ActDrop", "Drop held item") },
-		{ NSLOCTEXT("Settings", "KeySkip", "F1"), NSLOCTEXT("Settings", "ActSkip", "Skip first-day tips") },
+		{ NSLOCTEXT("Settings", "KeyBuild", "B"), NSLOCTEXT("Settings", "ActBuild", "Build Mode") },
+		{ NSLOCTEXT("Settings", "KeyDrop", "G"), NSLOCTEXT("Settings", "ActDrop", "Drop Held Item") },
+		{ NSLOCTEXT("Settings", "KeySkip", "F1"), NSLOCTEXT("Settings", "ActSkip", "Skip First-Day Tips") },
 		{ NSLOCTEXT("Settings", "KeySettings", "F10"), NSLOCTEXT("Settings", "ActSettings", "Settings") },
-		{ NSLOCTEXT("Settings", "KeyEsc", "Esc"), NSLOCTEXT("Settings", "ActEsc", "Close a panel") },
+		{ NSLOCTEXT("Settings", "KeyEsc", "Esc"), NSLOCTEXT("Settings", "ActEsc", "Close a Panel") },
 	};
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Keys); ++Index)
 	{
@@ -267,7 +267,7 @@ FText USettingsWidget::GetValueText(ESettingRow Row) const
 		switch (Settings->GetFullscreenMode())
 		{
 		case EWindowMode::Fullscreen: return NSLOCTEXT("Settings", "Fullscreen", "Fullscreen");
-		case EWindowMode::WindowedFullscreen: return NSLOCTEXT("Settings", "Borderless", "Borderless window");
+		case EWindowMode::WindowedFullscreen: return NSLOCTEXT("Settings", "Borderless", "Borderless Window");
 		default: return NSLOCTEXT("Settings", "Windowed", "Windowed");
 		}
 	case ESettingRow::Resolution:

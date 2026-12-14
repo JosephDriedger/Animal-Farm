@@ -36,7 +36,7 @@ TSharedRef<SWidget> UGuidePromptWidget::RebuildWidget()
 	UHorizontalBox* Top = WidgetTree->ConstructWidget<UHorizontalBox>();
 	HeadingText = FarmUI::MakeText(WidgetTree, FText::GetEmpty(), 12.0f, true, FarmUI::Colors::Gold);
 	Top->AddChildToHorizontalBox(HeadingText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	HintRow = FarmUI::MakeKeyHint(WidgetTree, NSLOCTEXT("Guide", "SkipKey", "F1"), NSLOCTEXT("Guide", "SkipHint", "Skip tips"));
+	HintRow = FarmUI::MakeKeyHint(WidgetTree, NSLOCTEXT("Guide", "SkipKey", "F1"), NSLOCTEXT("Guide", "SkipHint", "Skip Tips"));
 	Top->AddChildToHorizontalBox(HintRow)->SetVerticalAlignment(VAlign_Center);
 	Body->AddChildToVerticalBox(Top);
 
@@ -75,8 +75,8 @@ void UGuidePromptWidget::ShowStep(EGuideStep InStep)
 
 FText UGuidePromptWidget::GetHeading() const
 {
-	if (Step == EGuideStep::Finished) return NSLOCTEXT("Guide", "DoneHeading", "First day complete");
-	return FText::Format(NSLOCTEXT("Guide", "Heading", "First day · Step {0} of {1}"),
+	if (Step == EGuideStep::Finished) return NSLOCTEXT("Guide", "DoneHeading", "First Day Complete");
+	return FText::Format(NSLOCTEXT("Guide", "Heading", "First Day · Step {0} of {1}"),
 		FText::AsNumber(static_cast<int32>(Step) + 1), FText::AsNumber(UFirstDayGuideComponent::GetStepCount()));
 }
 

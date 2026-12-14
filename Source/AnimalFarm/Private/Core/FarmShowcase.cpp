@@ -20,6 +20,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Interactable/OrderBoard.h"
+#include "Placement/GridPlacement.h"
+#include "Tilemap/TileGrid.h"
 #include "Components/FarmMilestonesComponent.h"
 #include "Components/FarmProgressComponent.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -217,6 +219,71 @@ namespace FarmShowcase
 		RunSteps(World, Steps);
 	}
 
+	// Winter: a greenhouse and an outdoor field beside it, both sown the same morning. Under
+	// glass the wheat is coming up; outside the wheat rests and the hardy carrots creep along.
+	void GreenhouseScene(UWorld* World, bool bQuit)
+	{
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World]() { StandAt(World, -1700.0f, 1900.0f, -3.0f); } });
+		Steps.Add({ 1.0f, [World]()
+		{
+			AGridPlacement* Placement = nullptr;
+			for (TActorIterator<AGridPlacement> It(World); It; ++It) Placement = *It;
+			APlayerCharacter* Player = FindPlayer(World);
+			ATileGrid* Grid = nullptr;
+			for (TActorIterator<ATileGrid> It(World); It; ++It) Grid = *It;
+			if (!Grid || !Player)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: no grid placement in this level"));
+				return;
+			}
+			const FIntPoint Here = Placement->WorldToCell(Player->GetActorLocation());
+			const FIntPoint HouseAt = Here + FIntPoint(-5, -1);
+			const FIntPoint FieldAt = Here + FIntPoint(1, -1);
+			for (int32 X = -6; X <= 6; ++X)
+			{
+				for (int32 Y = -2; Y <= 3; ++Y) Placement->ClearTile(Here + FIntPoint(X, Y), nullptr);
+			}
+			FBuildOption House;
+			House.ID = TEXT("GreenhouseBlueprint");
+			FBuildOption Field;
+			Field.ID = TEXT("Farmland");
+			Field.bIsPlot = true;
+			Placement->Place(House, HouseAt, FIntPoint(4, 3));
+			Placement->Place(Field, FieldAt, FIntPoint(4, 3));
+			SetSeasonDay(World, 3 * UFarmWeatherSubsystem::GetSeasonLength() + 3, EFarmWeather::Snow);
+			for (int32 X = 0; X < 4; ++X)
+			{
+				for (int32 Y = 0; Y < 3; ++Y)
+				{
+					const FIntPoint Inside = HouseAt + FIntPoint(X, Y);
+					const FIntPoint Outside = FieldAt + FIntPoint(X, Y);
+					Grid->PlantAt(Inside, (X + Y) % 2 == 0 ? Wheat : Carrots);
+					Grid->PlantAt(Outside, X < 2 ? Wheat : Carrots);
+					Grid->WaterAt(Inside);
+					Grid->WaterAt(Outside);
+				}
+			}
+			Grid->UpdateTiles(2.6f);
+			// Stand in the gap between the two, so both are in view.
+			const FVector Between = (Placement->CellToWorld(Here + FIntPoint(-2, 0)) + Placement->CellToWorld(Here + FIntPoint(-1, 0))) * 0.5f;
+			Player->SetActorLocation(Between + FVector(0.0f, 0.0f, 120.0f));
+		} });
+		// Long enough for the milestone banner the building earns to fade.
+		Steps.Add({ 9.0f, []() { Shot(TEXT("GreenhouseWinter")); } });
+		// Inside, among the crops.
+		Steps.Add({ 0.5f, [World]()
+		{
+			APlayerCharacter* Player = FindPlayer(World);
+			if (!Player) return;
+			Player->SetActorLocation(Player->GetActorLocation() + FVector(-640.0f, 0.0f, 0.0f));
+			Player->ZoomCamera(4.0f);
+		} });
+		Steps.Add({ 2.0f, []() { Shot(TEXT("GreenhouseClose")); } });
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
 	void Orders(UWorld* World, bool bQuit)
 	{
 		AOrderBoard* Board = nullptr;
@@ -272,7 +339,7 @@ namespace FarmShowcase
 
 	FAutoConsoleCommandWithWorldAndArgs GShowcaseCommand(
 		TEXT("Farm.Showcase"),
-		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape, Inventory, Seasons."),
+		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape, Inventory, Seasons, Greenhouse."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const FString Scene = Args.IsValidIndex(0) ? Args[0] : FString();
@@ -282,6 +349,7 @@ namespace FarmShowcase
 			else if (Scene.Equals(TEXT("Landscape"), ESearchCase::IgnoreCase)) Landscape(World, bQuit);
 			else if (Scene.Equals(TEXT("Inventory"), ESearchCase::IgnoreCase)) Inventory(World, bQuit);
 			else if (Scene.Equals(TEXT("Seasons"), ESearchCase::IgnoreCase)) Seasons(World, bQuit);
+			else if (Scene.Equals(TEXT("Greenhouse"), ESearchCase::IgnoreCase)) GreenhouseScene(World, bQuit);
 			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
 		}));
 }

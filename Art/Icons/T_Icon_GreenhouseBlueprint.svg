@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect x="48" y="44" width="160" height="172" rx="4" fill="#E6D3A8" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="166" cy="178" rx="26" ry="14" fill="#D2BC8C"/>
+<ellipse cx="82" cy="84" rx="18" ry="12" fill="#D9C495"/>
+<g stroke="#5A3A22" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M72 192 L72 130 L128 92 L184 130 L184 192 Z"/>
+<path d="M100 192 L100 111 M128 192 L128 92 M156 192 L156 111 M72 158 L184 158"/>
+<path d="M114 192 q0 -16 -10 -22 M114 182 q6 -12 16 -12" stroke="#4F7A2E"/></g>
+<rect x="34" y="28" width="188" height="26" rx="13" fill="#C7AC77" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="34" y="206" width="188" height="26" rx="13" fill="#C7AC77" stroke="#2A1D14" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/></svg>

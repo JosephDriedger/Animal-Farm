@@ -1,6 +1,6 @@
 # Item definitions
 
-`/Game/_Main/Data/Items/DA_ItemCatalog` holds the 28 `UItemDataAsset` definitions. Use **Find Item** with a stable ID or **Get Items By Type** to obtain a canonical asset for inventory, shop, player, and tile systems.
+`/Game/_Main/Data/Items/DA_ItemCatalog` holds the 29 `UItemDataAsset` definitions. Use **Find Item** with a stable ID or **Get Items By Type** to obtain a canonical asset for inventory, shop, player, and tile systems.
 
 | Category | IDs | Maximum stack |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 | Building materials | Wood, Stone | 99 |
 | Crops, animals, products | Wheat, Carrot, Potato, Sheep, Cow, Wool, Milk | 99, 99, 99, 1, 1, 99, 99 |
 | Goods | Flour, Cheese, Cloth | 99 |
-| Building blueprints | BarnBlueprint, WarehouseBlueprint, ShippingCartBlueprint, MillBlueprint, CheesePressBlueprint, LoomBlueprint, FeedTroughBlueprint, SprinklerBlueprint, FarmhandWorkstationBlueprint | 1 |
+| Building blueprints | BarnBlueprint, WarehouseBlueprint, ShippingCartBlueprint, MillBlueprint, CheesePressBlueprint, LoomBlueprint, FeedTroughBlueprint, SprinklerBlueprint, FarmhandWorkstationBlueprint, GreenhouseBlueprint | 1 |
 
 Every farm definition references a row in `DT_Items`. Call **Get Item Data** (`GetItemData()` in C++) to read its type, icon, stack limit, prices, and text. Editing the table updates gameplay reads immediately; the assets do not maintain a second copy of balance data. The standalone `ItemData` field is the fallback for assets with an empty row handle. A broken row handle is invalid and returns empty data instead of using the fallback. Existing C++ consumers now use the accessor. Blueprint consumers of farm definitions should do the same.
 

@@ -187,8 +187,8 @@ TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
 		Content->AddChildToVerticalBox(FarmUI::MakeHintBar(WidgetTree, {
 			{ NSLOCTEXT("Inventory", "ClickKey", "Click"), NSLOCTEXT("Inventory", "ClickAction", "Move") },
 			{ NSLOCTEXT("Inventory", "RightKey", "Right-click"), NSLOCTEXT("Inventory", "RightAction", "Split") },
-			{ NSLOCTEXT("Inventory", "ShiftKey", "Shift-click"), NSLOCTEXT("Inventory", "ShiftAction", "Quick move") },
-			{ NSLOCTEXT("Inventory", "NumberKey", "1-8"), NSLOCTEXT("Inventory", "NumberAction", "To hotbar") },
+			{ NSLOCTEXT("Inventory", "ShiftKey", "Shift-click"), NSLOCTEXT("Inventory", "ShiftAction", "Quick Move") },
+			{ NSLOCTEXT("Inventory", "NumberKey", "1-8"), NSLOCTEXT("Inventory", "NumberAction", "To Hotbar") },
 			{ NSLOCTEXT("Inventory", "DropKey", "G"), NSLOCTEXT("Inventory", "DropAction", "Drop") },
 			{ NSLOCTEXT("Inventory", "CloseKey", "Esc"), NSLOCTEXT("Inventory", "CloseAction", "Close") } }))
 			->SetPadding(FMargin(0.0f, 12.0f, 0.0f, 0.0f));
