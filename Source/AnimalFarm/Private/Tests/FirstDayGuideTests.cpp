@@ -102,7 +102,7 @@ bool FGuidePromptWidgetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Step counter"), Widget->GetHeading().ToString(), FString(TEXT("First day · Step 3 of 8")));
 	TestTrue(TEXT("Mentions build mode key"), Widget->GetPrompt().ToString().Contains(TEXT("Press B")));
 	Widget->ShowStep(EGuideStep::Finished);
-	TestEqual(TEXT("Closing heading"), Widget->GetHeading().ToString(), FString(TEXT("First day complete")));
+	TestEqual(TEXT("Closing heading"), Widget->GetHeading().ToString(), FString(TEXT("First Day Complete")));
 	Widget->ReleaseSlateResources(true);
 	return true;
 }

@@ -19,7 +19,7 @@ void UFarmConfirmWidget::Configure(const FText& InTitle, const FText& InQuestion
 TSharedRef<SWidget> UFarmConfirmWidget::RebuildWidget()
 {
 	UVerticalBox* Body = BuildMenuFrame(
-		Title.IsEmpty() ? NSLOCTEXT("Confirm", "Title", "Are you sure?") : Title,
+		Title.IsEmpty() ? NSLOCTEXT("Confirm", "Title", "Are You Sure?") : Title,
 		FText::GetEmpty(), 24.0f);
 
 	if (Body && WidgetTree && !Question.IsEmpty())

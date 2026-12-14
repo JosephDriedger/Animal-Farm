@@ -17,7 +17,7 @@ UENUM(BlueprintType)
 enum EPlotType : uint8 { Field, Pasture, Building };
 
 UENUM(BlueprintType)
-enum EBuildingType : uint8 { NoBuilding, Sprinkler, Farmhand };
+enum EBuildingType : uint8 { NoBuilding, Sprinkler, Farmhand, Greenhouse };
 
 USTRUCT(BlueprintType)
 struct FTileData
@@ -169,6 +169,21 @@ public:
 	// The season's growth speed (see UFarmWeatherSubsystem), read at each update: 1 in spring,
 	// faster in summer, slower in autumn, 0 in winter. 1 when there is no weather.
 	float GetSeasonGrowth() const { return SeasonGrowth; }
+
+	// Whether Position is in a plot under a greenhouse: its crops grow all year and the rain
+	// doesn't reach them.
+	UFUNCTION(BlueprintPure, Category="Growth")
+	bool IsUnderGlass(FIntPoint Position) const;
+
+	// Puts the farmland plot at Position under glass, or takes it out, and redraws its ground.
+	// False when there is no farmland plot there. The greenhouse building calls it.
+	UFUNCTION(BlueprintCallable, Category="Growth")
+	bool SetUnderGlass(FIntPoint Position, bool bGlass);
+
+	// How fast the crop at Position grows now, next to spring outdoors: the season's speed,
+	// its own WinterGrowth outdoors in winter, and at least spring's under glass.
+	UFUNCTION(BlueprintPure, Category="Growth")
+	float GetCropGrowthSpeed(FIntPoint Position) const;
 
 	// Shown for a stage with no mesh in the growth table, scaled up as the crop grows.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Growth")
@@ -336,6 +351,7 @@ private:
 	class UInstancedStaticMeshComponent* FindOrMakeBorderMesh(const EPlotType Type);
 	UStaticMesh* GetMeshForType(const ETileType Type) const;
 	void RefreshTileVisual(const FIntPoint Position);
+	void RefreshPlotTiles(const FPlotData& Plot);
 	void RefreshCropVisual(const FIntPoint Position);
 
 	void UpdateTile(const FIntPoint Position, FTileData& Tile, float DeltaTime);

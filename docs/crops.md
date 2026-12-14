@@ -2,11 +2,11 @@
 
 Three crops grow in farmland plots. Hold the seeds and use them (Space or left click) on a field tile to plant, water the crop, and harvest it when ripe.
 
-| Crop | Seeds cost | Sells for | Growth stages (`DT_CropGrowth`) | Shop unlock | Model |
-| --- | --- | --- | --- | --- | --- |
-| Wheat | $5 | $12 | 3 stages of 1 watered second | From the start | `SM_Wheat_1`–`4` |
-| Carrot | $8 | $20 | 3 stages of 1.5 watered seconds | 10 tiles cleared | `SM_Carrot_1`–`4` |
-| Potato | $7 | $22 | 3 stages of 2 watered seconds | $80 earned | `SM_Beet_1`–`4` (beet stands in for potato) |
+| Crop | Seeds cost | Sells for | Growth stages (`DT_CropGrowth`) | Shop unlock | In winter, outdoors | Model |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wheat | $5 | $12 | 3 stages of 1 watered second | From the start | Rests until spring | `SM_Wheat_1`–`4` |
+| Carrot | $8 | $20 | 3 stages of 1.5 watered seconds | 10 tiles cleared | Hardy: 30% speed | `SM_Carrot_1`–`4` |
+| Potato | $7 | $22 | 3 stages of 2 watered seconds | $80 earned | Hardy: 25% speed | `SM_Beet_1`–`4` (beet stands in for potato) |
 
 A stage only counts down while the crop is watered; each watering lasts `WaterSeconds` (30 s). The slower crops earn a little more per growth time than wheat, so they are worth unlocking, but wheat is the one the mill and the sheep use.
 

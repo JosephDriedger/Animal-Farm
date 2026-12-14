@@ -22,6 +22,11 @@ struct ANIMALFARM_API FCropGrowthRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Growth", meta = (ClampMin = "0.1"))
 	float WaterSeconds = 60.0f;
 
+	// Growth speed outdoors in winter, next to spring's. 0: the crop lies dormant until spring.
+	// Hardy crops keep growing, slowly. Under a greenhouse every crop grows at full speed.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Growth", meta = (ClampMin = "0", ClampMax = "1"))
+	float WinterGrowth = 0.0f;
+
 	// Optional mesh per stage, ripe last (StageSeconds.Num() + 1 entries). Missing entries use
 	// the tile grid's placeholder crop mesh, scaled up with each stage.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Visuals")

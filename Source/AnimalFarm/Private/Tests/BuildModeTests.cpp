@@ -117,7 +117,7 @@ bool FBuildModeToolsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Carried from its spot"), Build->GetCarryFrom(), FIntPoint(5, 5));
 	TestEqual(TEXT("Keeps its size"), Build->GetSize(), FIntPoint(2, 3));
 	TestFalse(TEXT("A carried plot can't be resized"), Build->SetPlotSize(FIntPoint(4, 4)));
-	TestEqual(TEXT("It's named"), Build->GetSelectedOption().DisplayName.ToString(), FString(TEXT("Farmland plot")));
+	TestEqual(TEXT("It's named"), Build->GetSelectedOption().DisplayName.ToString(), FString(TEXT("Farmland Plot")));
 
 	Build->SetPlacementValidity(true, FText::GetEmpty());
 	TestTrue(TEXT("Set it down"), Build->Confirm());

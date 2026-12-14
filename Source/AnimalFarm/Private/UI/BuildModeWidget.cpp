@@ -174,7 +174,7 @@ void UBuildModeWidget::Refresh()
 			{
 				if (!bToolsLabelled)
 				{
-					Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Tools", "Change what's built")))->SetPadding(FMargin(2.0f, 10.0f, 0.0f, 4.0f));
+					Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "Tools", "Change What's Built")))->SetPadding(FMargin(2.0f, 10.0f, 0.0f, 4.0f));
 					bToolsLabelled = true;
 				}
 				AddButton(Body, EBuildAction::Select, Option.DisplayName, true, Option.ID);
@@ -188,7 +188,7 @@ void UBuildModeWidget::Refresh()
 			AddButton(Body, EBuildAction::Select, Option.DisplayName, true, Option.ID, Detail);
 		}
 		Body->AddChildToVerticalBox(WidgetTree->ConstructWidget<USizeBox>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		AddButton(Body, EBuildAction::Close, NSLOCTEXT("Build", "Close", "Close build mode"));
+		AddButton(Body, EBuildAction::Close, NSLOCTEXT("Build", "Close", "Close Build Mode"));
 		Body->AddChildToVerticalBox(FarmUI::MakeHintBar(WidgetTree, {
 			{ NSLOCTEXT("Build", "CloseKey", "B / Esc"), NSLOCTEXT("Build", "CloseAction", "Close") } }))->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
 		return;
@@ -202,7 +202,7 @@ void UBuildModeWidget::Refresh()
 	UVerticalBox* CardBody = WidgetTree->ConstructWidget<UVerticalBox>();
 	const FText Heading = bCarrying ? NSLOCTEXT("Build", "Moving", "Moving")
 		: Option.Tool == EBuildTool::Remove ? NSLOCTEXT("Build", "Removing", "Removing")
-		: Option.Tool == EBuildTool::Move ? NSLOCTEXT("Build", "PickingUp", "Picking up")
+		: Option.Tool == EBuildTool::Move ? NSLOCTEXT("Build", "PickingUp", "Picking Up")
 		: NSLOCTEXT("Build", "Placing", "Placing");
 	CardBody->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, Heading));
 	if (bPicking)
@@ -230,7 +230,7 @@ void UBuildModeWidget::Refresh()
 
 	if (Option.bIsPlot && !bCarrying)
 	{
-		Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "PlotSize", "Plot size")))->SetPadding(FMargin(2.0f, 12.0f, 0.0f, 2.0f));
+		Body->AddChildToVerticalBox(FarmUI::MakeSectionLabel(WidgetTree, NSLOCTEXT("Build", "PlotSize", "Plot Size")))->SetPadding(FMargin(2.0f, 12.0f, 0.0f, 2.0f));
 		AddSizeStepper(NSLOCTEXT("Build", "Width", "Width"), Size.X, EBuildAction::Narrower, EBuildAction::Wider,
 			Size.X > BuildMode->MinPlotSize.X, Size.X < BuildMode->MaxPlotSize.X);
 		AddSizeStepper(NSLOCTEXT("Build", "Length", "Length"), Size.Y, EBuildAction::Shorter, EBuildAction::Longer,
@@ -256,8 +256,8 @@ void UBuildModeWidget::Refresh()
 	Body->AddChildToVerticalBox(WidgetTree->ConstructWidget<USizeBox>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UHorizontalBox* Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
 	const FText ConfirmLabel = Option.Tool == EBuildTool::Remove ? NSLOCTEXT("Build", "ConfirmRemove", "Remove")
-		: bPicking ? NSLOCTEXT("Build", "ConfirmPick", "Pick up")
-		: bCarrying ? NSLOCTEXT("Build", "ConfirmDrop", "Set down")
+		: bPicking ? NSLOCTEXT("Build", "ConfirmPick", "Pick Up")
+		: bCarrying ? NSLOCTEXT("Build", "ConfirmDrop", "Set Down")
 		: NSLOCTEXT("Build", "Confirm", "Confirm");
 	UBuildActionButton* Confirm = AddButton(Actions, EBuildAction::Confirm, ConfirmLabel, bValid);
 	Cast<UHorizontalBoxSlot>(Confirm->Slot)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));

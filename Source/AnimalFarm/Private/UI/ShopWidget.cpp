@@ -208,7 +208,7 @@ void UShopWidget::RefreshRows()
 		{
 			UBorder* Empty = FarmUI::MakeCard(WidgetTree, FMargin(18.0f, 22.0f), FarmUI::Colors::Inset);
 			UVerticalBox* EmptyText = WidgetTree->ConstructWidget<UVerticalBox>();
-			EmptyText->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "NothingToSellTitle", "Nothing to sell yet"), 16.0f, true))
+			EmptyText->AddChildToVerticalBox(FarmUI::MakeText(WidgetTree, NSLOCTEXT("Shop", "NothingToSellTitle", "Nothing to Sell Yet"), 16.0f, true))
 				->SetHorizontalAlignment(HAlign_Center);
 			UTextBlock* Detail = FarmUI::MakeText(WidgetTree,
 				NSLOCTEXT("Shop", "NothingToSell", "Nothing to sell. The shop buys crops, grown animals, animal products and goods."), 13.0f, false, FarmUI::Colors::Muted);
@@ -294,7 +294,7 @@ void UShopWidget::AddRow(UItemDataAsset* Item)
 		AddButton(1, NSLOCTEXT("Shop", "Sell1", "Sell 1"), Shop->CanSell(Inventory, Wallet, Item, 1) == EShopResult::Success);
 		if (Owned > 1)
 		{
-			AddButton(0, FText::Format(NSLOCTEXT("Shop", "SellAll", "Sell all ({0})"), FText::AsNumber(Owned)),
+			AddButton(0, FText::Format(NSLOCTEXT("Shop", "SellAll", "Sell All ({0})"), FText::AsNumber(Owned)),
 				Shop->CanSell(Inventory, Wallet, Item, Owned) == EShopResult::Success);
 		}
 	}

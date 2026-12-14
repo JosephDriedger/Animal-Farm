@@ -65,7 +65,7 @@ void USaveSlotWidget::AddSlotRow(UVerticalBox* Body, int32 SlotIndex)
 		UFarmMenuEntryButton* Clear = WidgetTree->ConstructWidget<UFarmMenuEntryButton>();
 		Clear->Setup(this, DeleteCommandBase + SlotIndex, NSLOCTEXT("SaveSlots", "Delete", "x"),
 			FarmUI::EButtonKind::Icon, 14.0f);
-		Clear->SetToolTipText(NSLOCTEXT("SaveSlots", "DeleteTip", "Delete this save"));
+		Clear->SetToolTipText(NSLOCTEXT("SaveSlots", "DeleteTip", "Delete This Save"));
 		Row->AddChildToHorizontalBox(Clear)->SetPadding(FMargin(6.0f, 0.0f, 0.0f, 0.0f));
 	}
 
@@ -75,7 +75,7 @@ void USaveSlotWidget::AddSlotRow(UVerticalBox* Body, int32 SlotIndex)
 	const FText When = Save ? Save->DescribeSaveTime() : FText::GetEmpty();
 	UTextBlock* Line = FarmUI::MakeText(WidgetTree,
 		When.IsEmpty()
-			? NSLOCTEXT("SaveSlots", "NeverSaved", "Nothing saved here yet")
+			? NSLOCTEXT("SaveSlots", "NeverSaved", "Nothing Saved Here Yet")
 			: FText::Format(NSLOCTEXT("SaveSlots", "SavedAt", "Saved {0}"), When),
 		11.0f, false, FarmUI::Colors::Muted);
 	Body->AddChildToVerticalBox(Line)->SetPadding(FMargin(4.0f, 0.0f, 0.0f, 10.0f));
@@ -118,7 +118,7 @@ void USaveSlotWidget::PickSlot(int32 SlotIndex)
 		if (bOccupied)
 		{
 			System->AskConfirm(
-				FText::Format(NSLOCTEXT("SaveSlots", "OverwriteTitle", "Overwrite slot {0}?"), SlotLabel),
+				FText::Format(NSLOCTEXT("SaveSlots", "OverwriteTitle", "Overwrite Slot {0}?"), SlotLabel),
 				FText::Format(NSLOCTEXT("SaveSlots", "OverwriteQuestion", "{0} is already there and cannot be got back."),
 					GetSlotText(SlotIndex)),
 				NSLOCTEXT("SaveSlots", "OverwriteAccept", "Overwrite"), true,
@@ -142,7 +142,7 @@ void USaveSlotWidget::PickSlot(int32 SlotIndex)
 	if (System->Root() == EFarmMenu::PauseMenu)
 	{
 		System->AskConfirm(
-			NSLOCTEXT("SaveSlots", "LoadOverTitle", "Load over this farm?"),
+			NSLOCTEXT("SaveSlots", "LoadOverTitle", "Load Over This Farm?"),
 			NSLOCTEXT("SaveSlots", "LoadOverQuestion", "Anything since your last save will be lost."),
 			NSLOCTEXT("SaveSlots", "LoadOverAccept", "Load"), true,
 			[System, SlotIndex]() { System->LoadSlot(SlotIndex); });
@@ -159,7 +159,7 @@ void USaveSlotWidget::DeleteSlotAt(int32 SlotIndex)
 	if (!System || !UFarmSaveGame::SlotExists(SlotIndex)) return;
 
 	System->AskConfirm(
-		FText::Format(NSLOCTEXT("SaveSlots", "DeleteTitle", "Delete slot {0}?"), FText::AsNumber(SlotIndex + 1)),
+		FText::Format(NSLOCTEXT("SaveSlots", "DeleteTitle", "Delete Slot {0}?"), FText::AsNumber(SlotIndex + 1)),
 		FText::Format(NSLOCTEXT("SaveSlots", "DeleteQuestion", "{0} will be gone for good."), GetSlotText(SlotIndex)),
 		NSLOCTEXT("SaveSlots", "DeleteAccept", "Delete"), true,
 		[System, SlotIndex]() { System->DeleteSlot(SlotIndex); });

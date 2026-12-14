@@ -3,6 +3,8 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Buildings/FarmGreenhouse.h"
+#include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -165,6 +167,8 @@ void AFarmPrecipitation::UpdateDrops(float DeltaTime)
 	const FVector Scale(Look.Size.Y / 100.0f, Look.Size.X / 100.0f, 1.0f);
 	const FVector Corner = Centre - FVector(Box.X * 0.5f, Box.Y * 0.5f, 300.0f);
 
+	TArray<FBox> Shelters;
+	for (TActorIterator<AFarmGreenhouse> It(GetWorld()); It; ++It) Shelters.Add(It->GetShelter());
 	TArray<FTransform> Moved;
 	Moved.SetNum(Places.Num());
 	for (int32 Index = 0; Index < Places.Num(); ++Index)
@@ -178,7 +182,10 @@ void AFarmPrecipitation::UpdateDrops(float DeltaTime)
 			World.X += FMath::Sin(Time * 1.3f + Phases[Index]) * Look.Sway;
 			World.Y += FMath::Cos(Time * 0.9f + Phases[Index]) * Look.Sway;
 		}
-		Moved[Index] = FTransform(Turn, World, Scale);
+		// Nothing falls under a greenhouse roof.
+		bool bSheltered = false;
+		for (const FBox& Roof : Shelters) bSheltered |= Roof.IsInsideOrOn(World);
+		Moved[Index] = FTransform(Turn, World, bSheltered ? FVector::ZeroVector : Scale);
 	}
 	Drops->BatchUpdateInstancesTransforms(0, Moved, true, true, true);
 }
