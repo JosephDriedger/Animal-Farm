@@ -7,9 +7,9 @@
 FTransform FarmBuildingModels::FitTransform(const FFarmBuildingModel& Model, const FVector2D& Footprint)
 {
 	FBox Bounds(ForceInit);
-	for (const UStaticMesh* Part : Model.Parts)
+	for (int32 Index = 0; Index < Model.Parts.Num(); ++Index)
 	{
-		if (Part) Bounds += Part->GetBoundingBox();
+		if (const UStaticMesh* Part = Model.Parts[Index]) Bounds += Part->GetBoundingBox().ShiftBy(Model.OffsetOf(Index));
 	}
 	if (!Bounds.IsValid) return FTransform::Identity;
 
@@ -46,7 +46,7 @@ TArray<UStaticMeshComponent*> FarmBuildingModels::Dress(AActor* Actor, const FFa
 		Part->SetStaticMesh(Model.Parts[Index]);
 		Part->SetMobility(EComponentMobility::Movable);
 		Part->SetupAttachment(Actor->GetRootComponent());
-		Part->SetRelativeTransform(Fit);
+		Part->SetRelativeTransform(FTransform(Model.OffsetOf(Index)) * Fit);
 		Part->SetCollisionObjectType(ECC_WorldStatic);
 		Part->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		Part->SetCollisionResponseToAllChannels(ECR_Block);

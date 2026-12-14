@@ -9,7 +9,7 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 - **Free CC0 packs from Quaternius** (sheep and cow, farming animations) are listed below. The sheep arrived with #86.
 - **Two free Fab listings arrive with #86:** the Animated Farmer (Fab Standard License) for the shopkeeper, and Stylized farm objects (CC-BY, credited in the README) for the pen fences. Both were suggested by Quinn and added to Joseph's Fab library. The repo is private, as the Standard License requires.
 - **Free CC0 textures and models from Poly Haven** make up the ground and the wild plants (see [landscape.md](landscape.md)).
-- **Free CC0 building and decoration models** come from Quaternius (LowPoly Farm Buildings) and Kenney (Fantasy Town Kit), and the road textures from Poly Haven (see [farm-buildings.md](farm-buildings.md)).
+- **Free CC0 building and decoration models** come from Quaternius (LowPoly Farm Buildings, Fantasy Props MegaKit) and Kenney (Fantasy Town Kit), and the road textures from Poly Haven (see [farm-buildings.md](farm-buildings.md)).
 - All other content is ours, Epic engine content, or Mixamo. All of it passes.
 - The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
 
@@ -52,6 +52,8 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 | Decoration props: `cart` (with its wheels), `lantern`, `fountain-round`, `fountain-center`, `fountain-water`, `stall-bench`, `hedge-large`, `rock-large`, `tree-high-round`, palette texture `colormap` | `Content/_Main/Environment/Decor/`, raw files `Art/ThirdParty/Kenney/FantasyTownKit/` | [Fantasy Town Kit by Kenney](https://kenney.nl/assets/fantasy-town-kit) | CC0 1.0 (`License.txt` kept) | Pass |
 | Road textures `cobblestone_floor_04`, `gravel_floor` (each `_diff`, `_nor_dx`, `_arm`, 2K) | `Content/_Main/Environment/Roads/`, licence note `Art/ThirdParty/PolyHaven/License.txt` | [Poly Haven](https://polyhaven.com/textures) | CC0 1.0 (raw downloads not kept) | Pass |
 | Materials `M_RoadCobblestone`, `M_RoadGravel`, `M_KenneyColormap`, `M_FountainWater` | `Content/_Main/Environment/Roads/`, `Content/_Main/Environment/Decor/` | Made for this project | Ours | Pass |
+| Workshop props: `Barrel_Holder`, `Table_Large`, `Rope_1`, `Rope_2`, `FarmCrate_Empty`, `Workbench`, `Workbench_Drawers`, `Bucket_Wooden_1`, trim textures `T_Trim_Furniture_*`, `T_Trim_Metal_*`, material instances `MI_Trim_Furniture`, `MI_Trim_Metal` | `Content/_Main/Environment/Buildings/Workshop/`, raw files `Art/ThirdParty/Quaternius/FantasyPropsMegaKit/` | [Fantasy Props MegaKit by Quaternius](https://quaternius.itch.io/fantasy-props-megakit) (free Standard version) | CC0 1.0 (`License.txt` kept) | Pass |
+| Material `M_QuaterniusTrim` | `Content/_Main/Environment/Buildings/Workshop/` | Made for this project | Ours | Pass |
 | Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
 
 ## Removed
