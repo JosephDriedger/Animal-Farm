@@ -1,6 +1,6 @@
 # Farm buildings, roads and decorations
 
-Buildings stand on the farm as finished models (all but the sprinkler and greenhouse, which are built in code), and the player can lay roads and put down decorations in build mode.
+Buildings stand on the farm as finished models (all but the greenhouse, which is built in code), and the player can lay roads and put down decorations in build mode.
 
 ![A farmyard: barn, mill, silo, wind pump and warehouse along a cobbled road, with lanterns, a fountain, trees and a well in front](images/farmyard.png)
 ![Decorations up close: a fountain, lanterns, a tree and a well](images/farmyard-decorations.png)
@@ -18,8 +18,9 @@ Buildings stand on the farm as finished models (all but the sprinkler and greenh
 | Loom | A long table with coils of yarn on it | 2 × 1 |
 | Feed trough | A row of three wooden crates | 2 × 1 |
 | Farmhand workstation | A workbench with drawers, and a bucket at its end | 2 × 1 |
+| Sprinkler | A garden impact sprinkler: a wooden stake, a riser pipe and a nozzle arm. Made for this project (`Art/Models/Sprinkler/`), since no free model fit. | 1 × 1 |
 
-The sprinkler keeps its prop-built look: neither pack has a model that fits it.
+
 
 ![The workshop buildings: the feed trough crates, the cheese press barrels, the loom table with yarn, and the farmhand workbench](images/farmyard-workshops.png)
 
@@ -72,7 +73,7 @@ Decorations are always in the build menu, under **Roads & Decorations**. No blue
 ## Testing
 
 - `AnimalFarm.FarmBuildings.Models`: a barn in its model, fitted to its footprint, with the right collision; the mill's blades on the hub.
-- `AnimalFarm.FarmBuildings.Workshops`: the cheese press, loom, feed trough and workstation each wear their model, fit their footprint and stand on the ground; the yarn sits on the loom's table and the trough's crates stand in a row.
+- `AnimalFarm.FarmBuildings.Workshops`: the cheese press, sprinkler, loom, feed trough and workstation each wear their model, fit their footprint and stand on the ground; the yarn sits on the loom's table and the trough's crates stand in a row.
 - `AnimalFarm.FarmBuildings.Roads`: costs, paving, collision, moving and removing.
 - `AnimalFarm.FarmBuildings.Decorations`: every decoration is offered, priced and placeable; a fountain is placed, moved and removed.
 - Screenshots: `Farm.Showcase Farmyard quit` takes the three above.
