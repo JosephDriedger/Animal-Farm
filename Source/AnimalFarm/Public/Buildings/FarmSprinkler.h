@@ -43,7 +43,8 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
-	// A fence post with a watering can on top, both from the Stylized Farm Objects pack.
+	// A fence post with a watering can on top, both from the Stylized Farm Objects pack. Hidden
+	// once placement dresses it in its finished model (see AGridPlacement::Models).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Post;
 

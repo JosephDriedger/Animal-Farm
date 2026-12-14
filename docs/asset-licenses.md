@@ -54,6 +54,7 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 | Materials `M_RoadCobblestone`, `M_RoadGravel`, `M_KenneyColormap`, `M_FountainWater` | `Content/_Main/Environment/Roads/`, `Content/_Main/Environment/Decor/` | Made for this project | Ours | Pass |
 | Workshop props: `Barrel_Holder`, `Table_Large`, `Rope_1`, `Rope_2`, `FarmCrate_Empty`, `Workbench`, `Workbench_Drawers`, `Bucket_Wooden_1`, trim textures `T_Trim_Furniture_*`, `T_Trim_Metal_*`, material instances `MI_Trim_Furniture`, `MI_Trim_Metal` | `Content/_Main/Environment/Buildings/Workshop/`, raw files `Art/ThirdParty/Quaternius/FantasyPropsMegaKit/` | [Fantasy Props MegaKit by Quaternius](https://quaternius.itch.io/fantasy-props-megakit) (free Standard version) | CC0 1.0 (`License.txt` kept) | Pass |
 | Material `M_QuaterniusTrim` | `Content/_Main/Environment/Buildings/Workshop/` | Made for this project | Ours | Pass |
+| Sprinkler model `Sprinkler` | `Content/_Main/Environment/Buildings/Workshop/`, source `Art/Models/Sprinkler/` | Made for this project | Ours | Pass |
 | Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
 
 ## Removed

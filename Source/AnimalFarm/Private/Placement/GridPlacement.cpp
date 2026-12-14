@@ -74,6 +74,7 @@ namespace GridPlacement
 			{ TEXT("MillBlueprint"), { TEXT("F:Windmill"), TEXT("F:Windmill_Blades") }, 90.0f, 100.0f, nullptr },
 			{ TEXT("ShippingCartBlueprint"), { TEXT("D:cart"), TEXT("D:cart-wheel-left"), TEXT("D:cart-wheel-right") }, 90.0f, 1.4f, nullptr },
 			{ TEXT("CheesePressBlueprint"), { TEXT("W:Barrel_Holder") }, 90.0f, 1.3f, nullptr },
+			{ TEXT("SprinklerBlueprint"), { TEXT("W:Sprinkler") }, 90.0f, 1.5f, nullptr },
 			{ TEXT("LoomBlueprint"), { TEXT("W:Table_Large"), TEXT("W:Rope_1"), TEXT("W:Rope_2") }, 0.0f, 1.3f, nullptr,
 				{ FVector::ZeroVector, FVector(-70.0f, 0.0f, 84.0f), FVector(60.0f, 5.0f, 81.0f) } },
 			{ TEXT("FeedTroughBlueprint"), { TEXT("W:FarmCrate_Empty"), TEXT("W:FarmCrate_Empty"), TEXT("W:FarmCrate_Empty") }, 0.0f, 1.6f, nullptr,

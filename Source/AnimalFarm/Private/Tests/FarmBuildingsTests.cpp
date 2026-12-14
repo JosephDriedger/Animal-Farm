@@ -128,6 +128,7 @@ bool FFarmWorkshopModelsTest::RunTest(const FString& Parameters)
 	struct FCase { const TCHAR* ID; FIntPoint Cell; FIntPoint Size; int32 Parts; };
 	const FCase Cases[] = {
 		{ TEXT("CheesePressBlueprint"), FIntPoint(0, 0), FIntPoint(1, 1), 1 },
+		{ TEXT("SprinklerBlueprint"), FIntPoint(0, 3), FIntPoint(1, 1), 1 },
 		{ TEXT("LoomBlueprint"), FIntPoint(2, 0), FIntPoint(2, 1), 3 },
 		{ TEXT("FeedTroughBlueprint"), FIntPoint(5, 0), FIntPoint(2, 1), 3 },
 		{ TEXT("FarmhandWorkstationBlueprint"), FIntPoint(8, 0), FIntPoint(2, 1), 3 },
