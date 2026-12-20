@@ -16,6 +16,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Animals/AnimalPen.h"
+#include "Animals/FarmAnimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -703,8 +704,55 @@ void APlayerCharacter::Interact()
 	}
 	if (Target->Implements<UFarmToolTarget>())
 	{
-		ApplyTool(EFarmToolAction::Harvest, nullptr, Target);
+		if (ApplyTool(EFarmToolAction::Harvest, nullptr, Target)) return;
+		// Nothing to collect from a grown animal: the player may want to take it, to sell or move.
+		if (AFarmAnimal* Animal = Cast<AFarmAnimal>(Target)) OfferToTakeAnimal(Animal);
 	}
+}
+
+void APlayerCharacter::OfferToTakeAnimal(AFarmAnimal* Animal)
+{
+	if (!Animal || !Animal->CanBeTaken() || !InventoryComponent) return;
+	UItemDataAsset* Item = Animal->GetGrownItem();
+	if (InventoryComponent->GetAddableQuantity(Item) < 1)
+	{
+		UFarmAudioSubsystem::Play(this, EFarmSound::UIError);
+		return;
+	}
+
+	UFarmMenuSubsystem* System = Menus();
+	if (!System)
+	{
+		TakeAnimal(Animal);
+		return;
+	}
+	// Taking an animal can't be undone into the same animal (it comes back hungry), so it asks
+	// first. That also keeps a second press of E after collecting its wool from taking it.
+	const FText Name = Item->GetItemData().DisplayName;
+	System->AskConfirm(
+		FText::Format(NSLOCTEXT("Animals", "TakeTitle", "Take the {0}?"), Name),
+		FText::Format(NSLOCTEXT("Animals", "TakeQuestion",
+			"It goes in your bag as a {0}. Sell it at the shop or the shipping cart, or put it in another pen."), Name),
+		NSLOCTEXT("Animals", "TakeAccept", "Take It"), false,
+		[WeakSelf = TWeakObjectPtr<APlayerCharacter>(this), WeakAnimal = TWeakObjectPtr<AFarmAnimal>(Animal)]()
+		{
+			if (APlayerCharacter* Self = WeakSelf.Get()) Self->TakeAnimal(WeakAnimal.Get());
+		});
+}
+
+bool APlayerCharacter::TakeAnimal(AFarmAnimal* Animal)
+{
+	if (!Animal || !InventoryComponent) return false;
+	const FVector Where = Animal->GetActorLocation();
+	if (!Animal->TakeInto(InventoryComponent))
+	{
+		UFarmAudioSubsystem::Play(this, EFarmSound::UIError);
+		return false;
+	}
+	UFarmAudioSubsystem::PlayAtLocation(this, EFarmSound::PickUp, Where);
+	if (const TObjectPtr<UAnimSequenceBase>* Animation = ActionAnimations.Find(EFarmToolAction::PlaceAnimal)) PlayActionAnimation(*Animation);
+	RefreshInteractTarget();
+	return true;
 }
 
 void APlayerCharacter::OnUseTool()

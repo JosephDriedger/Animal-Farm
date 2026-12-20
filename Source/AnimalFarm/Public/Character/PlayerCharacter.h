@@ -8,6 +8,7 @@
 #include "Interactable/FarmToolTarget.h"
 #include "PlayerCharacter.generated.h"
 
+class AFarmAnimal;
 class UFarmInputConfig;
 class UStaticMeshComponent;
 class UPrimitiveComponent;
@@ -244,9 +245,20 @@ public:
 	void RefreshInteractTarget();
 
 	// E: interacts with the target. An object that only takes tools gets an empty-handed
-	// Harvest, so picking a ripe crop needs nothing in hand.
+	// Harvest, so picking a ripe crop needs nothing in hand. A grown animal with nothing to
+	// collect asks whether to take it instead (OfferToTakeAnimal).
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	void Interact();
+
+	// Asks the player to confirm, then takes Animal (TakeAnimal). With no menus to ask on, as in
+	// a test world with no local player, it takes it straight away. Does nothing to a baby or
+	// to an adult with its product waiting, and buzzes if the bag has no room.
+	void OfferToTakeAnimal(AFarmAnimal* Animal);
+
+	// Puts a grown animal into the inventory as its grown item (Grown Sheep), to sell or put in
+	// another pen. Returns true if it was taken.
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	bool TakeAnimal(AFarmAnimal* Animal);
 
 	// Left click: uses the held item on the target. Returns true if it did something.
 	UFUNCTION(BlueprintCallable, Category = "Interaction")

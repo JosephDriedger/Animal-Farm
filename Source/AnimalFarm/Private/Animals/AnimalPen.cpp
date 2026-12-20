@@ -284,11 +284,49 @@ bool AAnimalPen::CanTakeCrate(const UItemDataAsset* Crate) const
 
 AFarmAnimal* AAnimalPen::PlaceAnimalFromCrate(UItemDataAsset* Crate)
 {
-	UWorld* World = GetWorld();
-	if (!World || !CanTakeCrate(Crate)) return nullptr;
+	if (!CanTakeCrate(Crate)) return nullptr;
 
 	const TSubclassOf<AFarmAnimal>* Mapped = AnimalsByCrate.Find(Crate->GetItemData().ItemID);
-	const TSubclassOf<AFarmAnimal> Class = Mapped && *Mapped ? *Mapped : DefaultAnimalClass;
+	AFarmAnimal* Animal = SpawnAnimal(Mapped && *Mapped ? *Mapped : DefaultAnimalClass);
+	if (Animal) Animal->SetStage(EAnimalStage::Baby);
+	return Animal;
+}
+
+TSubclassOf<AFarmAnimal> AAnimalPen::AnimalClassForGrownItem(const UItemDataAsset* Item) const
+{
+	if (!Item || Item->GetItemData().ItemType != EItemType::GrownAnimal) return nullptr;
+	const FName ID = Item->GetItemData().ItemID;
+	if (ID.IsNone()) return nullptr;
+
+	// The pen already lists every kind of animal it holds, by crate.
+	TArray<TSubclassOf<AFarmAnimal>> Kinds;
+	for (const TPair<FName, TSubclassOf<AFarmAnimal>>& Entry : AnimalsByCrate) Kinds.AddUnique(Entry.Value);
+	Kinds.AddUnique(DefaultAnimalClass);
+	for (const TSubclassOf<AFarmAnimal>& Kind : Kinds)
+	{
+		if (Kind && Kind->GetDefaultObject<AFarmAnimal>()->GetGrownItemID() == ID) return Kind;
+	}
+	return nullptr;
+}
+
+bool AAnimalPen::CanTakeGrownAnimal(const UItemDataAsset* Item) const
+{
+	return !IsFull() && AnimalClassForGrownItem(Item) != nullptr;
+}
+
+AFarmAnimal* AAnimalPen::PlaceGrownAnimal(UItemDataAsset* Item)
+{
+	if (!CanTakeGrownAnimal(Item)) return nullptr;
+	AFarmAnimal* Animal = SpawnAnimal(AnimalClassForGrownItem(Item));
+	// A grown adult that hasn't eaten today, with no product on the way yet.
+	if (Animal) Animal->RestoreState(EAnimalStage::Adult, Animal->GetMealsToGrow(), false, false, 0);
+	return Animal;
+}
+
+AFarmAnimal* AAnimalPen::SpawnAnimal(TSubclassOf<AFarmAnimal> Class)
+{
+	UWorld* World = GetWorld();
+	if (!World || !Class) return nullptr;
 
 	FRandomStream Stream(FMath::Rand());
 	const FVector2D Point = FarmAnimals::RandomPointInPen(GetArea(), FenceMargin, Stream);
@@ -302,7 +340,6 @@ AFarmAnimal* AAnimalPen::PlaceAnimalFromCrate(UItemDataAsset* Crate)
 	AFarmAnimal* Animal = World->SpawnActor<AFarmAnimal>(Class, Location, Facing, Params);
 	if (!Animal) return nullptr;
 
-	Animal->SetStage(EAnimalStage::Baby);
 	AddAnimal(Animal);
 	return Animal;
 }
@@ -341,6 +378,7 @@ bool AAnimalPen::ApplyFarmTool_Implementation(EFarmToolAction Action, APlayerCha
 	switch (Action)
 	{
 	case EFarmToolAction::PlaceAnimal:
+		if (Item && Item->GetItemData().ItemType == EItemType::GrownAnimal) return PlaceGrownAnimal(Item) != nullptr;
 		return PlaceAnimalFromCrate(Item) != nullptr;
 	case EFarmToolAction::Feed:
 		for (AFarmAnimal* Animal : GetAnimals())

@@ -101,6 +101,29 @@ Feeding the pen itself feeds the first hungry animal in it that eats that food.
 
 Press E on an adult, or left-click it with an empty hand, to put its product into the inventory.
 
+## Selling and moving a grown animal
+
+Press E on an adult that has nothing to collect. A prompt asks whether to take it. Say yes and the animal leaves its pen and goes into the inventory as its grown item: `Sheep` (Grown Sheep, $100) or `Cow` (Grown Cow, $300) in `DT_Items`.
+
+- Sell it on the shop's Sell tab or leave it in a shipping cart, like any crop or product.
+- Or hold it and use it (left-click) on a pen, the same way as a crate. It goes back in as an adult that hasn't eaten today, so it can move to another pen.
+
+Babies can't be taken. An adult with wool or milk waiting gives that first, so the first E collects the product and only the next one asks. With no room in the inventory, the error sound plays and the animal stays.
+
+In code:
+
+| Call | Does |
+| --- | --- |
+| `AFarmAnimal::GetGrownItem()` | The item the animal becomes. It is `GrownItem` if set, otherwise the catalog's `GrownAnimal` item with the growth row's name. `BP_Sheep` and `BP_Cow` leave `GrownItem` empty and find `Sheep` and `Cow`. |
+| `AFarmAnimal::CanBeTaken()` / `TakeInto(Inventory)` | Takes an adult with no product waiting. It removes it from its pen and the world. Nothing changes if the item doesn't fit. |
+| `APlayerCharacter::OfferToTakeAnimal(Animal)` | The prompt E shows. With no menus, as in a test world, it takes the animal straight away. |
+| `AAnimalPen::AnimalClassForGrownItem(Item)` | Finds which animal Blueprint an item is, by asking each class in `AnimalsByCrate` (and `DefaultAnimalClass`) for its grown item. A new kind of animal needs no extra pen setting. |
+| `AAnimalPen::CanTakeGrownAnimal(Item)` / `PlaceGrownAnimal(Item)` | Puts a grown animal item back into the pen as an adult. |
+
+`AnimalFarm.Animals.TakeGrown` covers taking, the product-first rule, putting it back, full pens and bags, and selling.
+
+A new kind of animal only needs a `GrownAnimal` row in `DT_Items` named like its growth row, or `GrownItem` set on its Blueprint.
+
 ## Wandering (#17)
 
 Each animal waits a random time from `IdleTime`, then walks at `WalkSpeed` to a random spot in its pen. It gives up on a spot after 8 seconds in case something blocks it.

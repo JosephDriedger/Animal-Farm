@@ -14,7 +14,8 @@ EFarmToolAction FarmTools::ActionForItem(const UItemDataAsset* Item)
 		if (Data.ItemID == FName(TEXT("WateringCan"))) return EFarmToolAction::Water;
 		return EFarmToolAction::None;
 	case EItemType::Seed: return EFarmToolAction::Plant;
-	case EItemType::AnimalCrate: return EFarmToolAction::PlaceAnimal;
+	case EItemType::AnimalCrate:
+	case EItemType::GrownAnimal: return EFarmToolAction::PlaceAnimal;
 	case EItemType::Crop: return EFarmToolAction::Feed;
 	default: return EFarmToolAction::None;
 	}
