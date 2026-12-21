@@ -252,9 +252,11 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	Input->BindAction(FarmInput->PlotStart, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotStart);
 	Input->BindAction(FarmInput->PlotEnd, ETriggerEvent::Started, this, &APlayerCharacter::SetPlotEnd);
 
-	// Hotbar: the number keys pick a slot, Q and R (or the shoulders) step through the filled ones.
+	// Hotbar: the number keys pick a slot, the mouse wheel (or the shoulders) steps through the
+	// filled ones.
 	Input->BindAction(FarmInput->HotbarNext, ETriggerEvent::Started, this, &APlayerCharacter::HotbarNext);
 	Input->BindAction(FarmInput->HotbarPrevious, ETriggerEvent::Started, this, &APlayerCharacter::HotbarPrevious);
+	Input->BindAction(FarmInput->HotbarScroll, ETriggerEvent::Triggered, this, &APlayerCharacter::HotbarScroll);
 	for (int32 Index = 0; Index < FarmInput->HotbarSlots.Num(); ++Index)
 	{
 		Input->BindActionValueLambda(FarmInput->HotbarSlots[Index], ETriggerEvent::Started,
@@ -275,6 +277,30 @@ void APlayerCharacter::HotbarNext()
 void APlayerCharacter::HotbarPrevious()
 {
 	if (InventoryComponent && InventoryComponent->CycleHotbar(-1)) UFarmAudioSubsystem::Play(this, EFarmSound::UIClick);
+}
+
+void APlayerCharacter::ScrollHotbar(float Notches)
+{
+	// Turning the other way drops what was left over from the first direction.
+	if (Notches * HotbarScrollRemainder < 0.0f) HotbarScrollRemainder = 0.0f;
+	HotbarScrollRemainder += Notches;
+	// Allow for float error, so ten tenths of a notch still make one.
+	constexpr float Whole = 1.0f - UE_KINDA_SMALL_NUMBER;
+	while (HotbarScrollRemainder >= Whole)
+	{
+		HotbarScrollRemainder -= 1.0f;
+		HotbarPrevious();
+	}
+	while (HotbarScrollRemainder <= -Whole)
+	{
+		HotbarScrollRemainder += 1.0f;
+		HotbarNext();
+	}
+}
+
+void APlayerCharacter::HotbarScroll(const FInputActionValue& Value)
+{
+	ScrollHotbar(Value.Get<float>());
 }
 
 // Called when the game starts or when spawned
@@ -523,7 +549,7 @@ void APlayerCharacter::ZoomCamera(float Notches)
 
 void APlayerCharacter::Zoom(const FInputActionValue& Value)
 {
-	// The wheel sends whole notches; the stick sends a held value every frame, so scale it
+	// Ctrl and the wheel send whole notches; the stick sends a held value every frame, so scale it
 	// down to a steady rate.
 	const float Amount = Value.Get<float>();
 	ZoomCamera(FMath::Abs(Amount) >= 1.0f ? Amount : Amount * 0.1f);

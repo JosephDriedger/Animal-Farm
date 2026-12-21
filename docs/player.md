@@ -7,7 +7,8 @@ Built in code by `UFarmInputConfig` (`Source/AnimalFarm/Private/Input/FarmInputC
 | Action | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
 | Move | WASD, arrow keys | Left stick |
-| Zoom | Mouse wheel | Right stick up/down |
+| Zoom | Ctrl + mouse wheel | Right stick up/down |
+| Switch held item | Mouse wheel (down for next, up for previous), 1-8 | Right / left shoulder |
 | Interact | E | A / Cross |
 | Use held item | Left click, Space | X / Square, Right trigger |
 | Put a tile back | Right click | Left trigger |
@@ -18,6 +19,8 @@ Built in code by `UFarmInputConfig` (`Source/AnimalFarm/Private/Input/FarmInputC
 | Settings | F10 | |
 | Farm journal | J | Milestones and rank |
 | Skip the guide | F1 | |
+
+The mouse wheel is mapped twice: to `HotbarScroll` on its own, and to `Zoom` with a chord on `ZoomModifier` (Ctrl). Enhanced Input sees the chord and blocks the plain wheel mapping while Ctrl is held, so Ctrl and the wheel zoom without switching items. The wheel steps once per notch, skipping empty slots like the shoulders do; a touchpad's small scrolls add up to a notch (`APlayerCharacter::ScrollHotbar`, tested by `AnimalFarm.Player.HotbarWheel`). Q and R are free.
 
 The old `IMC_DefaultActions` / `IMC_GroundMovement` assets are still added by the controller, but nothing binds their actions any more, and the code context outranks them. They can be deleted in the editor once nothing else needs them.
 

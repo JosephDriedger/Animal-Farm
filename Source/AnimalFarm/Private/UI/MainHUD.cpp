@@ -290,7 +290,7 @@ void UMainHUD::CreateHotbar()
 	Content->AddChildToVerticalBox(Row);
 	UHorizontalBox* Hints = FarmUI::MakeHintBar(WidgetTree, {
 		{ NSLOCTEXT("HUD", "HotbarPickKey", "1-8"), NSLOCTEXT("HUD", "HotbarPickAction", "Hold") },
-		{ NSLOCTEXT("HUD", "HotbarSwitchKey", "Q / R"), NSLOCTEXT("HUD", "HotbarSwitchAction", "Switch") },
+		{ NSLOCTEXT("HUD", "HotbarSwitchKey", "Wheel"), NSLOCTEXT("HUD", "HotbarSwitchAction", "Switch") },
 		{ NSLOCTEXT("HUD", "HotbarUseKey", "Space / Click"), NSLOCTEXT("HUD", "HotbarUseAction", "Use") },
 		{ NSLOCTEXT("HUD", "JournalKey", "J"), NSLOCTEXT("HUD", "JournalAction", "Journal") } });
 	Content->AddChildToVerticalBox(Hints)->SetPadding(FMargin(4.0f, 8.0f, 0.0f, 0.0f));

@@ -10,6 +10,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputTriggers.h"
 #include "Input/FarmInputConfig.h"
 #include "Interactable/FarmToolTarget.h"
 #include "Tilemap/TileGrid.h"
@@ -47,6 +49,24 @@ namespace PlayerCoreTests
 	}
 
 	bool IsGamepadKey(const FKey& Key) { return Key.IsGamepadKey(); }
+
+	const FEnhancedActionKeyMapping* FindMapping(const UFarmInputConfig& Config, const UInputAction* Action, const FKey& Key)
+	{
+		return Config.Context->GetMappings().FindByPredicate([Action, &Key](const FEnhancedActionKeyMapping& Mapping)
+		{
+			return Mapping.Action == Action && Mapping.Key == Key;
+		});
+	}
+
+	// True if Mapping only fires while ChordAction (a held key) is down.
+	bool IsChordedOn(const FEnhancedActionKeyMapping* Mapping, const UInputAction* ChordAction)
+	{
+		return Mapping && Mapping->Triggers.ContainsByPredicate([ChordAction](const UInputTrigger* Trigger)
+		{
+			const UInputTriggerChordAction* Chord = Cast<UInputTriggerChordAction>(Trigger);
+			return Chord && Chord->ChordAction == ChordAction;
+		});
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmInputBindingsTest, "AnimalFarm.Player.InputBindings",
@@ -58,7 +78,11 @@ bool FFarmInputBindingsTest::RunTest(const FString& Parameters)
 	UFarmInputConfig* Config = UFarmInputConfig::Create(GetTransientPackage());
 	TestNotNull(TEXT("A mapping context is built"), Config->Context.Get());
 
+	// Every action works on both a keyboard and mouse and a gamepad. The hotbar's step buttons are
+	// the shoulders; with a mouse, the wheel steps instead (checked below).
 	TArray<UInputAction*> Actions = Config->ButtonActions();
+	Actions.Remove(Config->HotbarNext.Get());
+	Actions.Remove(Config->HotbarPrevious.Get());
 	Actions.Add(Config->Move);
 	Actions.Add(Config->Zoom);
 	for (const UInputAction* Action : Actions)
@@ -81,14 +105,27 @@ bool FFarmInputBindingsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("W moves"), Config->KeysFor(Config->Move).Contains(EKeys::W));
 	TestTrue(TEXT("The left stick moves"), Config->KeysFor(Config->Move).Contains(EKeys::Gamepad_Left2D));
 
-	// The hotbar: 1 to 8 pick a slot, Q/R and the shoulders step through it.
+	// The hotbar: 1 to 8 pick a slot, the mouse wheel and the shoulders step through it.
 	TestEqual(TEXT("One key per hotbar slot"), Config->HotbarSlots.Num(), UInventoryComponent::HotbarSize);
 	if (Config->HotbarSlots.Num() > 0) TestTrue(TEXT("1 picks the first slot"), Config->KeysFor(Config->HotbarSlots[0]).Contains(EKeys::One));
 	TestTrue(TEXT("The right shoulder steps on"), Config->KeysFor(Config->HotbarNext).Contains(EKeys::Gamepad_RightShoulder));
+	TestTrue(TEXT("The left shoulder steps back"), Config->KeysFor(Config->HotbarPrevious).Contains(EKeys::Gamepad_LeftShoulder));
+	const FEnhancedActionKeyMapping* HotbarWheel = FindMapping(*Config, Config->HotbarScroll, EKeys::MouseWheelAxis);
+	TestNotNull(TEXT("The mouse wheel steps through the hotbar"), HotbarWheel);
+	TestFalse(TEXT("The wheel steps without Ctrl"), IsChordedOn(HotbarWheel, Config->ZoomModifier));
+
+	// Ctrl and the wheel zoom. With the chord on the zoom mapping, Enhanced Input blocks every
+	// other mapping of the wheel while Ctrl is held, so the hotbar stays put.
+	TestTrue(TEXT("Ctrl is the zoom modifier"), Config->KeysFor(Config->ZoomModifier).Contains(EKeys::LeftControl));
+	TestTrue(TEXT("The wheel zooms only with Ctrl"),
+		IsChordedOn(FindMapping(*Config, Config->Zoom, EKeys::MouseWheelAxis), Config->ZoomModifier));
+	TestFalse(TEXT("The right stick zooms without Ctrl"),
+		IsChordedOn(FindMapping(*Config, Config->Zoom, EKeys::Gamepad_RightY), Config->ZoomModifier));
 
 	// No key may fire two different buttons.
 	TMap<FKey, const UInputAction*> Owner;
 	TArray<UInputAction*> AllButtons = Config->ButtonActions();
+	AllButtons.Add(Config->ZoomModifier);
 	for (UInputAction* Slot : Config->HotbarSlots) AllButtons.Add(Slot);
 	for (const UInputAction* Action : AllButtons)
 	{
@@ -102,6 +139,51 @@ bool FFarmInputBindingsTest::RunTest(const FString& Parameters)
 			Owner.Add(Key, Action);
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmHotbarWheelTest, "AnimalFarm.Player.HotbarWheel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmHotbarWheelTest::RunTest(const FString& Parameters)
+{
+	using namespace PlayerCoreTests;
+	FWorldScope Scope;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	APlayerCharacter* Player = Scope.World->SpawnActor<APlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("The player spawns"), Player)) return false;
+	UInventoryComponent* Inventory = Player->InventoryComponent;
+	if (!TestNotNull(TEXT("The player has an inventory"), Inventory)) return false;
+
+	// Three items in the first three hotbar slots, the first one held.
+	Inventory->AddItem(MakeItem(TEXT("Hoe"), EItemType::Tool));
+	Inventory->AddItem(MakeItem(TEXT("Can"), EItemType::Tool));
+	Inventory->AddItems(MakeItem(TEXT("Seeds"), EItemType::Seed), 5);
+	Inventory->SelectSlot(0);
+
+	// A notch is 1 on the wheel axis: down (negative) is the next item, up the previous.
+	Player->ScrollHotbar(-1.0f);
+	TestEqual(TEXT("A notch down holds the next item"), Inventory->GetSelectedSlot(), 1);
+	Player->ScrollHotbar(1.0f);
+	TestEqual(TEXT("A notch up goes back"), Inventory->GetSelectedSlot(), 0);
+	Player->ScrollHotbar(-2.0f);
+	TestEqual(TEXT("Two notches in one frame step twice"), Inventory->GetSelectedSlot(), 2);
+	Player->ScrollHotbar(-1.0f);
+	TestEqual(TEXT("Past the last item wraps to the first"), Inventory->GetSelectedSlot(), 0);
+	Player->ScrollHotbar(1.0f);
+	TestEqual(TEXT("Before the first item wraps to the last"), Inventory->GetSelectedSlot(), 2);
+
+	// A touchpad sends small amounts: they add up to a step.
+	for (int32 Tick = 0; Tick < 9; ++Tick) Player->ScrollHotbar(0.1f);
+	TestEqual(TEXT("Most of a notch does nothing yet"), Inventory->GetSelectedSlot(), 2);
+	Player->ScrollHotbar(0.1f);
+	TestEqual(TEXT("Ten tenths make one step"), Inventory->GetSelectedSlot(), 1);
+
+	// Turning back drops what was left over: 0.6 up and then 1 down is one step down, not 0.4.
+	Player->ScrollHotbar(0.6f);
+	Player->ScrollHotbar(-1.0f);
+	TestEqual(TEXT("Turning back starts the count again"), Inventory->GetSelectedSlot(), 2);
 	return true;
 }
 
