@@ -1,0 +1,6 @@
+wind1 by Luke.RUSTLTD (synthesized in Pure Data)
+Source: https://opengameart.org/content/wind1 (downloaded 2026-12-20)
+License: CC0 1.0 (as listed on the OpenGameArt page; the download has no license file)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Only wind1.wav of the five takes is kept. Mixed into Art/Audio/Ambient_FarmBirdsWind.wav.

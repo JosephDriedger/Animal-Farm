@@ -3,6 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "Audio/FarmAudioSettings.h"
 #include "Audio/FarmAudioSubsystem.h"
+#include "Sound/SoundBase.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAudioChannelTest, "AnimalFarm.Audio.Channels",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -39,6 +40,28 @@ bool FFarmAudioVolumeTest::RunTest(const FString& Parameters)
 	UFarmAudioSubsystem::Play(nullptr, EFarmSound::Sell);
 	UFarmAudioSubsystem::PlayAtLocation(Audio, EFarmSound::Drop, FVector::ZeroVector);
 	TestNull(TEXT("No subsystem without a game world"), UFarmAudioSubsystem::Get(Audio));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmAudioAssetsTest, "AnimalFarm.Audio.Assets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmAudioAssetsTest::RunTest(const FString& Parameters)
+{
+	// Every sound gameplay asks for has an asset in Config/DefaultGame.ini, and the ambient loop loops.
+	const UEnum* Sounds = StaticEnum<EFarmSound>();
+	for (int32 Index = 0; Index < Sounds->NumEnums() - 1; ++Index)
+	{
+		const EFarmSound Sound = static_cast<EFarmSound>(Sounds->GetValueByIndex(Index));
+		TestNotNull(FString::Printf(TEXT("%s has a sound"), *Sounds->GetNameStringByIndex(Index)), UFarmAudioSubsystem::GetSoundAsset(Sound));
+	}
+
+	const TSoftObjectPtr<USoundBase>& AmbientLoop = UFarmAudioSettings::Get()->AmbientLoop;
+	const USoundBase* Loop = AmbientLoop.IsNull() ? nullptr : AmbientLoop.LoadSynchronous();
+	if (TestNotNull(TEXT("Ambient loop is assigned"), Loop))
+	{
+		TestTrue(TEXT("Ambient loop loops"), Loop->IsLooping());
+	}
 	return true;
 }
 

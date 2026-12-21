@@ -1,0 +1,7 @@
+RPG Audio by Kenney (www.kenney.nl)
+Source: https://kenney.nl/assets/rpg-audio (downloaded 2026-12-20 from Kenney's upload at
+https://opengameart.org/content/50-rpg-sound-effects)
+Licence: Creative Commons Zero (CC0), see License.txt. Credit is optional.
+
+Only the clips the game plays are kept here. They are imported to Content/_Main/Audio
+(see docs/audio.md for which sound uses which clip).

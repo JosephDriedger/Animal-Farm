@@ -1,0 +1,7 @@
+100 CC0 SFX #2 by rubberduck
+Source: https://opengameart.org/content/100-cc0-sfx-2 (downloaded 2026-12-20)
+License: CC0 1.0 (as listed on the OpenGameArt page; the download has no license file)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Only the clips the game uses are kept here. Art/Audio/Water_Pour.wav is cut from
+sfx100v2_loop_water_01.ogg.

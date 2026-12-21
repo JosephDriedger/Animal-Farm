@@ -11,7 +11,7 @@ These defaults follow the design document's roles. The most specific matching ro
 | Asset or scope | Default editing owner |
 | --- | --- |
 | All maps (`Content/**/*.umap`, including `Content/Lvl_Main.umap`) and their external actors/objects (`__ExternalActors__`, `__ExternalObjects__`) | Quinn Thompson (`qthompson2`) |
-| `Content/_Main/Data/`, `Content/_Main/UI/`, and future inventory, storage, shop, build-mode UI, menu, item icon, or sound assets | Joey Driedger (`JosephDriedger`) |
+| `Content/_Main/Data/`, `Content/_Main/UI/`, `Content/_Main/Audio/`, and future inventory, storage, shop, build-mode UI, menu, item icon, or sound assets | Joey Driedger (`JosephDriedger`) |
 | `Content/_Main/Input/`, `Content/_Main/Character/`, and NPC/interaction assets (including `BP_PlayerCharacter` and `BP_AnimalFarmPlayerController`) | Jeffrey Chou (`Jeffrey-Chou`) |
 | Environment, tile, building, growth, automation, and persistence assets | Quinn Thompson (`qthompson2`) |
 | `Content/_Main/Blueprints/BP_AnimalFarmGameMode.uasset` and any other asset without a more specific assignment | Jeffrey Chou (`Jeffrey-Chou`) |
@@ -59,6 +59,9 @@ Status: active | handed back (link merged PR or replacement handoff)
 - "LowPoly Crops Pack" (Nature Crops Pack) by Quaternius, from [OpenGameArt](https://opengameart.org/content/lowpoly-crops-pack) (CC0). Used for the growing crops and the produce on the shop stall.
 - Ground textures, grass, weeds, flowers, shrubs, rocks and trees from [Poly Haven](https://polyhaven.com) (CC0).
 - Interface panels, buttons and ribbons from "UI Pack - Adventure" by [Kenney](https://kenney.nl/assets/ui-pack-adventure) (CC0).
+- Sound effects from "Interface Sounds" and "RPG Audio" by [Kenney](https://kenney.nl/assets/category:Audio) (CC0).
+- Sound effects from "100 CC0 SFX #2" and "80 CC0 RPG SFX" by rubberduck, from [OpenGameArt](https://opengameart.org/content/100-cc0-sfx-2) (CC0).
+- Birdsong from "Ambient Bird Sounds" by isaiah658 and wind from "wind1" by Luke.RUSTLTD, both from [OpenGameArt](https://opengameart.org/content/ambient-bird-sounds) (CC0). Used for the farm's background loop.
 - [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka) by the Fredoka Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 
 Full source and licence list: `docs/asset-licenses.md`.

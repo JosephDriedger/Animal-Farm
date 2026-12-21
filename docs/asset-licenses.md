@@ -10,6 +10,7 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 - **Two free Fab listings arrive with #86:** the Animated Farmer (Fab Standard License) for the shopkeeper, and Stylized farm objects (CC-BY, credited in the README) for the pen fences. Both were suggested by Quinn and added to Joseph's Fab library. The repo is private, as the Standard License requires.
 - **Free CC0 textures and models from Poly Haven** make up the ground and the wild plants (see [landscape.md](landscape.md)).
 - **Free CC0 building and decoration models** come from Quaternius (LowPoly Farm Buildings, Fantasy Props MegaKit) and Kenney (Fantasy Town Kit), and the road textures from Poly Haven (see [farm-buildings.md](farm-buildings.md)).
+- **Free CC0 sounds** come from Kenney (Interface Sounds, RPG Audio) and from rubberduck, isaiah658 and Luke.RUSTLTD on OpenGameArt (see [audio.md](audio.md)). They were added on 2026-12-20.
 - All other content is ours, Epic engine content, or Mixamo. All of it passes.
 - The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
 
@@ -55,7 +56,13 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 | Workshop props: `Barrel_Holder`, `Table_Large`, `Rope_1`, `Rope_2`, `FarmCrate_Empty`, `Workbench`, `Workbench_Drawers`, `Bucket_Wooden_1`, trim textures `T_Trim_Furniture_*`, `T_Trim_Metal_*`, material instances `MI_Trim_Furniture`, `MI_Trim_Metal` | `Content/_Main/Environment/Buildings/Workshop/`, raw files `Art/ThirdParty/Quaternius/FantasyPropsMegaKit/` | [Fantasy Props MegaKit by Quaternius](https://quaternius.itch.io/fantasy-props-megakit) (free Standard version) | CC0 1.0 (`License.txt` kept) | Pass |
 | Material `M_QuaterniusTrim` | `Content/_Main/Environment/Buildings/Workshop/` | Made for this project | Ours | Pass |
 | Sprinkler model `Sprinkler` | `Content/_Main/Environment/Buildings/Workshop/`, source `Art/Models/Sprinkler/` | Made for this project | Ours | Pass |
-| Sound effects | Set in Project Settings → Farm Audio | None assigned yet | n/a | Add a row for each sound when one is assigned |
+| Sounds `S_UIClick`, `S_UIOpen`, `S_UIClose`, `S_UIError`, `S_PromptComplete`, `S_Harvest`, `S_PickUp` | `Content/_Main/Audio/`, raw files `Art/ThirdParty/Kenney/InterfaceSounds/` | [Interface Sounds by Kenney](https://kenney.nl/assets/interface-sounds), downloaded from [Kenney's OpenGameArt upload](https://opengameart.org/content/interface-sounds) | CC0 1.0 (`License.txt` kept) | Pass |
+| Sounds `S_ClearTile`, `S_Plant`, `S_Drop`, `S_Sell` | `Content/_Main/Audio/`, raw files `Art/ThirdParty/Kenney/RPGAudio/` | [RPG Audio by Kenney](https://kenney.nl/assets/rpg-audio), downloaded from [Kenney's OpenGameArt upload](https://opengameart.org/content/50-rpg-sound-effects) | CC0 1.0 (`License.txt` kept) | Pass |
+| Sounds `S_PlacePlot`, `S_Water` (cut from `sfx100v2_loop_water_01` into `Art/Audio/Water_Pour.wav`) | `Content/_Main/Audio/`, raw files `Art/ThirdParty/Rubberduck/100CC0SFX2/` | [100 CC0 SFX #2 by rubberduck](https://opengameart.org/content/100-cc0-sfx-2) | CC0 1.0 (`License.txt` written from the listing; the download has none) | Pass |
+| Sounds `S_Feed`, `S_Buy`, `S_Coin` | `Content/_Main/Audio/`, raw files `Art/ThirdParty/Rubberduck/80CC0RPGSFX/` | [80 CC0 RPG SFX by rubberduck](https://opengameart.org/content/80-cc0-rpg-sfx) | CC0 1.0 (`License.txt` written from the listing; the download has none) | Pass |
+| Birdsong in the ambient loop `S_AmbientFarm` | `Content/_Main/Audio/`, raw file `Art/ThirdParty/Isaiah658/AmbientBirdSounds/` | [Ambient Bird Sounds by isaiah658](https://opengameart.org/content/ambient-bird-sounds) | CC0 1.0 (`License.txt` written from the listing). Credit is appreciated, so it is in the README. | Pass |
+| Wind in the ambient loop `S_AmbientFarm` | `Content/_Main/Audio/`, raw file `Art/ThirdParty/LukeRUSTLTD/Wind/wind1.wav` | [wind1 by Luke.RUSTLTD](https://opengameart.org/content/wind1) | CC0 1.0 (`License.txt` written from the listing) | Pass |
+| Ambient loop `Art/Audio/Ambient_FarmBirdsWind.wav` and watering clip `Art/Audio/Water_Pour.wav` (see [audio.md](audio.md)) | `Art/Audio/` | Mixed and cut for this project from the CC0 clips above | Ours (from CC0 sources) | Pass |
 
 ## Removed
 
