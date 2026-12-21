@@ -65,6 +65,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void HotbarPrevious();
 
+	// The mouse wheel: steps the hotbar by Notches, down (negative) to the next filled slot and
+	// up to the previous one. A touchpad's small amounts add up to a whole notch.
+	void ScrollHotbar(float Notches);
+
 	// Tile/tool handlers validate their action, then consume a held unit only on success.
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnHeldItemUseRequested OnHeldItemUseRequested;
@@ -209,7 +213,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "100"))
 	float DefaultZoom = 1100.0f;
 
-	// Arm length change per mouse-wheel notch.
+	// Arm length change per mouse-wheel notch (with Ctrl held).
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "1"))
 	float ZoomStep = 150.0f;
 
@@ -314,6 +318,8 @@ protected:
 
 	void Zoom(const FInputActionValue& Value);
 
+	void HotbarScroll(const FInputActionValue& Value);
+
 	void OnUseTool();
 
 	UPROPERTY(BlueprintReadOnly, Category = "Grid")
@@ -346,6 +352,9 @@ private:
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> HighlightedPrimitives;
 
 	float TargetZoom = 1100.0f;
+
+	// Wheel movement not yet worth a whole hotbar step.
+	float HotbarScrollRemainder = 0.0f;
 
 	bool bActionInProgress = false;
 	FTimerHandle ActionTimer;

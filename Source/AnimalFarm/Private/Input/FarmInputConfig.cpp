@@ -3,6 +3,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "InputTriggers.h"
 
 namespace
 {
@@ -70,9 +71,21 @@ UFarmInputConfig* UFarmInputConfig::Create(UObject* Outer)
 		Stick.Modifiers.Add(DeadZone(Context));
 	}
 
-	// Zoom: the mouse wheel, or the right stick up and down.
+	// Zoom: Ctrl and the mouse wheel, or the right stick up and down. The wheel on its own steps
+	// through the hotbar (below).
 	Config->Zoom = Config->MakeAction(TEXT("IA_FarmZoom"), false, true);
-	Context->MapKey(Config->Zoom, EKeys::MouseWheelAxis);
+	Config->ZoomModifier = Config->MakeAction(TEXT("IA_FarmZoomModifier"), false, false);
+	Config->MapButton(Config->ZoomModifier, { EKeys::LeftControl, EKeys::RightControl });
+	{
+		FEnhancedActionKeyMapping& Wheel = Context->MapKey(Config->Zoom, EKeys::MouseWheelAxis);
+		UInputTriggerChordAction* WithCtrl = NewObject<UInputTriggerChordAction>(Context);
+		WithCtrl->ChordAction = Config->ZoomModifier;
+		Wheel.Triggers.Add(WithCtrl);
+		// Fire only on the frames the wheel turns, not every frame Ctrl is held.
+		UInputTriggerDown* Turning = NewObject<UInputTriggerDown>(Context);
+		Turning->ActuationThreshold = UE_SMALL_NUMBER;
+		Wheel.Triggers.Add(Turning);
+	}
 	{
 		FEnhancedActionKeyMapping& Stick = Context->MapKey(Config->Zoom, EKeys::Gamepad_RightY);
 		Stick.Modifiers.Add(DeadZone(Context));
@@ -104,11 +117,16 @@ UFarmInputConfig* UFarmInputConfig::Create(UObject* Outer)
 	Config->Pause = Config->MakeAction(TEXT("IA_FarmPause"), false, false);
 	Config->MapButton(Config->Pause, { EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right });
 
-	// Hotbar: step through the filled slots, or pick one with the number keys.
+	// Hotbar: step through the filled slots with the wheel or the shoulders, or pick one with the
+	// number keys. The wheel is an axis rather than two buttons so a quick spin steps once per
+	// notch. Zoom's Ctrl chord on the same axis makes Enhanced Input block this mapping while
+	// Ctrl is held, so Ctrl and the wheel only zoom.
 	Config->HotbarNext = Config->MakeAction(TEXT("IA_FarmHotbarNext"), false, false);
-	Config->MapButton(Config->HotbarNext, { EKeys::R, EKeys::Gamepad_RightShoulder });
+	Config->MapButton(Config->HotbarNext, { EKeys::Gamepad_RightShoulder });
 	Config->HotbarPrevious = Config->MakeAction(TEXT("IA_FarmHotbarPrevious"), false, false);
-	Config->MapButton(Config->HotbarPrevious, { EKeys::Q, EKeys::Gamepad_LeftShoulder });
+	Config->MapButton(Config->HotbarPrevious, { EKeys::Gamepad_LeftShoulder });
+	Config->HotbarScroll = Config->MakeAction(TEXT("IA_FarmHotbarScroll"), false, true);
+	Context->MapKey(Config->HotbarScroll, EKeys::MouseWheelAxis);
 	const FKey NumberKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six,
 		EKeys::Seven, EKeys::Eight };
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(NumberKeys); ++Index)

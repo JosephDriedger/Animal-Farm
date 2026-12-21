@@ -1,6 +1,6 @@
 # Player inventory
 
-Press **I** to open the inventory. The player has 24 slots: the **hotbar** (slots 1-8, the bar along the bottom of the screen) and the **bag** (two rows of 8 above it). The panel shows the bag on top and the hotbar row underneath, numbered like the bar on screen. Only hotbar items can be held: press **1-8**, **Q/R** or click the bar on screen. The held slot is green. The first pickup selects a slot automatically when nothing is held.
+Press **I** to open the inventory. The player has 24 slots: the **hotbar** (slots 1-8, the bar along the bottom of the screen) and the **bag** (two rows of 8 above it). The panel shows the bag on top and the hotbar row underneath, numbered like the bar on screen. Only hotbar items can be held: press **1-8**, turn the **mouse wheel** (down for the next item, up for the previous) or click the bar on screen. The held slot is green. The first pickup selects a slot automatically when nothing is held.
 
 ![The inventory panel](images/inventory-panel.png)
 

@@ -11,8 +11,10 @@ class UInputMappingContext;
 // Every player action and its keyboard and gamepad keys (#10), built in code rather than as
 // editor assets so the bindings can be read, reviewed and tested as text.
 //
-// Move is a 2D axis: X is right, Y is forward, both relative to the camera. Zoom is a 1D
-// axis: positive zooms in. The rest are buttons that fire once per press.
+// Move is a 2D axis: X is right, Y is forward, both relative to the camera. Zoom and
+// HotbarScroll are 1D axes, both on the mouse wheel: positive is the wheel turned up. The
+// wheel alone steps through the hotbar; with Ctrl held it zooms instead. The rest are buttons
+// that fire once per press.
 UCLASS()
 class ANIMALFARM_API UFarmInputConfig : public UObject
 {
@@ -26,6 +28,8 @@ public:
 
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Move;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Zoom;
+	// Ctrl: held, it turns the mouse wheel from switching items to zooming.
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ZoomModifier;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Interact;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> UseTool;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PlotStart;
@@ -34,8 +38,11 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> DropItem;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BuildMode;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Pause;
+	// The shoulder buttons. With a mouse, HotbarScroll does the same job.
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HotbarNext;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HotbarPrevious;
+	// The mouse wheel: down steps to the next filled slot, up to the previous one.
+	UPROPERTY(Transient) TObjectPtr<UInputAction> HotbarScroll;
 	// Keys 1 to 8, one action per hotbar slot. Keyboard only: a gamepad steps with the shoulders.
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> HotbarSlots;
 
@@ -47,7 +54,8 @@ public:
 	// The keys mapped to Action in this config's context.
 	TArray<FKey> KeysFor(const UInputAction* Action) const;
 
-	// The button actions, for checks that every one has both kinds of binding.
+	// The button actions, for checks that every one has both kinds of binding (the hotbar's
+	// step buttons get theirs on a mouse from HotbarScroll) and that no two share a key.
 	TArray<UInputAction*> ButtonActions() const;
 
 private:
