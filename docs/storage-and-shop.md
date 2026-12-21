@@ -26,7 +26,7 @@ Add a `UShopComponent` to the shop actor. Prices always come from the item's `DT
 | `Stock` | Empty: sell every `Catalog` item of a buyable type |
 | `Catalog` | Assign `DA_ItemCatalog` |
 | `BuyableTypes` | Seed, AnimalCrate (baby animals), BuildingMaterial, BuildingBlueprint |
-| `SellableTypes` | Crop, GrownAnimal, AnimalProduct, Goods |
+| `SellableTypes` | Crop, GrownAnimal (an adult taken from its pen, see `animals.md`), AnimalProduct, Goods |
 
 `Buy(Inventory, Wallet, Item, Quantity)` and `Sell(...)` return an `EShopResult`. Each transaction is checked completely before anything changes, so a failure leaves money and inventory untouched:
 

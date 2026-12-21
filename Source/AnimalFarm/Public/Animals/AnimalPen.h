@@ -72,6 +72,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Pen")
 	AFarmAnimal* PlaceAnimalFromCrate(UItemDataAsset* Crate);
 
+	// The animal Blueprint a grown animal item (Grown Sheep) is, out of the classes in
+	// AnimalsByCrate and DefaultAnimalClass: the one whose grown item has the same ID. Null if
+	// none matches or Item is not a grown animal.
+	TSubclassOf<AFarmAnimal> AnimalClassForGrownItem(const UItemDataAsset* Item) const;
+
+	// Whether Item is a grown animal this pen knows and there is room for it.
+	UFUNCTION(BlueprintPure, Category = "Pen")
+	bool CanTakeGrownAnimal(const UItemDataAsset* Item) const;
+
+	// Puts a grown animal item back into the pen as an adult, hungry for the day. Null if
+	// CanTakeGrownAnimal is false or the spawn failed. The caller uses up the item.
+	UFUNCTION(BlueprintCallable, Category = "Pen")
+	AFarmAnimal* PlaceGrownAnimal(UItemDataAsset* Item);
+
 	// Adds an existing animal (a loaded save) to the pen.
 	UFUNCTION(BlueprintCallable, Category = "Pen")
 	bool AddAnimal(AFarmAnimal* Animal);
@@ -81,8 +95,8 @@ public:
 	// The pen whose floor contains Location, or null.
 	static AAnimalPen* FindPenAt(UWorld* World, const FVector& Location);
 
-	// IFarmToolTarget: a crate places an animal. Feeding the pen feeds the first hungry animal
-	// that eats the food.
+	// IFarmToolTarget: a crate places a baby animal and a grown animal item an adult. Feeding
+	// the pen feeds the first hungry animal that eats the food.
 	virtual bool ApplyFarmTool_Implementation(EFarmToolAction Action, APlayerCharacter* User, UItemDataAsset* Item) override;
 
 protected:
@@ -159,4 +173,6 @@ private:
 	void LayoutFences();
 	void LayoutWalls();
 	void PruneAnimals();
+	// Spawns an animal of Class somewhere in the pen and adds it. Null if the spawn failed.
+	AFarmAnimal* SpawnAnimal(TSubclassOf<AFarmAnimal> Class);
 };

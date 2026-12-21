@@ -11,6 +11,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/AnimalGrowthData.h"
+#include "Data/ItemCatalog.h"
 #include "Data/ItemDataAsset.h"
 #include "Engine/DataTable.h"
 #include "Engine/SkeletalMesh.h"
@@ -86,6 +87,8 @@ AFarmAnimal::AFarmAnimal()
 	PlaceholderBody->SetRelativeScale3D(FVector(0.8f, 0.5f, 0.6f));
 	static ConstructorHelpers::FObjectFinder<UDataTable> DefaultGrowth(TEXT("/Game/_Main/Data/DT_AnimalGrowth.DT_AnimalGrowth"));
 	if (DefaultGrowth.Succeeded()) GrowthTable = DefaultGrowth.Object;
+	static ConstructorHelpers::FObjectFinder<UItemCatalog> DefaultCatalog(TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+	if (DefaultCatalog.Succeeded()) Catalog = DefaultCatalog.Object;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BodyMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (BodyMesh.Succeeded()) PlaceholderBody->SetStaticMesh(BodyMesh.Object);
@@ -220,6 +223,33 @@ bool AFarmAnimal::CollectProduct(UInventoryComponent* Inventory)
 	bProductReady = false;
 	RefreshNeeds();
 	UFarmMilestonesComponent::Report(this, EFarmStat::AnimalProducts);
+	return true;
+}
+
+UItemDataAsset* AFarmAnimal::GetGrownItem() const
+{
+	if (GrownItem) return GrownItem;
+	if (!Catalog) return nullptr;
+	UItemDataAsset* Found = Catalog->FindItem(GetGrowthRowName());
+	return Found && Found->GetItemData().ItemType == EItemType::GrownAnimal ? Found : nullptr;
+}
+
+FName AFarmAnimal::GetGrownItemID() const
+{
+	return ItemID(GetGrownItem());
+}
+
+bool AFarmAnimal::CanBeTaken() const
+{
+	return Stage == EAnimalStage::Adult && !HasProductReady() && GetGrownItem() != nullptr;
+}
+
+bool AFarmAnimal::TakeInto(UInventoryComponent* Inventory)
+{
+	if (!Inventory || !CanBeTaken()) return false;
+	if (!Inventory->AddItem(GetGrownItem())) return false;
+	if (AAnimalPen* MyPen = Pen.Get()) MyPen->RemoveAnimal(this);
+	Destroy();
 	return true;
 }
 

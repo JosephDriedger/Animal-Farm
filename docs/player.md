@@ -33,7 +33,7 @@ The player can't walk through anything with blocking collision, which already co
 
 Every tick the player picks the nearest thing roughly in front of it, within `InteractReach`, that implements `IInteractable` or `IFarmToolTarget`. A flat marker sits under that target. With no target, the marker sits on the tile in front. The target's meshes also get custom depth turned on, so an outline post-process material will pick them up if the level adds one.
 
-- **E** calls `IInteractable::Interact` on the target (shop stall, storage, pickups). On something that only takes tools, E harvests empty-handed.
+- **E** calls `IInteractable::Interact` on the target (shop stall, storage, pickups). On something that only takes tools, E harvests empty-handed. On a grown animal with nothing to collect, it asks whether to take the animal (see [animals.md](animals.md)).
 - **Left click** uses the held item.
 
 ## Tools
@@ -47,6 +47,7 @@ The held item decides the action (`FarmTools::ActionForItem`):
 | Watering can | Water | |
 | Seeds | Plant | Yes |
 | Animal crate | PlaceAnimal | Yes |
+| Grown animal (Grown Sheep) | PlaceAnimal: back into a pen as an adult | Yes |
 | Crop | Feed | Yes |
 
 The player calls `ApplyFarmTool(Action, Player, Item)` on the target. Implement `IFarmToolTarget` (C++ or Blueprint) on crops, plots, animals and pens, and return `true` only when the action happened. The player handles the item and the sound. Clearing land needs no target: with the hoe, the player removes the top tile one cell in front. An animal crate needs no target either: it goes into the pen the player is facing or standing in (see [animals.md](animals.md)).

@@ -156,6 +156,7 @@ bool FFarmToolActionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The watering can waters"), ActionForItem(MakeItem(TEXT("WateringCan"), EItemType::Tool)), EFarmToolAction::Water);
 	TestEqual(TEXT("Seeds plant"), ActionForItem(MakeItem(TEXT("WheatSeed"), EItemType::Seed)), EFarmToolAction::Plant);
 	TestEqual(TEXT("A crate places an animal"), ActionForItem(MakeItem(TEXT("SheepCrate"), EItemType::AnimalCrate)), EFarmToolAction::PlaceAnimal);
+	TestEqual(TEXT("A grown animal goes back in a pen"), ActionForItem(MakeItem(TEXT("Sheep"), EItemType::GrownAnimal)), EFarmToolAction::PlaceAnimal);
 	TestEqual(TEXT("A crop feeds"), ActionForItem(MakeItem(TEXT("Wheat"), EItemType::Crop)), EFarmToolAction::Feed);
 	TestEqual(TEXT("Wood does nothing"), ActionForItem(MakeItem(TEXT("Wood"), EItemType::BuildingMaterial)), EFarmToolAction::None);
 	TestEqual(TEXT("An unknown tool does nothing"), ActionForItem(MakeItem(TEXT("Shovel"), EItemType::Tool)), EFarmToolAction::None);

@@ -22,7 +22,8 @@ enum class EFarmToolAction : uint8
 	Harvest,
 	// Seeds: plants a farmland plot.
 	Plant,
-	// Animal crate: places a baby animal in a pen.
+	// Animal crate: places a baby animal in a pen. A grown animal (Grown Sheep) goes back in
+	// as an adult.
 	PlaceAnimal
 };
 

@@ -4,7 +4,9 @@
 #include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Character/PlayerCharacter.h"
+#include "Components/CurrencyComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Components/ShopComponent.h"
 #include "Components/NeedIndicatorComponent.h"
 #include "Data/AnimalGrowthData.h"
 #include "Data/ItemCatalog.h"
@@ -453,6 +455,111 @@ bool FCowTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A fed cow has milk ready"), Cow->HasProductReady());
 
 	Cow->Destroy();
+	Pen->Destroy();
+	return true;
+}
+
+// A grown animal can be taken out of its pen as an item, sold at the shop, or put back in a pen.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTakeGrownAnimalTest, "AnimalFarm.Animals.TakeGrown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FTakeGrownAnimalTest::RunTest(const FString& Parameters)
+{
+	using namespace AnimalTests;
+	UItemCatalog* Catalog = LoadObject<UItemCatalog>(nullptr, TEXT("/Game/_Main/Data/Items/DA_ItemCatalog.DA_ItemCatalog"));
+	UClass* PenClass = LoadClass<AAnimalPen>(nullptr, TEXT("/Game/_Main/Blueprints/Animals/BP_AnimalPen.BP_AnimalPen_C"));
+	UClass* SheepClass = LoadClass<AFarmAnimal>(nullptr, TEXT("/Game/_Main/Blueprints/Animals/BP_Sheep.BP_Sheep_C"));
+	UClass* CowClass = LoadClass<AFarmAnimal>(nullptr, TEXT("/Game/_Main/Blueprints/Animals/BP_Cow.BP_Cow_C"));
+	if (!TestNotNull(TEXT("The item catalog loads"), Catalog) || !TestNotNull(TEXT("BP_AnimalPen loads"), PenClass)
+		|| !TestNotNull(TEXT("BP_Sheep loads"), SheepClass) || !TestNotNull(TEXT("BP_Cow loads"), CowClass)) return false;
+	UItemDataAsset* SheepCrate = Catalog->FindItem(TEXT("SheepCrate"));
+	UItemDataAsset* GrownSheep = Catalog->FindItem(TEXT("Sheep"));
+	UItemDataAsset* GrownCow = Catalog->FindItem(TEXT("Cow"));
+	UItemDataAsset* Wool = Catalog->FindItem(TEXT("Wool"));
+	if (!TestNotNull(TEXT("The sheep crate is an item"), SheepCrate) || !TestNotNull(TEXT("A grown sheep is an item"), GrownSheep)
+		|| !TestNotNull(TEXT("A grown cow is an item"), GrownCow) || !TestNotNull(TEXT("Wool is an item"), Wool)) return false;
+
+	// Each shipped animal knows the item it becomes.
+	TestEqual(TEXT("A sheep becomes a grown sheep"), SheepClass->GetDefaultObject<AFarmAnimal>()->GetGrownItem(), GrownSheep);
+	TestEqual(TEXT("A cow becomes a grown cow"), CowClass->GetDefaultObject<AFarmAnimal>()->GetGrownItem(), GrownCow);
+	TestNull(TEXT("An animal with no grown item in the catalog has none"), GetDefault<AFarmAnimal>()->GetGrownItem());
+
+	FWorldScope Scope;
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AAnimalPen* Pen = Scope.World->SpawnActor<AAnimalPen>(PenClass, FVector(1000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+	APlayerCharacter* Player = Spawn<APlayerCharacter>(Scope.World, FVector(1000.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("The pen spawns"), Pen) || !TestNotNull(TEXT("The player spawns"), Player)) return false;
+	UInventoryComponent* Bag = Player->InventoryComponent;
+	TestEqual(TEXT("The pen turns a grown sheep into a sheep"), Pen->AnimalClassForGrownItem(GrownSheep).Get(), SheepClass);
+	TestEqual(TEXT("And a grown cow into a cow"), Pen->AnimalClassForGrownItem(GrownCow).Get(), CowClass);
+	TestNull(TEXT("A crate is not a grown animal"), Pen->AnimalClassForGrownItem(SheepCrate).Get());
+
+	// A lamb isn't ready to sell.
+	AFarmAnimal* Sheep = Pen->PlaceAnimalFromCrate(SheepCrate);
+	if (!TestNotNull(TEXT("A lamb appears"), Sheep)) return false;
+	TestFalse(TEXT("A lamb can't be taken"), Sheep->CanBeTaken());
+	Player->OfferToTakeAnimal(Sheep);
+	TestTrue(TEXT("Offering to take a lamb leaves it in the pen"), Pen->GetAnimals().Contains(Sheep));
+
+	// A grown sheep with wool waiting gives the wool first, so taking it never loses any.
+	Sheep->RestoreState(EAnimalStage::Adult, 3, false, true);
+	TestFalse(TEXT("A sheep with wool waiting can't be taken"), Sheep->CanBeTaken());
+	TestFalse(TEXT("TakeInto refuses it too"), Sheep->TakeInto(Bag));
+
+	// Facing the sheep, E collects the wool, and E again takes the sheep. A real game asks first;
+	// this world has no local player to ask, so it takes it straight away.
+	Sheep->SetActorLocation(FVector(1000.0f, 0.0f, Sheep->GetActorLocation().Z));
+	Player->SetActorLocationAndRotation(FVector(900.0f, 0.0f, Sheep->GetActorLocation().Z), FRotator::ZeroRotator);
+	Player->RefreshInteractTarget();
+	if (!TestEqual(TEXT("The player faces the sheep"), Player->GetInteractTarget(), static_cast<AActor*>(Sheep))) return false;
+	Player->Interact();
+	TestEqual(TEXT("The first E collects the wool"), Bag->GetQuantity(Wool), 1);
+	TestTrue(TEXT("And leaves the sheep in its pen"), IsValid(Sheep) && Pen->GetAnimals().Contains(Sheep));
+	TestTrue(TEXT("Now it can be taken"), Sheep->CanBeTaken());
+	Player->Interact();
+	TestEqual(TEXT("The next E puts a grown sheep in the bag"), Bag->GetQuantity(GrownSheep), 1);
+	TestTrue(TEXT("The sheep has left the pen"), Pen->GetAnimals().IsEmpty());
+	TestFalse(TEXT("And the farm"), IsValid(Sheep));
+
+	// Back into a pen it goes as an adult, hungry for the day.
+	int32 SheepSlot = INDEX_NONE;
+	for (int32 Index = 0; Index < Bag->GetCapacity(); ++Index)
+	{
+		if (Bag->GetSlot(Index).Item == GrownSheep) SheepSlot = Index;
+	}
+	if (!TestTrue(TEXT("The grown sheep has a slot"), SheepSlot != INDEX_NONE) || !TestTrue(TEXT("It can be held"), Bag->SelectSlot(SheepSlot))) return false;
+	TestTrue(TEXT("The pen has room for it"), Pen->CanTakeGrownAnimal(GrownSheep));
+	TestTrue(TEXT("Using it in the pen puts it back"), Player->UseTool());
+	TestEqual(TEXT("The grown sheep is used up"), Bag->GetQuantity(GrownSheep), 0);
+	TArray<AFarmAnimal*> Animals = Pen->GetAnimals();
+	if (!TestEqual(TEXT("The pen has a sheep again"), Animals.Num(), 1)) return false;
+	AFarmAnimal* Returned = Animals[0];
+	TestTrue(TEXT("It is a sheep"), Returned->IsA(SheepClass));
+	TestEqual(TEXT("It comes back an adult"), Returned->GetStage(), EAnimalStage::Adult);
+	TestEqual(TEXT("Grown up"), Returned->GetDaysFed(), Returned->GetMealsToGrow());
+	TestFalse(TEXT("Hungry for the day"), Returned->IsFedToday());
+	TestFalse(TEXT("With no wool yet"), Returned->HasProductReady());
+
+	// A full pen or a full bag refuses, and nothing changes.
+	Pen->Capacity = 1;
+	TestFalse(TEXT("A full pen takes no grown animal"), Pen->CanTakeGrownAnimal(GrownSheep));
+	TestNull(TEXT("And places none"), Pen->PlaceGrownAnimal(GrownSheep));
+	UInventoryComponent* FullBag = NewObject<UInventoryComponent>();
+	FullBag->SetCapacity(1);
+	FullBag->AddItem(Wool);
+	TestFalse(TEXT("A full bag can't take a sheep"), Returned->TakeInto(FullBag));
+	TestTrue(TEXT("So it stays in its pen"), IsValid(Returned) && Pen->GetAnimals().Contains(Returned));
+
+	// Taken again, the shop buys it at the grown sheep's price.
+	TestTrue(TEXT("The player can take it again"), Player->TakeAnimal(Returned));
+	UShopComponent* Shop = NewObject<UShopComponent>();
+	UCurrencyComponent* Wallet = NewObject<UCurrencyComponent>();
+	TestEqual(TEXT("The shop buys a grown sheep"), Shop->Sell(Bag, Wallet, GrownSheep, 1), EShopResult::Success);
+	TestEqual(TEXT("For its price"), Wallet->GetMoney(), GrownSheep->GetItemData().SellPrice);
+	TestEqual(TEXT("And it leaves the bag"), Bag->GetQuantity(GrownSheep), 0);
+
+	Player->Destroy();
 	Pen->Destroy();
 	return true;
 }

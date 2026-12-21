@@ -8,6 +8,7 @@
 
 class AAnimalPen;
 class UInventoryComponent;
+class UItemCatalog;
 class UItemDataAsset;
 class UNeedIndicatorComponent;
 class UProceduralMotionComponent;
@@ -81,6 +82,27 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Animal")
 	bool CollectProduct(UInventoryComponent* Inventory);
 
+	// --- Taking a grown animal out of its pen, to sell or move. ---
+
+	// The item a grown animal becomes when taken (Grown Sheep). GrownItem if set, otherwise
+	// the catalog's grown-animal item named like the growth row ("Sheep"). Null: it can't be taken.
+	UFUNCTION(BlueprintPure, Category = "Animal")
+	UItemDataAsset* GetGrownItem() const;
+
+	// The ID of that item, or None. Pens read it off each animal Blueprint's defaults to know
+	// which Blueprint a grown animal item becomes.
+	FName GetGrownItemID() const;
+
+	// Whether TakeInto can succeed: an adult with a grown item and no product waiting, so
+	// taking it never throws away its wool or milk. Room in the inventory is checked by TakeInto.
+	UFUNCTION(BlueprintPure, Category = "Animal")
+	bool CanBeTaken() const;
+
+	// Puts the animal into Inventory as its grown item, takes it out of its pen and removes it
+	// from the world. False, changing nothing, if CanBeTaken is false or the item does not fit.
+	UFUNCTION(BlueprintCallable, Category = "Animal")
+	bool TakeInto(UInventoryComponent* Inventory);
+
 	// Puts back the state a save recorded. Only an adult can have its product ready.
 	void RestoreState(EAnimalStage InStage, int32 InDaysFed, bool bInFedToday, bool bInProductReady, int32 InMealsTowardProduct = 0);
 
@@ -135,6 +157,15 @@ public:
 	// What an adult gives each fed day (wool for a sheep). None: nothing to collect.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal")
 	TObjectPtr<UItemDataAsset> ProductItem;
+
+	// What the adult becomes when the player takes it (Grown Sheep), to sell or put in
+	// another pen. None: looked up in Catalog by the growth row name (see GetGrownItem).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal")
+	TObjectPtr<UItemDataAsset> GrownItem;
+
+	// Where the grown item is looked up when GrownItem is unset. Defaults to DA_ItemCatalog.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animal")
+	TObjectPtr<UItemCatalog> Catalog;
 
 	// --- Baby and adult looks (#14). ---
 
@@ -194,8 +225,8 @@ public:
 	// and on Farm.NextDay.
 	static void AdvanceDayForAll(UWorld* World);
 
-	// IFarmToolTarget: Feed eats the food, Harvest collects the product, and a crate used on an
-	// animal goes to its pen.
+	// IFarmToolTarget: Feed eats the food, Harvest collects the product, and a crate or grown
+	// animal used on an animal goes to its pen.
 	virtual bool ApplyFarmTool_Implementation(EFarmToolAction Action, APlayerCharacter* User, UItemDataAsset* Item) override;
 
 	// IFarmHarvestable (#20): farmhands collect the product, the same as the player's Harvest.
