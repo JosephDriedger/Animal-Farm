@@ -60,6 +60,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Guide")
 	void Restart();
 
+	// Picks up at a saved step, for a loaded game. Finished puts the prompts away without the
+	// closing message or OnFinished: the player already saw them.
+	void RestoreStep(EGuideStep Step);
+
 	UFUNCTION(BlueprintPure, Category = "Guide")
 	EGuideStep GetCurrentStep() const { return CurrentStep; }
 
@@ -76,7 +80,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Guide")
 	static FText GetPromptText(EGuideStep Step);
 
-	// Turn off to start a game with no prompts (e.g. a loaded save past day one).
+	// Turn off to start a game with no prompts. A loaded save brings its own step back.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guide")
 	bool bShowOnStart = true;
 

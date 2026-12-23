@@ -25,13 +25,33 @@ namespace Wilderness
 		return Whole + (Stream.FRand() < Average - Whole ? 1 : 0);
 	}
 
-	// Stands Mesh on the ground at Location: its lowest point on GroundZ, less Sink of its height.
-	FTransform Stand(const FWildPlant& Plant, FRandomStream& Stream, FVector Location)
+	// The part of the mesh that has to keep to its tile, in the mesh's own space.
+	FBox Base(const FWildPlant& Plant)
 	{
-		const float Scale = Stream.FRandRange(Plant.Scale.X, Plant.Scale.Y);
-		const FBox Box = Plant.Mesh->GetBoundingBox();
-		Location.Z += (-Box.Min.Z - Plant.Sink * (Box.Max.Z - Box.Min.Z)) * Scale;
-		return FTransform(FRotator(0.0f, Stream.FRandRange(0.0f, 360.0f), 0.0f), Location, FVector(Scale));
+		FBox Box = Plant.Mesh->GetBoundingBox();
+		if (Plant.TrunkRadius > 0.0f)
+		{
+			Box.Min.X = Box.Min.Y = -Plant.TrunkRadius;
+			Box.Max.X = Box.Max.Y = Plant.TrunkRadius;
+		}
+		return Box;
+	}
+
+	// Stands the plant on a random spot in the Size-wide square around Centre, inside it if it fits
+	// and in the middle if it doesn't: its lowest point on Centre's height, less Sink of its height.
+	// Many of the meshes sit metres away from their own origin, so it goes by where the mesh is.
+	FTransform Stand(const FWildPlant& Plant, FRandomStream& Stream, const FVector& Centre, float Size)
+	{
+		const FVector Scale(Stream.FRandRange(Plant.Scale.X, Plant.Scale.Y));
+		const FRotator Turn(0.0f, Stream.FRandRange(0.0f, 360.0f), 0.0f);
+		const FBox Placed = Base(Plant).TransformBy(FTransform(Turn, FVector::ZeroVector, Scale));
+		const FVector Extent = Placed.GetExtent();
+		const FVector Room(FMath::Max(Size * 0.5f - Extent.X, 0.0f), FMath::Max(Size * 0.5f - Extent.Y, 0.0f), 0.0f);
+		FVector Location = Centre - Placed.GetCenter();
+		Location.X += Stream.FRandRange(-Room.X, Room.X);
+		Location.Y += Stream.FRandRange(-Room.Y, Room.Y);
+		Location.Z = Centre.Z - Placed.Min.Z - Plant.Sink * (Placed.Max.Z - Placed.Min.Z);
+		return FTransform(Turn, Location, Scale);
 	}
 }
 
@@ -40,6 +60,9 @@ UTileWildernessComponent::UTileWildernessComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 	using namespace Wilderness;
 	const float Near = 9000.0f;	// Small things are only seen close up: the camera looks down from ~10 m.
+
+	const float IslandTrunk = 40.0f;	// How far the trees' trunks and roots reach, as modelled.
+	const float SmallTrunk = 10.0f;
 
 	// Grass and weeds cover a wild tile; flowers, ferns and low shrubs dot it.
 	for (const TCHAR* Clump : { TEXT("a"), TEXT("b"), TEXT("c"), TEXT("d"), TEXT("e") })
@@ -84,12 +107,12 @@ UTileWildernessComponent::UTileWildernessComponent()
 	AddWild(Plants, *MeshPath(TEXT("Boulder01"), TEXT("boulder_01"), TEXT("boulder_01")), 0.003f, FVector2D(0.6f, 1.1f), 0.25f, true, 0.0f);
 	AddWild(Plants, *MeshPath(TEXT("TreeStump01"), TEXT("tree_stump_01"), TEXT("tree_stump_01")), 0.006f, FVector2D(0.5f, 0.8f), 0.1f, true, 0.0f);
 	AddWild(Plants, *MeshPath(TEXT("DeadTreeTrunk"), TEXT("dead_tree_trunk"), TEXT("dead_tree_trunk")), 0.004f, FVector2D(0.8f, 1.2f), 0.2f, true, 0.0f);
-	AddWild(Plants, *MeshPath(TEXT("IslandTree02"), TEXT("island_tree_02"), TEXT("island_tree_02")), 0.007f, FVector2D(2.0f, 3.0f), 0.0f, true, 0.0f);
-	AddWild(Plants, *MeshPath(TEXT("TreeSmall02"), TEXT("tree_small_02"), TEXT("tree_small_02")), 0.009f, FVector2D(1.6f, 2.6f), 0.0f, true, 0.0f);
+	AddWild(Plants, *MeshPath(TEXT("IslandTree02"), TEXT("island_tree_02"), TEXT("island_tree_02")), 0.007f, FVector2D(2.0f, 3.0f), 0.0f, true, 0.0f, IslandTrunk);
+	AddWild(Plants, *MeshPath(TEXT("TreeSmall02"), TEXT("tree_small_02"), TEXT("tree_small_02")), 0.009f, FVector2D(1.6f, 2.6f), 0.0f, true, 0.0f, SmallTrunk);
 
 	// The tree line outside the grid: per 100 m².
-	AddWild(BorderPlants, *MeshPath(TEXT("IslandTree02"), TEXT("island_tree_02"), TEXT("island_tree_02")), 0.9f, FVector2D(2.2f, 3.6f), 0.0f, true, 0.0f);
-	AddWild(BorderPlants, *MeshPath(TEXT("TreeSmall02"), TEXT("tree_small_02"), TEXT("tree_small_02")), 1.1f, FVector2D(1.8f, 3.0f), 0.0f, true, 0.0f);
+	AddWild(BorderPlants, *MeshPath(TEXT("IslandTree02"), TEXT("island_tree_02"), TEXT("island_tree_02")), 0.9f, FVector2D(2.2f, 3.6f), 0.0f, true, 0.0f, IslandTrunk);
+	AddWild(BorderPlants, *MeshPath(TEXT("TreeSmall02"), TEXT("tree_small_02"), TEXT("tree_small_02")), 1.1f, FVector2D(1.8f, 3.0f), 0.0f, true, 0.0f, SmallTrunk);
 	for (const TCHAR* Shrub : { TEXT("a"), TEXT("b"), TEXT("c"), TEXT("d") })
 	{
 		const FString Name = FString::Printf(TEXT("shrub_02_%s"), Shrub);
@@ -97,7 +120,7 @@ UTileWildernessComponent::UTileWildernessComponent()
 	}
 }
 
-void UTileWildernessComponent::AddWild(TArray<FWildPlant>& List, const TCHAR* Path, float PerTile, FVector2D Scale, float Sink, bool bShadow, float Cull)
+void UTileWildernessComponent::AddWild(TArray<FWildPlant>& List, const TCHAR* Path, float PerTile, FVector2D Scale, float Sink, bool bShadow, float Cull, float TrunkRadius)
 {
 	ConstructorHelpers::FObjectFinder<UStaticMesh> Finder(Path);
 	if (!Finder.Succeeded()) return;
@@ -108,6 +131,7 @@ void UTileWildernessComponent::AddWild(TArray<FWildPlant>& List, const TCHAR* Pa
 	Plant.Sink = Sink;
 	Plant.bCastShadow = bShadow;
 	Plant.CullDistance = Cull;
+	Plant.TrunkRadius = TrunkRadius;
 }
 
 UInstancedStaticMeshComponent* UTileWildernessComponent::MakeMesh(const FWildPlant& Plant)
@@ -132,11 +156,7 @@ void UTileWildernessComponent::PlanCell(FIntPoint Cell, TArray<TPair<int32, FTra
 		const FWildPlant& Plant = Plants[Index];
 		if (!Plant.Mesh) continue;
 		const int32 Count = Wilderness::RollCount(Stream, Plant.PerTile);
-		for (int32 Each = 0; Each < Count; ++Each)
-		{
-			const FVector Offset(Stream.FRandRange(-0.48f, 0.48f) * CellSize, Stream.FRandRange(-0.48f, 0.48f) * CellSize, 0.0f);
-			Out.Emplace(Index, Wilderness::Stand(Plant, Stream, Centre + Offset));
-		}
+		for (int32 Each = 0; Each < Count; ++Each) Out.Emplace(Index, Wilderness::Stand(Plant, Stream, Centre, CellSize));
 	}
 }
 
@@ -195,11 +215,8 @@ void UTileWildernessComponent::Populate(FIntPoint Min, FIntPoint Max, float InCe
 				const FWildPlant& Plant = BorderPlants[Index];
 				if (!Plant.Mesh) continue;
 				const int32 Count = Wilderness::RollCount(Stream, Plant.PerTile);
-				for (int32 Each = 0; Each < Count; ++Each)
-				{
-					const FVector Spot(X + Stream.FRand() * Square, Y + Stream.FRand() * Square, GroundZ);
-					BorderPerMesh[Index].Add(Wilderness::Stand(Plant, Stream, Spot));
-				}
+				const FVector Centre(X + Square * 0.5f, Y + Square * 0.5f, GroundZ);
+				for (int32 Each = 0; Each < Count; ++Each) BorderPerMesh[Index].Add(Wilderness::Stand(Plant, Stream, Centre, Square));
 			}
 		}
 	}
@@ -269,6 +286,19 @@ int32 UTileWildernessComponent::GetShownCount(FIntPoint Cell) const
 {
 	const FCellPlants* Record = Cells.Find(Cell);
 	return Record && Record->bShown ? Record->Instances.Num() : 0;
+}
+
+TArray<FBox2D> UTileWildernessComponent::GetFootprints(FIntPoint Cell) const
+{
+	TArray<FBox2D> Result;
+	const FCellPlants* Record = Cells.Find(Cell);
+	if (!Record || !Record->bShown) return Result;
+	for (int32 Each = 0; Each < Record->Instances.Num(); ++Each)
+	{
+		const FBox Box = Wilderness::Base(Plants[Record->Instances[Each].X]).TransformBy(Record->Transforms[Each]);
+		Result.Emplace(FVector2D(Box.Min), FVector2D(Box.Max));
+	}
+	return Result;
 }
 
 int32 UTileWildernessComponent::GetInstanceCount() const
