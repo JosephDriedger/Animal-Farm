@@ -14,7 +14,7 @@
 #include "Interactable/FarmHarvestable.h"
 #include "NPC/Farmhand.h"
 #include "NPC/FarmhandWorkstation.h"
-#include "NPC/FarmhandAnimInstance.h"
+#include "Character/FarmerAnimInstance.h"
 #include "Core/FarmNavigationSubsystem.h"
 #include "NavigationSystem.h"
 #include "VFX/FarmEffectsSubsystem.h"
@@ -57,7 +57,8 @@ bool FPlaceWorkstationCommand::Update()
 	APlayerController* PC = World->GetFirstPlayerController();
 	ULocalPlayer* Player = PC ? PC->GetLocalPlayer() : nullptr;
 	UFarmMenuSubsystem* Menus = Player ? Player->GetSubsystem<UFarmMenuSubsystem>() : nullptr;
-	if (!Menus) return false;
+	// The title opens a tick after play begins. Starting before that would put it over the game.
+	if (!Menus || !Menus->IsOpen()) return false;
 	Menus->StartNewGame();
 	Test->TestFalse(TEXT("New game unpauses the farm"), World->IsPaused());
 
@@ -123,9 +124,9 @@ bool FWatchFarmhandCommand::Update()
 	Run->Walked = FMath::Max(Run->Walked, FVector::Dist2D(Run->Start, Hand->GetActorLocation()));
 	Run->Closest = FMath::Min(Run->Closest, FVector::Dist2D(Sheep->GetActorLocation(), Hand->GetActorLocation()));
 	Run->bFollowedPath |= Hand->IsFollowingPath();
-	if (const UFarmhandAnimInstance* Anim = Cast<UFarmhandAnimInstance>(Hand->GetMesh()->GetAnimInstance()))
+	if (const UFarmerAnimInstance* Anim = Cast<UFarmerAnimInstance>(Hand->GetMesh()->GetAnimInstance()))
 	{
-		Run->MaxWalkWeight = FMath::Max(Run->MaxWalkWeight, Anim->GetWalkWeight());
+		Run->MaxWalkWeight = FMath::Max(Run->MaxWalkWeight, Anim->GetMoveWeight());
 	}
 	const bool bDelivered = Sheep->ProductItem && Station->Storage->GetQuantity(Sheep->ProductItem) > 0;
 	const double Elapsed = FPlatformTime::Seconds() - Run->StartTime;

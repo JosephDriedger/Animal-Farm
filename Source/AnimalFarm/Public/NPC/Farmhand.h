@@ -95,7 +95,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Farmhand|Animation")
 	TObjectPtr<UAnimSequenceBase> HarvestAnimation;
 
-	// Looped while standing and while walking (UFarmhandAnimInstance blends them).
+	// Looped while standing and while walking (UFarmerAnimInstance blends them).
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Farmhand|Animation")
 	TObjectPtr<UAnimSequenceBase> IdleAnimation;
 
@@ -103,9 +103,10 @@ public:
 	TObjectPtr<UAnimSequenceBase> WalkAnimation;
 
 	// How fast WalkAnimation's planted foot moves at play rate 1 (cm/s). The walk plays at
-	// WalkSpeed / WalkStrideSpeed so the feet don't slide. 137 matches anim_Farmer_walk.
+	// WalkSpeed / WalkStrideSpeed so the feet don't slide. 125 is Anim_Walk's 136
+	// at the mesh's 0.92 scale.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Farmhand|Animation", meta = (ClampMin = "10", Units = "cm/s"))
-	float WalkStrideSpeed = 137.0f;
+	float WalkStrideSpeed = 125.0f;
 
 	// Whether their current walk follows a navmesh path (false: a straight line, or standing).
 	UFUNCTION(BlueprintPure, Category = "Farmhand")

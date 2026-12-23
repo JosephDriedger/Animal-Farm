@@ -11,7 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "NPC/Farmhand.h"
-#include "NPC/FarmhandAnimInstance.h"
+#include "Character/FarmerAnimInstance.h"
 #include "NPC/FarmhandWorkstation.h"
 #include "Tilemap/TileGrid.h"
 
@@ -279,7 +279,7 @@ bool FFarmhandSetupTest::RunTest(const FString& Parameters)
 	using namespace FarmhandTests;
 	const AFarmhand* Hand = GetDefault<AFarmhand>();
 	TestNotNull(TEXT("Farmhands are the Farmer"), Hand->GetMesh()->GetSkeletalMeshAsset());
-	TestTrue(TEXT("They animate with the farmhand animation instance"), Hand->GetMesh()->GetAnimClass() == UFarmhandAnimInstance::StaticClass());
+	TestTrue(TEXT("They animate with the shared animation instance"), Hand->GetMesh()->GetAnimClass() == UFarmerAnimInstance::StaticClass());
 	TestNotNull(TEXT("They have an idle animation"), Hand->IdleAnimation.Get());
 	TestNotNull(TEXT("They have a walk animation"), Hand->WalkAnimation.Get());
 	TestNotNull(TEXT("They have a harvest animation"), Hand->HarvestAnimation.Get());

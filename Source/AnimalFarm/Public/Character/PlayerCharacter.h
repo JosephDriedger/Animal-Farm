@@ -275,7 +275,7 @@ public:
 	// Lets a test or a level hand the player its grid instead of the first one in the level.
 	void SetTileGrid(ATileGrid* InGrid) { Grid = InGrid; }
 
-	// Animation for each tool action (#21), played once on ActionSlot over the walk and idle
+	// Animation for each tool action (#21), played once over the walk and idle
 	// after the action succeeds. Swing for the hoe, watering can and seeds; reach for feeding,
 	// harvesting and placing animals.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
@@ -285,11 +285,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<UAnimSequenceBase> InteractAnimation;
 
-	// The Farmer's hat, on the hat bone of his skeleton.
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> Hat;
+	// Played by speed, and in the air (UFarmerAnimInstance blends them).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> IdleAnimation;
 
-	// The slot in the animation Blueprint that action animations play on.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> WalkAnimation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> RunAnimation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> FallAnimation;
+
+	// The slot action animations play on if the mesh uses an animation Blueprint instead of
+	// UFarmerAnimInstance.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	FName ActionSlot = TEXT("DefaultSlot");
 
@@ -305,8 +315,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Animation")
 	bool IsActionInProgress() const { return bActionInProgress; }
 
-	// Plays Animation on ActionSlot. Returns false if there is nothing to play or the mesh has
-	// no animation Blueprint running.
+	// Plays Animation once as an action. Returns false if there is nothing to play or the mesh
+	// has no animation instance running.
 	UFUNCTION(BlueprintCallable, Category = "Animation")
 	bool PlayActionAnimation(UAnimSequenceBase* Animation);
 	

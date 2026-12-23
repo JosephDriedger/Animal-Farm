@@ -46,11 +46,11 @@ Press **P** in the editor viewport (or type `show Navigation`) to see the navmes
 
 ## Look
 
-Farmhands are the same cubic **Animated Farmer** as the player and the shopkeeper, without the hat so they read apart. The workstation is built from the Stylized Farm Objects pack (`Crate`, `Fork`, `Shovel`, `Hoe` in `Environment/FarmProps`). Both packs are free (see the README credits).
+Farmhands are the **Worker** (hard hat and orange vest) from the same Quaternius pack as the player and the shopkeeper, so they read apart from them. The workstation is built from the Stylized Farm Objects pack (`Crate`, `Fork`, `Shovel`, `Hoe` in `Environment/FarmProps`). Both packs are free (see the README credits).
 
-They don't use the player's `ABP_Farmer`. That Blueprint only reaches its full walk at 600 cm/s, the player's speed, so at a farmhand's 220 it blended about two-thirds idle and they slid along the ground. Instead, `UFarmhandAnimInstance` (`NPC/FarmhandAnimInstance.h`) animates them in C++ with no animation Blueprint:
-- It fades between the pack's `anim_Farmer_idle_basic_01` and `anim_Farmer_walk` (0.2 s) when they start and stop.
-- It plays the walk at `speed / WalkStrideSpeed`, so their feet keep pace with the ground. `anim_Farmer_walk`'s planted foot moves at 137 cm/s at normal speed, so a farmhand at 220 walks at 1.6×.
+`UFarmerAnimInstance` (`Character/FarmerAnimInstance.h`), which the player uses too, animates them in C++ with no animation Blueprint:
+- It fades between `Anim_Idle` and `Anim_Walk` (0.2 s) when they start and stop.
+- It plays the walk at `speed / WalkStrideSpeed`, so their feet keep pace with the ground. `Anim_Walk`'s planted foot moves at 136 cm/s at normal speed, or 125 at the farmhand's 0.92 scale, so a farmhand at 220 walks at about 1.8×.
 - It fades the harvest grab in over the walk and back out.
 
 ## Making something harvestable (for crops, #35)

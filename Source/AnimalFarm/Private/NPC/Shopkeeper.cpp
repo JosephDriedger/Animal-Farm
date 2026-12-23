@@ -64,25 +64,17 @@ AShopkeeper::AShopkeeper()
 	PlaceholderHead = MakePart(this, GetCapsuleComponent(), TEXT("PlaceholderHead"), Sphere.Object,
 		FVector(0.0f, 0.0f, 65.0f), FVector(0.5f));
 
-	// The shopkeeper (#22): the cubic low-poly Farmer from Fab ("Animated Farmer" by
-	// Ursa.Animation, Fab Standard License) in his hat, idling behind the counter and waving when
-	// greeted. The placeholder shapes hide when this mesh is set.
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> FarmerMesh(TEXT("/Game/_Main/Character/Farmer/SKM_Farmer_male.SKM_Farmer_male"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatMesh(TEXT("/Game/_Main/Character/Farmer/SM_Hat.SM_Hat"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_idle_basic_01.anim_Farmer_idle_basic_01"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> NodAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_waving_R_hand.anim_Farmer_waving_R_hand"));
+	// The shopkeeper (#22): the Farmer from Quaternius' Ultimate Modular Men pack (CC0), idling
+	// behind the counter and waving when greeted. The placeholder shapes hide when this mesh is
+	// set.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> FarmerMesh(TEXT("/Game/_Main/Character/ModularMen/SK_Farmer.SK_Farmer"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/ModularMen/Animations/Anim_Idle.Anim_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> NodAnim(TEXT("/Game/_Main/Character/ModularMen/Animations/Anim_Wave.Anim_Wave"));
 	if (FarmerMesh.Succeeded())
 	{
 		GetMesh()->SetSkeletalMeshAsset(FarmerMesh.Object);
 		GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -90.0f), FRotator(0.0f, -90.0f, 0.0f));
 	}
-	Hat = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hat"));
-	Hat->SetupAttachment(GetMesh(), TEXT("unrealhat_m"));
-	// The hat bone's X axis points up out of the head; the hat mesh is modelled Z-up.
-	Hat->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
-	Hat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Hat->SetGenerateOverlapEvents(false);
-	if (HatMesh.Succeeded()) Hat->SetStaticMesh(HatMesh.Object);
 	if (IdleAnim.Succeeded())
 	{
 		IdleAnimation = IdleAnim.Object;

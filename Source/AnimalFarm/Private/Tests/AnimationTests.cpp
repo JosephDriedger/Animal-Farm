@@ -4,10 +4,12 @@
 #include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Character/FarmerAnimInstance.h"
 #include "Character/PlayerCharacter.h"
 #include "Components/ProceduralMotionComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -112,14 +114,14 @@ bool FCharacterAnimationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The animal moves its placeholder body"), Motion && Motion->GetTarget()
 		&& Motion->GetTarget()->GetFName() == TEXT("PlaceholderBody"));
 
-	// The shopkeeper stands in as the Y Bot, looping its idle.
+	// The shopkeeper is the Farmer, looping his idle.
 	AShopkeeper* Keeper = Spawn<AShopkeeper>(Scope.World);
 	if (!TestNotNull(TEXT("The shopkeeper spawns"), Keeper)) return false;
 	TestNotNull(TEXT("The shopkeeper has a mesh"), Keeper->GetMesh()->GetSkeletalMeshAsset());
 	TestTrue(TEXT("The shopkeeper loops an idle"), Keeper->GetMesh()->AnimationData.AnimToPlay != nullptr
 		&& Keeper->GetMesh()->AnimationData.bSavedLooping);
 	TestNotNull(TEXT("The shopkeeper waves when greeted"), Keeper->GreetAnimation.Get());
-	TestTrue(TEXT("The shopkeeper is the Farmer"), Keeper->GetMesh()->GetSkeletalMeshAsset() && Keeper->GetMesh()->GetSkeletalMeshAsset()->GetName() == TEXT("SKM_Farmer_male"));
+	TestTrue(TEXT("The shopkeeper is the Farmer"), Keeper->GetMesh()->GetSkeletalMeshAsset() && Keeper->GetMesh()->GetSkeletalMeshAsset()->GetName() == TEXT("SK_Farmer"));
 
 	// Pens tile whole fence panels along each side, with the gate side split around the gate.
 	AAnimalPen* Pen = Spawn<AAnimalPen>(Scope.World);
@@ -157,6 +159,59 @@ bool FCharacterAnimationTest::RunTest(const FString& Parameters)
 		&& SheepDefaults->IdleAnimation == SheepIdle && SheepDefaults->MoveAnimation == SheepHop);
 
 	for (AActor* Actor : TArray<AActor*>{Keeper, Sheep, Player}) Actor->Destroy();
+	return true;
+}
+
+// The player walks, runs and jumps with their feet keeping pace, in the shipped Blueprint too.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerLocomotionTest, "AnimalFarm.Animation.PlayerLocomotion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPlayerLocomotionTest::RunTest(const FString& Parameters)
+{
+	UClass* PlayerClass = LoadClass<APlayerCharacter>(nullptr, TEXT("/Game/_Main/Blueprints/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+	if (!TestNotNull(TEXT("BP_PlayerCharacter loads"), PlayerClass)) return false;
+	const APlayerCharacter* Defaults = GetDefault<APlayerCharacter>(PlayerClass);
+	const USkeletalMesh* Mesh = Defaults->GetMesh()->GetSkeletalMeshAsset();
+	if (!TestNotNull(TEXT("The player has a mesh"), Mesh)) return false;
+	TestEqual(TEXT("The player is the Farmer"), Mesh->GetName(), FString(TEXT("SK_Farmer")));
+	TestTrue(TEXT("The player animates in code"), Defaults->GetMesh()->GetAnimClass() == UFarmerAnimInstance::StaticClass());
+
+	// Every clip is made for the player's skeleton.
+	TArray<const UAnimSequenceBase*> Clips{Defaults->IdleAnimation, Defaults->WalkAnimation, Defaults->RunAnimation,
+		Defaults->FallAnimation, Defaults->InteractAnimation};
+	for (const TPair<EFarmToolAction, TObjectPtr<UAnimSequenceBase>>& Pair : Defaults->ActionAnimations) Clips.Add(Pair.Value);
+	TestEqual(TEXT("There is a clip for every action"), Defaults->ActionAnimations.Num(), 6);
+	for (const UAnimSequenceBase* Clip : Clips)
+	{
+		if (!TestNotNull(TEXT("Every clip is set"), Clip)) return false;
+		TestTrue(Clip->GetName() + TEXT(" is for the Farmer's skeleton"), Clip->GetSkeleton() == Mesh->GetSkeleton());
+	}
+
+	UFarmerAnimInstance* Anim = NewObject<UFarmerAnimInstance>(NewObject<USkeletalMeshComponent>());
+	Anim->IdleAnimation = Defaults->IdleAnimation;
+	Anim->WalkAnimation = Defaults->WalkAnimation;
+	Anim->RunAnimation = Defaults->RunAnimation;
+	Anim->FallAnimation = Defaults->FallAnimation;
+	auto Step = [Anim](float Speed, bool bFalling)
+	{
+		for (int32 Frame = 0; Frame < 30; ++Frame) Anim->StepAnimation(1.0f / 30.0f, Speed, bFalling);
+	};
+
+	Step(150.0f, false);
+	TestEqual(TEXT("A slow player moves"), Anim->GetMoveWeight(), 1.0f);
+	TestEqual(TEXT("A slow player walks"), Anim->GetRunWeight(), 0.0f);
+	TestEqual(TEXT("The walk keeps pace"), Anim->GetWalkPlayRate(), 150.0f / Anim->WalkStrideSpeed, 0.01f);
+
+	const float FullSpeed = Defaults->GetCharacterMovement()->MaxWalkSpeed;
+	Step(FullSpeed, false);
+	TestEqual(TEXT("At full speed the player runs"), Anim->GetRunWeight(), 1.0f);
+	TestEqual(TEXT("The run keeps pace"), Anim->GetRunPlayRate(), FullSpeed / Anim->RunStrideSpeed, 0.01f);
+
+	Step(FullSpeed, true);
+	TestEqual(TEXT("Jumping holds the airborne pose"), Anim->GetFallWeight(), 1.0f);
+	Step(0.0f, false);
+	TestEqual(TEXT("Landing drops it"), Anim->GetFallWeight(), 0.0f);
+	TestEqual(TEXT("Stopping stands still"), Anim->GetMoveWeight(), 0.0f);
 	return true;
 }
 

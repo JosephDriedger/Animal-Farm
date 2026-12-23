@@ -5,14 +5,14 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/FarmNavigationSubsystem.h"
 #include "NPC/Farmhand.h"
-#include "NPC/FarmhandAnimInstance.h"
+#include "Character/FarmerAnimInstance.h"
 #include "NiagaraSystem.h"
 #include "Tilemap/TileGrid.h"
 #include "VFX/FarmEffectsSettings.h"
 #include "VFX/FarmEffectsSubsystem.h"
 
-// The farmhand's walk matches their speed, so their feet don't slide (anim_Farmer_walk's
-// planted foot moves at about 137 cm/s at rate 1).
+// The farmhand's walk matches their speed, so their feet don't slide (Anim_Walk's
+// planted foot moves at about 136 cm/s at rate 1, before the mesh's 0.92 scale).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmhandAnimationTest, "AnimalFarm.Farmhands.Animation",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -20,20 +20,20 @@ bool FFarmhandAnimationTest::RunTest(const FString& Parameters)
 {
 	const AFarmhand* Defaults = GetDefault<AFarmhand>();
 	// Animation instances live inside a skeletal mesh component.
-	UFarmhandAnimInstance* Anim = NewObject<UFarmhandAnimInstance>(NewObject<USkeletalMeshComponent>());
+	UFarmerAnimInstance* Anim = NewObject<UFarmerAnimInstance>(NewObject<USkeletalMeshComponent>());
 	Anim->IdleAnimation = Defaults->IdleAnimation;
 	Anim->WalkAnimation = Defaults->WalkAnimation;
 	Anim->WalkStrideSpeed = Defaults->WalkStrideSpeed;
 	if (!TestNotNull(TEXT("Farmhands have a walk clip"), Anim->WalkAnimation.Get())) return false;
 
-	TestEqual(TEXT("They start standing"), Anim->GetWalkWeight(), 0.0f);
+	TestEqual(TEXT("They start standing"), Anim->GetMoveWeight(), 0.0f);
 	for (int32 Frame = 0; Frame < 30; ++Frame) Anim->StepAnimation(1.0f / 30.0f, Defaults->WalkSpeed);
-	TestEqual(TEXT("Walking blends fully into the walk"), Anim->GetWalkWeight(), 1.0f);
+	TestEqual(TEXT("Walking blends fully into the walk"), Anim->GetMoveWeight(), 1.0f);
 	TestEqual(TEXT("The walk plays at speed over stride, so the feet keep pace"),
 		Anim->GetWalkPlayRate(), Defaults->WalkSpeed / Defaults->WalkStrideSpeed, 0.01f);
 
 	for (int32 Frame = 0; Frame < 30; ++Frame) Anim->StepAnimation(1.0f / 30.0f, 0.0f);
-	TestEqual(TEXT("Stopping blends back to idle"), Anim->GetWalkWeight(), 0.0f);
+	TestEqual(TEXT("Stopping blends back to idle"), Anim->GetMoveWeight(), 0.0f);
 
 	UAnimSequenceBase* Grab = Defaults->HarvestAnimation;
 	if (!TestNotNull(TEXT("Farmhands have a harvest clip"), Grab)) return false;
