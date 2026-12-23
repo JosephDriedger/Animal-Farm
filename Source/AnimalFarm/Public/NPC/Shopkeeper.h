@@ -133,10 +133,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> PlaceholderHead;
 
-	// Worn on the Farmer's hat bone.
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> Hat;
-
 	virtual void BeginPlay() override;
 
 private:

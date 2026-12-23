@@ -1,0 +1,12 @@
+Farmer and Worker, from the Ultimate Modular Men Pack by Quaternius
+
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Pack:   https://quaternius.com/packs/ultimatemodularcharacters.html
+Farmer: https://poly.pizza/m/7pn3R6hPvE
+Worker: https://poly.pizza/m/Yg2bQZO6Hj
+
+Farmer.glb and Worker.glb are the downloads, unchanged.
+Farmer_Game.glb and Worker_Game.glb are the versions the game imports: see docs/animations.md
+for what changed.

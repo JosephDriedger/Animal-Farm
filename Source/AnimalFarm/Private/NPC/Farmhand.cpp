@@ -5,7 +5,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Navigation/PathFollowingComponent.h"
-#include "NPC/FarmhandAnimInstance.h"
+#include "Character/FarmerAnimInstance.h"
 #include "VFX/FarmEffectsSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InventoryComponent.h"
@@ -37,20 +37,20 @@ AFarmhand::AFarmhand()
 
 	Carried = CreateDefaultSubobject<UInventoryComponent>(TEXT("Carried"));
 
-	// The same cubic Farmer as the player and the shopkeeper (Fab "Animated Farmer", Fab
-	// Standard License), bare-headed so farmhands read apart from them. UFarmhandAnimInstance
-	// plays the pack's own idle and walk, matched to their speed (see FarmhandAnimInstance.h).
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> FarmerMesh(TEXT("/Game/_Main/Character/Farmer/SKM_Farmer_male.SKM_Farmer_male"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> GrabAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_grab_low.anim_Farmer_grab_low"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_idle_basic_01.anim_Farmer_idle_basic_01"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> WalkAnim(TEXT("/Game/_Main/Character/Farmer/Animations/anim_Farmer_walk.anim_Farmer_walk"));
-	if (FarmerMesh.Succeeded())
+	// The Worker from the same Quaternius pack as the player and the shopkeeper (Ultimate Modular
+	// Men, CC0), so farmhands read apart from them. They share one skeleton and its clips, and
+	// UFarmerAnimInstance matches the walk to their speed.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> WorkerMesh(TEXT("/Game/_Main/Character/ModularMen/SK_Worker.SK_Worker"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> GrabAnim(TEXT("/Game/_Main/Character/ModularMen/Animations/Anim_Harvest.Anim_Harvest"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> IdleAnim(TEXT("/Game/_Main/Character/ModularMen/Animations/Anim_Idle.Anim_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> WalkAnim(TEXT("/Game/_Main/Character/ModularMen/Animations/Anim_Walk.Anim_Walk"));
+	if (WorkerMesh.Succeeded())
 	{
-		GetMesh()->SetSkeletalMeshAsset(FarmerMesh.Object);
+		GetMesh()->SetSkeletalMeshAsset(WorkerMesh.Object);
 		GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -88.0f), FRotator(0.0f, -90.0f, 0.0f));
 		GetMesh()->SetRelativeScale3D(FVector(0.92f));
 	}
-	GetMesh()->SetAnimInstanceClass(UFarmhandAnimInstance::StaticClass());
+	GetMesh()->SetAnimInstanceClass(UFarmerAnimInstance::StaticClass());
 	if (GrabAnim.Succeeded()) HarvestAnimation = GrabAnim.Object;
 	if (IdleAnim.Succeeded()) IdleAnimation = IdleAnim.Object;
 	if (WalkAnim.Succeeded()) WalkAnimation = WalkAnim.Object;
@@ -211,9 +211,9 @@ void AFarmhand::PlayHarvestAnimation()
 	UAnimInstance* Anim = HarvestAnimation && GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
 	if (!Anim) return;
 	const float Rate = HarvestTime > 0.0f ? FMath::Max(HarvestAnimation->GetPlayLength() / HarvestTime, 0.5f) : 1.0f;
-	if (UFarmhandAnimInstance* FarmhandAnim = Cast<UFarmhandAnimInstance>(Anim))
+	if (UFarmerAnimInstance* FarmerAnim = Cast<UFarmerAnimInstance>(Anim))
 	{
-		FarmhandAnim->PlayAction(HarvestAnimation, Rate);
+		FarmerAnim->PlayAction(HarvestAnimation, Rate);
 		return;
 	}
 	// A Blueprint with an animation Blueprint of its own: play it on that Blueprint's slot.

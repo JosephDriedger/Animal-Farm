@@ -27,7 +27,8 @@ bool FBaseLevelCommand::Update()
 	APlayerController* PC = World->GetFirstPlayerController();
 	ULocalPlayer* Local = PC ? PC->GetLocalPlayer() : nullptr;
 	UFarmMenuSubsystem* Menus = Local ? Local->GetSubsystem<UFarmMenuSubsystem>() : nullptr;
-	if (!Menus) return false;
+	// The title opens a tick after play begins. Starting before that would put it over the game.
+	if (!Menus || !Menus->IsOpen()) return false;
 	Menus->StartNewGame();
 
 	ATileGrid* Grid = Cast<ATileGrid>(UGameplayStatics::GetActorOfClass(World, ATileGrid::StaticClass()));

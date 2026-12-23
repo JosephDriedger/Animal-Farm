@@ -17,9 +17,14 @@
 #include "Environment/FarmDayCycleSubsystem.h"
 #include "Environment/FarmWeatherSubsystem.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Interactable/OrderBoard.h"
+#include "NPC/Farmhand.h"
+#include "NPC/FarmhandWorkstation.h"
+#include "NPC/Shopkeeper.h"
 #include "Placement/GridPlacement.h"
 #include "Tilemap/TileGrid.h"
 #include "Components/FarmMilestonesComponent.h"
@@ -423,9 +428,81 @@ namespace FarmShowcase
 		RunSteps(World, Steps);
 	}
 
+	// Close-ups of the people: the shopkeeper, a farmhand, then the player moving and doing each
+	// tool action.
+	void People(UWorld* World, bool bQuit)
+	{
+		// Holds the player at Speed for Seconds. They face the camera's right, so the stride shows.
+		auto Move = [World](float Speed, float Seconds, bool bJump)
+		{
+			TWeakObjectPtr<APlayerCharacter> Player(FindPlayer(World));
+			if (!Player.IsValid()) return;
+			Player->GetCharacterMovement()->MaxWalkSpeed = Speed;
+			if (bJump) Player->Jump();
+			TSharedRef<float> Left = MakeShared<float>(Seconds);
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Player, Left](float DeltaTime)
+			{
+				*Left -= DeltaTime;
+				if (!Player.IsValid() || *Left <= 0.0f) return false;
+				Player->AddMovementInput(FRotator(0.0f, Player->CameraYaw + 90.0f, 0.0f).Vector());
+				return true;
+			}));
+		};
+
+		TArray<FStep> Steps;
+		Steps.Add({ 1.0f, [World]()
+		{
+			APlayerCharacter* Player = FindPlayer(World);
+			TActorIterator<AShopkeeper> Keeper(World);
+			if (!Player || !Keeper) return;
+			Player->MinZoom = 420.0f;
+			StandBefore(Player, *Keeper, 260.0f, 60.0f);
+			Keeper->Greet(Player);
+			// Greeting opens the shop. Put it away to see the wave.
+			Player->CloseGameplayPanel();
+			if (USpringArmComponent* Boom = Player->FindComponentByClass<USpringArmComponent>()) Boom->SetRelativeRotation(FRotator(-28.0f, Player->CameraYaw, 0.0f));
+		} });
+		Steps.Add({ 1.0f, []() { Shot(TEXT("PeopleShopkeeper")); } });
+		Steps.Add({ 1.0f, [World]()
+		{
+			APlayerCharacter* Player = FindPlayer(World);
+			if (!Player) return;
+			const FVector Place = Player->GetActorLocation() + FVector(-700.0f, 0.0f, -80.0f);
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AFarmhandWorkstation* Station = World->SpawnActor<AFarmhandWorkstation>(Place, FRotator(0.0f, 180.0f, 0.0f), Params);
+			if (!Station || Station->GetFarmhands().IsEmpty()) return;
+			StandBefore(Player, Station->GetFarmhands()[0], 130.0f, 60.0f);
+		} });
+		Steps.Add({ 2.0f, []() { Shot(TEXT("PeopleFarmhand")); } });
+		Steps.Add({ 0.5f, [Move]() { Move(160.0f, 1.2f, false); } });
+		Steps.Add({ 0.9f, []() { Shot(TEXT("PeopleWalk")); } });
+		Steps.Add({ 1.0f, [Move]() { Move(600.0f, 0.9f, false); } });
+		Steps.Add({ 0.7f, []() { Shot(TEXT("PeopleRun")); } });
+		Steps.Add({ 1.0f, [Move]() { Move(300.0f, 0.6f, true); } });
+		Steps.Add({ 0.4f, []() { Shot(TEXT("PeopleJump")); } });
+		for (const TPair<EFarmToolAction, FString>& Pair : TArray<TPair<EFarmToolAction, FString>>{
+			{ EFarmToolAction::Clear, TEXT("PeopleHoe") }, { EFarmToolAction::Water, TEXT("PeopleWater") },
+			{ EFarmToolAction::Plant, TEXT("PeoplePlant") }, { EFarmToolAction::Harvest, TEXT("PeopleHarvest") },
+			{ EFarmToolAction::Feed, TEXT("PeopleInteract") } })
+		{
+			const EFarmToolAction Action = Pair.Key;
+			const FString Name = Pair.Value;
+			Steps.Add({ 2.5f, [World, Action]()
+			{
+				APlayerCharacter* Player = FindPlayer(World);
+				const TObjectPtr<UAnimSequenceBase>* Clip = Player ? Player->ActionAnimations.Find(Action) : nullptr;
+				if (Clip) Player->PlayActionAnimation(*Clip);
+			} });
+			Steps.Add({ Action == EFarmToolAction::Clear ? 0.25f : 0.7f, [Name]() { Shot(Name); } });
+		}
+		if (bQuit) Steps.Add({ 1.5f, [World]() { UKismetSystemLibrary::QuitGame(World, World->GetFirstPlayerController(), EQuitPreference::Quit, false); } });
+		RunSteps(World, Steps);
+	}
+
 	FAutoConsoleCommandWithWorldAndArgs GShowcaseCommand(
 		TEXT("Farm.Showcase"),
-		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape, Inventory, Seasons, Greenhouse."),
+		TEXT("Farm.Showcase <scene> [quit]: sets up a scene and saves screenshots to Saved/Showcase. Scenes: Orders, Milestones, Landscape, Inventory, Seasons, Greenhouse, Farmyard, People."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const FString Scene = Args.IsValidIndex(0) ? Args[0] : FString();
@@ -437,6 +514,7 @@ namespace FarmShowcase
 			else if (Scene.Equals(TEXT("Seasons"), ESearchCase::IgnoreCase)) Seasons(World, bQuit);
 			else if (Scene.Equals(TEXT("Greenhouse"), ESearchCase::IgnoreCase)) GreenhouseScene(World, bQuit);
 			else if (Scene.Equals(TEXT("Farmyard"), ESearchCase::IgnoreCase)) FarmyardScene(World, bQuit);
+			else if (Scene.Equals(TEXT("People"), ESearchCase::IgnoreCase)) People(World, bQuit);
 			else UE_LOG(LogTemp, Warning, TEXT("Farm.Showcase: unknown scene '%s'"), *Scene);
 		}));
 }

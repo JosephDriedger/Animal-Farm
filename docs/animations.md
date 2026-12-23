@@ -1,47 +1,52 @@
 # Animations (#21, #22)
 
-All action animations, the player and shopkeeper (the Fab Animated Farmer), the sheep and the pen fences come from free packs: CC0 from Quaternius, plus two Fab listings (see `docs/asset-licenses.md`, added by #81). Nothing here was hand-keyed.
+The people, their animations, the sheep and the cow come from free CC0 packs by Quaternius, and the pen fences from Fab (see `docs/asset-licenses.md`). Only the hoeing clip was made for this project.
+
+## People
+
+Everyone comes from the **Ultimate Modular Men** pack, in `Content/_Main/Character/ModularMen`. They share the skeleton `SKEL_ModularMen`, so every clip plays on all of them.
+
+| Who | Mesh |
+| --- | --- |
+| The player and the shopkeeper | `SK_Farmer` (the hat is part of the model) |
+| Farmhands | `SK_Worker` |
+
+There is no animation Blueprint. `UFarmerAnimInstance` (`Character/FarmerAnimInstance.h`) blends the player's and the farmhands' clips in C++:
+- **Moving:** it fades between idle, walk and run by speed (running starts at 300 cm/s), and plays the walk and run at the rate that keeps their feet planted. At play rate 1 the planted foot moves at about 136 cm/s in `Anim_Walk` and 304 cm/s in `Anim_Run`.
+- **In the air:** it holds `Anim_Fall`, a mid-stride pose.
+- **Actions:** `PlayAction` fades a clip in over the movement, plays it once, and fades it out.
 
 ## Player (#21)
 
-The player is the cubic low-poly **Animated Farmer** from Fab (the same model as the shopkeeper), with his hat on the `unrealhat_m` bone. `BP_PlayerCharacter` uses `SKM_Farmer_male` with the animation Blueprint `ABP_Farmer`, in `Content/_Main/Character/Farmer`.
+After a tool action succeeds, `APlayerCharacter::PlayActionAnimation` plays that action's clip. Nothing plays when an action fails.
 
-- **Idle and walk:** `ABP_Farmer` is the tutorial's `ABP_Bot` retargeted onto the Farmer's skeleton (`RTG_Bot_To_Farmer`). It runs the same locomotion state machine, with the `BS_GroundLocomotion` blend space and clips in `Farmer/Animations/Locomotion`.
-- **Actions:** a `DefaultSlot` node sits between the state machine and the output pose. After a tool action succeeds, `APlayerCharacter::PlayActionAnimation` plays that action's clip on the slot. Nothing plays when an action fails.
-
-| Action | Clip (in `Farmer/Animations`) | From |
+| Action | Clip (in `ModularMen/Animations`) | From |
 | --- | --- | --- |
-| Clear (hoe) | `anim_Farmer_work_Hoe` | The Farmer pack |
-| Water | `anim_Farmer_Farm_Watering` | Universal Animation Library 2, retargeted (`RTG_UAL2_To_Farmer`) |
-| Plant | `anim_Farmer_Farm_PlantSeed` | Universal Animation Library 2, retargeted |
-| Harvest, Place animal | `anim_Farmer_grab_low` | The Farmer pack |
-| Feed, and pressing E on storage, the shop, the shopkeeper or a pickup | `anim_Farmer_grab_medium` | The Farmer pack |
+| Clear (hoe) | `Anim_Hoe` | Made for this project: two strokes with both hands |
+| Water | `Anim_Watering` | Universal Animation Library 2, `Farm_Watering` |
+| Plant | `Anim_PlantSeed` | Universal Animation Library 2, `Farm_PlantSeed` |
+| Harvest, Place animal | `Anim_Harvest` | Universal Animation Library 2, `Farm_Harvest` |
+| Feed, and pressing E on storage, the shop, the shopkeeper or a pickup | `Anim_Interact` | The character pack |
 
 Change these on `BP_PlayerCharacter` under **Animation**:
-- `ActionAnimations` and `InteractAnimation` pick the clips.
-- `ActionAnimationRate` (1.6 by default) speeds them up, because some clips are slow for gameplay (watering is almost 4 s).
+- `IdleAnimation`, `WalkAnimation`, `RunAnimation` and `FallAnimation` pick the movement clips. The walk and run must start on the same foot.
+- `ActionAnimations` and `InteractAnimation` pick the action clips.
+- `ActionAnimationRate` (1.6 by default) speeds the actions up, because some clips are slow for gameplay (watering is almost 4 s).
 - `bHoldStillDuringAction` stops movement input while an action plays, so the feet don't slide under a full-body clip.
 
-The Farmer pack also has rake and shovel clips (`anim_Farmer_work_Rake`, `anim_Farmer_work_Shovel`) ready for future tools.
+`Farm.Showcase People quit` (see `orders.md`) saves close-ups of the shopkeeper, a farmhand, and the player idle, walking, running, jumping and doing each action to `Saved/Showcase/`.
 
-### Retargeting
+### Source files
 
-The Farmer uses Unreal's standard mannequin bone names, so most library clips retarget onto him directly.
+In `Art/ThirdParty/Quaternius/UltimateModularMen`, `Farmer.glb` and `Worker.glb` are the downloads. The game imports `Farmer_Game.glb` (with all the clips) and `Worker_Game.glb` (mesh only, on the Farmer's skeleton). They differ from the downloads in these ways:
+- The feet are children of the lower legs. In the download they hang off the root, which Unreal's retargeting doesn't expect.
+- Units are metres with no scaled bones, and each character is one mesh.
+- Materials are matte, to match the rest of the farm.
+- Only the clips the game uses are kept, at 30 fps. The library clips are retargeted onto this skeleton, with the feet held where the original puts them.
 
-| Asset | Path |
-| --- | --- |
-| Universal Animation Library 2 source file | `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` |
-| Imported library (only the clips in use are kept) | `/Game/_Main/Character/UAL2` |
-| IK rigs `IK_UAL2`, `IK_Bot`, `IK_Farmer` | `/Game/_Main/Character/Retarget` |
-| Retargeters `RTG_UAL2_To_Farmer`, `RTG_Bot_To_Farmer` (and `RTG_UAL2_To_Bot` from the X Bot days) | `/Game/_Main/Character/Retarget` |
+To use another clip that already fits `SKEL_ModularMen`, import it onto that skeleton. A clip from Universal Animation Library 2 needs retargeting first, with an IK rig made for `SK_Farmer`.
 
-Each retargeter's **Root Motion** op is turned off. With it on, a skeleton with no root bone above the hips (the bot's) gets its hips pinned to the floor.
-
-To add another clip:
-1. Reimport it from the `.glb`.
-2. Open `RTG_UAL2_To_Farmer` and use **Export Selected Animations** into `Farmer/Animations`.
-
-The X Bot clips in `Hero/Animations/Farm` and `ABP_Bot` are no longer used by the game. They are kept for reference and can be deleted.
+`Hero/`, `UAL2/` and `Retarget/` (the X Bot, its clips and its retargeter) are no longer used by the game.
 
 ## Animals (#22)
 
@@ -55,15 +60,8 @@ An animal with no mesh, or a mesh with no clips, still gets `UProceduralMotionCo
 
 ## Farmhands
 
-Farmhands use the same Farmer mesh but not `ABP_Farmer`: `UFarmhandAnimInstance` blends the pack's idle and walk in C++ and plays the walk at their real speed, so their feet don't slide. See `farmhands.md`.
+Farmhands play the shared idle, walk and harvest clips through `UFarmerAnimInstance`, with the walk matched to their speed. See `farmhands.md`.
 
 ## Shopkeeper (#22)
 
-The shopkeeper is the cubic low-poly **Animated Farmer** from Fab (Ursa.Animation, free, Fab Standard License), in `/Game/_Main/Character/Farmer`:
-- `SKM_Farmer_male` with `SM_Hat` on the `unrealhat_m` bone (turned -90 pitch, because that bone points up along X).
-- It loops `anim_Farmer_idle_basic_01` behind the counter.
-- It plays `anim_Farmer_waving_R_hand` once when the player talks to them, then goes back to the idle.
-
-Both clips are set on `BP_Shopkeeper` under **Shopkeeper → Animation**. Setting the mesh hides the cylinder-and-sphere placeholder.
-
-The pack has 32 clips. Only these were imported: idle (2), wave, hoe, rake, shovel, grab (low, medium), walk and run. The rest are in the Fab download if needed. The Farmer uses Unreal's standard mannequin bone names, so clips from other mannequin-based packs play on it directly.
+The shopkeeper loops `Anim_Idle` behind the counter, and plays `Anim_Wave` once when the player talks to them. Both clips are set on `BP_Shopkeeper` under **Shopkeeper → Animation**. Setting the mesh hides the cylinder-and-sphere placeholder.
