@@ -315,6 +315,48 @@ bool FFarmSaveSlotMenuTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Every screen must take the keyboard when it opens, or Enter and Esc do nothing after a click.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmMenuKeyboardTest, "AnimalFarm.Menus.Keyboard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFarmMenuKeyboardTest::RunTest(const FString& Parameters)
+{
+	UFarmMenuSubsystem* System = MakeTestSystem();
+	auto Check = [this, System](UFarmMenuWidget* Menu, const TCHAR* Name)
+	{
+		Menu->SetMenuSystem(System);
+		Menu->Initialize();
+		TSharedRef<SWidget> Slate = Menu->TakeWidget();
+		TestTrue(FString::Printf(TEXT("%s takes the keyboard"), Name), Slate->SupportsKeyboardFocus());
+		const UWidget* Entry = Menu->GetDesiredFocusWidget();
+		TestTrue(FString::Printf(TEXT("%s gives it to an entry that can be chosen"), Name), Entry && Entry->GetIsEnabled());
+		Menu->ReleaseSlateResources(true);
+	};
+
+	Check(NewObject<UMainMenuWidget>(), TEXT("The title screen"));
+	Check(NewObject<UPauseMenuWidget>(), TEXT("The pause menu"));
+	USaveSlotWidget* Saving = NewObject<USaveSlotWidget>();
+	Saving->Configure(true);
+	Check(Saving, TEXT("The save screen"));
+
+	// A prompt that throws work away starts on Cancel; any other starts on its first entry.
+	auto EnterAccepts = [this, System](bool bDanger)
+	{
+		UFarmConfirmWidget* Prompt = NewObject<UFarmConfirmWidget>();
+		Prompt->SetMenuSystem(System);
+		Prompt->Configure(FText::GetEmpty(), FText::GetEmpty(), FText::GetEmpty(), bDanger);
+		Prompt->Initialize();
+		TSharedRef<SWidget> Slate = Prompt->TakeWidget();
+		if (UFarmMenuEntryButton* Entry = Cast<UFarmMenuEntryButton>(Prompt->GetDesiredFocusWidget())) Entry->OnClicked.Broadcast();
+		TestTrue(TEXT("Enter answers the prompt"), Prompt->bAnswered);
+		Prompt->ReleaseSlateResources(true);
+		return Prompt->bAccepted;
+	};
+	TestFalse(TEXT("Enter on a costly prompt cancels"), EnterAccepts(true));
+	TestTrue(TEXT("Enter on a plain prompt accepts"), EnterAccepts(false));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFarmSaveGameTest, "AnimalFarm.Save.Slots",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -335,6 +377,12 @@ bool FFarmSaveGameTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("An unwritten save has no timestamp"), Save->DescribeSaveTime().IsEmpty());
 	Save->SavedAtUtc = FDateTime::UtcNow();
 	TestFalse(TEXT("A written save has a timestamp"), Save->DescribeSaveTime().IsEmpty());
+	// Whatever the computer's clock says now is what a save made now should say.
+	auto ClockText = []() { return FText::AsDateTime(FDateTime::Now(), EDateTimeStyle::Short, EDateTimeStyle::Short, FText::GetInvariantTimeZone()).ToString(); };
+	const FString Before = ClockText();
+	Save->SavedAtUtc = FDateTime::UtcNow();
+	const FString Shown = Save->DescribeSaveTime().ToString();
+	TestTrue(FString::Printf(TEXT("The timestamp '%s' matches the clock '%s'"), *Shown, *Before), Shown == Before || Shown == ClockText());
 
 	// Both directions refuse a missing player instead of crashing.
 	TestNull(TEXT("Nothing to capture without a player"), UFarmSaveGame::CaptureFrom(nullptr));

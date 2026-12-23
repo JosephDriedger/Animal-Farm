@@ -281,6 +281,8 @@ FText UFarmSaveGame::DescribeSlot() const
 FText UFarmSaveGame::DescribeSaveTime() const
 {
 	if (SavedAtUtc.GetTicks() == 0) return FText::GetEmpty();
+	// Local by the computer's own clock. AsDateTime would otherwise convert it a second time, and its
+	// own time zone tables can be out of date.
 	const FDateTime Local = SavedAtUtc + (FDateTime::Now() - FDateTime::UtcNow());
-	return FText::AsDateTime(Local, EDateTimeStyle::Short, EDateTimeStyle::Short);
+	return FText::AsDateTime(Local, EDateTimeStyle::Short, EDateTimeStyle::Short, FText::GetInvariantTimeZone());
 }

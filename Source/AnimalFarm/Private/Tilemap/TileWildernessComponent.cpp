@@ -145,6 +145,8 @@ void UTileWildernessComponent::Populate(FIntPoint Min, FIntPoint Max, float InCe
 	Reset();
 	CellSize = FMath::Max(InCellSize, 1.0f);
 	GroundZ = InGroundZ;
+	PopulatedMin = Min;
+	PopulatedMax = Max;
 	bPopulated = true;
 
 	// Plan every wild cell, then add each mesh's instances in one go.
@@ -207,6 +209,12 @@ void UTileWildernessComponent::Populate(FIntPoint Min, FIntPoint Max, float InCe
 		BorderMeshes.Add(Mesh);
 		if (Mesh && !BorderPerMesh[Index].IsEmpty()) Mesh->AddInstances(BorderPerMesh[Index], false);
 	}
+}
+
+bool UTileWildernessComponent::IsPopulatedFor(FIntPoint Min, FIntPoint Max, float InCellSize, float InGroundZ) const
+{
+	return bPopulated && PopulatedMin == Min && PopulatedMax == Max
+		&& FMath::IsNearlyEqual(CellSize, FMath::Max(InCellSize, 1.0f)) && FMath::IsNearlyEqual(GroundZ, InGroundZ);
 }
 
 void UTileWildernessComponent::SetCellWild(FIntPoint Cell, bool bWild)

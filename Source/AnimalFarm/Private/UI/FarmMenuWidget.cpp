@@ -34,6 +34,14 @@ void UFarmMenuEntryButton::Run()
 	if (OwnerWidget) OwnerWidget->OnEntryClicked(Command);
 }
 
+UFarmMenuWidget::UFarmMenuWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	// Without this a screen opened by a click leaves the keyboard on nothing, and Enter and Esc
+	// do nothing.
+	SetIsFocusable(true);
+}
+
 UFarmMenuSubsystem* UFarmMenuWidget::Menus() const
 {
 	if (InjectedMenus) return InjectedMenus;
@@ -63,6 +71,16 @@ FReply UFarmMenuWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEve
 		return FReply::Handled();
 	}
 	return Super::NativeOnKeyDown(Geometry, Event);
+}
+
+FReply UFarmMenuWidget::NativeOnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event)
+{
+	if (UWidget* Entry = GetDesiredFocusWidget())
+	{
+		// As if navigated to: the outline is only drawn for focus that came from the keyboard.
+		return FReply::Handled().SetUserFocus(Entry->TakeWidget(), EFocusCause::Navigation);
+	}
+	return Super::NativeOnFocusReceived(Geometry, Event);
 }
 
 UVerticalBox* UFarmMenuWidget::BuildMenuFrame(const FText& Title, const FText& Subtitle, float TitleSize)
@@ -105,6 +123,8 @@ UFarmMenuEntryButton* UFarmMenuWidget::AddMenuEntry(UVerticalBox* Body, int32 Co
 	Button->Setup(this, Command, Label, bPrimary ? FarmUI::EButtonKind::Primary : FarmUI::EButtonKind::Option);
 	Button->SetIsEnabled(bEnabled);
 	Body->AddChildToVerticalBox(Button)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 5.0f));
+	// Only once it is in the tree: the widget is looked up there by name.
+	if (bEnabled && !GetDesiredFocusWidget()) SetDesiredFocusWidget(Button);
 
 	if (!Note.IsEmpty())
 	{
@@ -144,6 +164,18 @@ TSharedRef<SWidget> UFarmMenuBackdropWidget::RebuildWidget()
 	IntroSlide = 0.0f;
 	bShowingTitleArt = false;
 	BootCover = nullptr;
+
+	// What the loading screen says, on a panel along the bottom.
+	auto AddCaption = [this](UOverlay* Layers)
+	{
+		if (Caption.IsEmpty()) return;
+		UBorder* Panel = FarmUI::MakePanel(WidgetTree, FMargin(32.0f, 16.0f));
+		Panel->SetContent(FarmUI::MakeText(WidgetTree, Caption, 20.0f, true, FarmUI::Colors::Text));
+		UOverlaySlot* PanelSlot = Layers->AddChildToOverlay(Panel);
+		PanelSlot->SetHorizontalAlignment(HAlign_Center);
+		PanelSlot->SetVerticalAlignment(VAlign_Bottom);
+		PanelSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 64.0f));
+	};
 
 	// The splash painting has the logo on its left, so the menus stand on the right.
 	UTexture2D* Splash = bTitleArt ? LoadSplashArt() : nullptr;
@@ -185,6 +217,7 @@ TSharedRef<SWidget> UFarmMenuBackdropWidget::RebuildWidget()
 			BootFade = 0.0f;
 		}
 
+		AddCaption(Layers);
 		WidgetTree->RootWidget = Layers;
 		SetVisibility(ESlateVisibility::Visible);
 		return Super::RebuildWidget();
@@ -194,7 +227,12 @@ TSharedRef<SWidget> UFarmMenuBackdropWidget::RebuildWidget()
 	FLinearColor Fill = FarmUI::Colors::Dark;
 	Fill.A = Shade;
 	ShadeBorder->SetBrushColor(Fill);
-	WidgetTree->RootWidget = ShadeBorder;
+	UOverlay* ShadeLayers = WidgetTree->ConstructWidget<UOverlay>();
+	UOverlaySlot* ShadeSlot = ShadeLayers->AddChildToOverlay(ShadeBorder);
+	ShadeSlot->SetHorizontalAlignment(HAlign_Fill);
+	ShadeSlot->SetVerticalAlignment(VAlign_Fill);
+	AddCaption(ShadeLayers);
+	WidgetTree->RootWidget = ShadeLayers;
 	// Visible rather than HitTestInvisible: the shade eats clicks that miss the menu, so the
 	// farm behind it cannot be interacted with.
 	SetVisibility(ESlateVisibility::Visible);

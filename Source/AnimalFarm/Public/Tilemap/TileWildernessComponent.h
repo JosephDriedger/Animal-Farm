@@ -75,6 +75,9 @@ public:
 	void Reset();
 
 	bool IsPopulated() const { return bPopulated; }
+
+	// Whether Populate has already covered exactly this land.
+	bool IsPopulatedFor(FIntPoint Min, FIntPoint Max, float InCellSize, float InGroundZ) const;
 	// Plants on Cell that are showing.
 	int32 GetShownCount(FIntPoint Cell) const;
 	int32 GetInstanceCount() const;
@@ -98,6 +101,8 @@ private:
 	float CellSize = 100.0f;
 	float GroundZ = 0.0f;
 	bool bPopulated = false;
+	FIntPoint PopulatedMin = FIntPoint::ZeroValue;
+	FIntPoint PopulatedMax = FIntPoint::ZeroValue;
 
 	UInstancedStaticMeshComponent* MakeMesh(const FWildPlant& Plant);
 	// The transforms Cell's plants get, the same every time for the same cell and seed.
