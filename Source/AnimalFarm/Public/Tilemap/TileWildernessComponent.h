@@ -32,6 +32,12 @@ struct FWildPlant
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wilderness")
 	bool bCastShadow = true;
 
+	// For trees: how far the trunk and roots reach from the mesh's origin. The trunk stands on the
+	// spot and only it has to keep to the tile; the branches may hang over the next one. 0: the
+	// whole mesh is centred on the spot, wherever its origin is, and all of it keeps to the tile.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wilderness", meta = (ClampMin = "0"))
+	float TrunkRadius = 0.0f;
+
 	// Not drawn beyond this distance; 0 draws it at any distance.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wilderness")
 	float CullDistance = 0.0f;
@@ -82,6 +88,10 @@ public:
 	int32 GetShownCount(FIntPoint Cell) const;
 	int32 GetInstanceCount() const;
 
+	// The ground Cell's plants cover, in the owner's space: each plant's whole mesh, or just the
+	// trunk for trees.
+	TArray<FBox2D> GetFootprints(FIntPoint Cell) const;
+
 private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> PlantMeshes;
@@ -107,5 +117,5 @@ private:
 	UInstancedStaticMeshComponent* MakeMesh(const FWildPlant& Plant);
 	// The transforms Cell's plants get, the same every time for the same cell and seed.
 	void PlanCell(FIntPoint Cell, TArray<TPair<int32, FTransform>>& Out) const;
-	void AddWild(TArray<FWildPlant>& List, const TCHAR* Path, float PerTile, FVector2D Scale, float Sink, bool bShadow, float Cull);
+	void AddWild(TArray<FWildPlant>& List, const TCHAR* Path, float PerTile, FVector2D Scale, float Sink, bool bShadow, float Cull, float TrunkRadius = 0.0f);
 };

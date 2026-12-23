@@ -4,6 +4,7 @@
 #include "Animals/AnimalPen.h"
 #include "Animals/FarmAnimal.h"
 #include "Character/PlayerCharacter.h"
+#include "Components/FirstDayGuideComponent.h"
 #include "Components/StorageComponent.h"
 #include "Core/FarmMenuSubsystem.h"
 #include "Core/FarmSaveGame.h"
@@ -64,6 +65,9 @@ bool FSaveFarmActorsCommand::Update()
 	if (!Test->TestNotNull(TEXT("The barn has storage"), BarnStorage) || !Test->TestNotNull(TEXT("Sheep make wool"), Wool)) return true;
 	BarnStorage->AddItems(Wool, 7);
 	const int32 AnimalCount = SaveFarmActorsTests::CountAnimals(World);
+	UFirstDayGuideComponent* Guide = Player->GuideComponent;
+	if (!Test->TestNotNull(TEXT("The first-day prompts"), Guide)) return true;
+	Guide->RestoreStep(EGuideStep::Water);
 
 	// Through bytes and back, as a slot on disk would be.
 	TArray<uint8> Bytes;
@@ -73,6 +77,8 @@ bool FSaveFarmActorsCommand::Update()
 	if (!Test->TestNotNull(TEXT("The save reads back"), Loaded)) return true;
 	Test->TestEqual(TEXT("It lists the barn"), Loaded->Buildings.Num(), 1);
 	Test->TestEqual(TEXT("It lists every animal"), Loaded->Animals.Num(), AnimalCount);
+	Test->TestEqual(TEXT("It says which format it is"), Loaded->FormatVersion, UFarmSaveGame::CurrentFormat);
+	Guide->Restart();
 
 	// Change the farm: the barn goes, a sheep goes, the other one changes.
 	Placement->RemoveAllBuildings();
@@ -105,6 +111,21 @@ bool FSaveFarmActorsCommand::Update()
 	}
 	Test->TestTrue(TEXT("The grown sheep is an adult, fed four days, with wool ready"), bFoundGrown);
 	Test->TestTrue(TEXT("The young sheep is a baby fed once, where it stood"), bFoundYoung);
+	Test->TestEqual(TEXT("The first-day prompts are where they were"), (uint8)Guide->GetCurrentStep(), (uint8)EGuideStep::Water);
+
+	// A slot from before the prompts were saved: a farm that is underway doesn't get them again,
+	// one where nothing has happened yet does.
+	Loaded->bHasGuide = false;
+	Loaded->FormatVersion = 9;
+	Loaded->Day = 3;
+	Guide->Restart();
+	Loaded->ApplyTo(Player);
+	Test->TestFalse(TEXT("An older farm past day one has no prompts"), Guide->IsGuiding());
+	Loaded->Day = 1;
+	Loaded->TilesCleared = 0;
+	Loaded->MoneyEarned = 0;
+	Loaded->ApplyTo(Player);
+	Test->TestEqual(TEXT("An older untouched farm starts them"), (uint8)Guide->GetCurrentStep(), (uint8)EGuideStep::ClearTile);
 	return true;
 }
 

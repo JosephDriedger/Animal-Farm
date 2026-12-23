@@ -92,6 +92,20 @@ void UFirstDayGuideComponent::Restart()
 	SetStep(EGuideStep::ClearTile);
 }
 
+void UFirstDayGuideComponent::RestoreStep(EGuideStep Step)
+{
+	bStarted = true;
+	if (Step >= EGuideStep::Finished)
+	{
+		CurrentStep = EGuideStep::Finished;
+		HideWidget();
+		OnStepChanged.Broadcast(CurrentStep);
+		return;
+	}
+	ShowWidget();
+	SetStep(Step);
+}
+
 void UFirstDayGuideComponent::SetStep(EGuideStep NewStep)
 {
 	// The starting kit already holds seeds; don't send the player to the shop for more.
