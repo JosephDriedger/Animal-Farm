@@ -38,4 +38,6 @@ Blueprint: **Report** under *Guide*. It is safe to call on any actor and does no
 
 ## Loaded games
 
-Set `bShowOnStart = false` on the guide (or call `Skip()`) when loading a save that is past day one. `Restart()` runs the prompts again from the start.
+A save keeps the step the prompts were on, and loading it calls `RestoreStep()` to go on from there. Prompts that were finished or skipped stay away. Slots from before the step was saved show the prompts only if the farm is still on day one with nothing cleared or earned.
+
+Set `bShowOnStart = false` on the guide to start a game with no prompts. `Restart()` runs them again from the start.

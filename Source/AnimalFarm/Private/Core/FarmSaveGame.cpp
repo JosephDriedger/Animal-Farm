@@ -5,6 +5,7 @@
 #include "Character/PlayerCharacter.h"
 #include "Components/CurrencyComponent.h"
 #include "Components/FarmProgressComponent.h"
+#include "Components/FirstDayGuideComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/StorageComponent.h"
 #include "Data/ItemDataAsset.h"
@@ -42,6 +43,7 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 {
 	if (!Player) return nullptr;
 	UFarmSaveGame* Save = NewObject<UFarmSaveGame>();
+	Save->FormatVersion = CurrentFormat;
 	Save->SavedAtUtc = FDateTime::UtcNow();
 	Save->PlayerTransform = Player->GetActorTransform();
 	if (const UWorld* World = Player->GetWorld()) Save->PlayTimeSeconds = World->GetTimeSeconds();
@@ -65,6 +67,11 @@ UFarmSaveGame* UFarmSaveGame::CaptureFrom(APlayerCharacter* Player)
 	if (const UFarmMilestonesComponent* Milestones = Player->MilestonesComponent)
 	{
 		Milestones->GetSaveState(Save->MilestoneCounts, Save->MilestonesReached);
+	}
+	if (const UFirstDayGuideComponent* Guide = Player->GuideComponent)
+	{
+		Save->GuideStep = static_cast<uint8>(Guide->GetCurrentStep());
+		Save->bHasGuide = true;
 	}
 	if (const UInventoryComponent* Bags = Player->InventoryComponent)
 	{
@@ -269,6 +276,14 @@ bool UFarmSaveGame::ApplyTo(APlayerCharacter* Player) const
 		}
 	}
 	if (Milestones) Milestones->RestoreState(MilestoneCounts, MilestonesReached);
+	// After the inventory, since holding seeds skips the shop prompt.
+	if (UFirstDayGuideComponent* Guide = Player->GuideComponent)
+	{
+		// A slot from before the step was saved: anyone who has got going doesn't need the prompts.
+		const bool bUnderway = Day > 1 || TilesCleared > 0 || MoneyEarned > 0;
+		if (bHasGuide) Guide->RestoreStep(static_cast<EGuideStep>(GuideStep));
+		else Guide->RestoreStep(bUnderway ? EGuideStep::Finished : EGuideStep::ClearTile);
+	}
 	return true;
 }
 

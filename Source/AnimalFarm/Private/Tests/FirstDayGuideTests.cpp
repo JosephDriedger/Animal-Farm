@@ -56,6 +56,28 @@ bool FFirstDayGuideSkipTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFirstDayGuideRestoreTest, "AnimalFarm.Guide.Restore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFirstDayGuideRestoreTest::RunTest(const FString& Parameters)
+{
+	// The player begins play, which starts the prompts, before a save is put back onto it.
+	UFirstDayGuideComponent* Guide = NewObject<UFirstDayGuideComponent>();
+	Guide->Restart();
+	Guide->RestoreStep(EGuideStep::Water);
+	TestTrue(TEXT("Still guiding"), Guide->IsGuiding());
+	TestEqual(TEXT("At the saved step"), (uint8)Guide->GetCurrentStep(), (uint8)EGuideStep::Water);
+	TestTrue(TEXT("And it goes on from there"), Guide->ReportAction(EGuideStep::Water));
+
+	Guide->RestoreStep(EGuideStep::Finished);
+	TestFalse(TEXT("Finished prompts stay finished"), Guide->IsGuiding());
+	Guide->RestoreStep(static_cast<EGuideStep>(200));
+	TestEqual(TEXT("A step this game doesn't know counts as finished"), (uint8)Guide->GetCurrentStep(), (uint8)EGuideStep::Finished);
+	Guide->RestoreStep(EGuideStep::Plant);
+	TestTrue(TEXT("Loading an earlier save brings them back"), Guide->IsGuiding());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFirstDayGuideSeedsTest, "AnimalFarm.Guide.StartingSeeds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

@@ -34,6 +34,7 @@ The landscape under the map and the `OuterGround` slab around the grid use `MI_G
 - Every wild tile gets grass clumps and weeds, plus the odd dandelion, fern, shrub and stone.
 - Now and then a tile gets something bigger: a mossy rock, a boulder, a stump, a fallen log or a tree.
 - Clearing a tile removes what grew on it. A cleared tile that goes wild again grows the same plants back.
+- A plant is placed by where its mesh is, not by its origin (many of the models sit metres away from theirs), and keeps to its own tile, so nothing hangs over cleared or built ground next to it. Trees go by their trunk, so their branches can. A log or rock longer than a tile sits in the middle.
 - Each tile's plants come from its cell position and `Seed`, so the land looks the same every time the game loads.
 
 The plants are instanced static meshes with no collision. They don't block the player, animals or building. Small plants stop drawing past about 90 m, so the far wild land costs little to draw.
@@ -47,6 +48,7 @@ Each kind of plant is an `FWildPlant` in `Plants`:
 | `Scale` | Random scale range |
 | `Sink` | Share of its height pushed into the ground (rocks and logs sit in the soil, not on it) |
 | `bCastShadow` | Grass and weeds don't cast shadows; bigger plants do |
+| `TrunkRadius` | For trees: how far the trunk and roots reach. 0 = the whole mesh keeps to the tile |
 | `CullDistance` | Stop drawing past this distance (0 = always draw) |
 
 ## Tree line
@@ -75,6 +77,7 @@ The glTF importer gives each model an instance of the engine's `M_GLTF` material
 `AnimalFarm.Wilderness.*` checks that:
 
 - plants grow on wild tiles and not on cleared ones
+- plants stay on their own tile
 - clearing a tile hides its plants and they come back if it goes wild again
 - a tile grows the same plants every time
 - a reset removes them all

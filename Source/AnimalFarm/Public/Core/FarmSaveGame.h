@@ -215,7 +215,20 @@ public:
 	UPROPERTY()
 	TArray<FName> MilestonesReached;
 
-	// Set when the save was written by a different build of the game's save format.
+	// The first-day prompts (format 10): the EGuideStep they were on. Only meaningful when
+	// bHasGuide is set; older slots go by what the farm has done instead.
+	UPROPERTY()
+	uint8 GuideStep = 0;
+
+	UPROPERTY()
+	bool bHasGuide = false;
+
+	// The format a new save is written in.
+	static constexpr int32 CurrentFormat = 10;
+
+	// The format this slot was written in. A save leaves out values that equal their default, so
+	// slots from formats that were the default at the time hold no version at all and read as this
+	// one. Keep it at 9 and raise CurrentFormat instead.
 	UPROPERTY()
 	int32 FormatVersion = 9;
 

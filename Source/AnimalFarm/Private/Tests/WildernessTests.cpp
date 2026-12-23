@@ -99,6 +99,48 @@ bool FWildernessClearsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWildernessKeepsToTileTest, "AnimalFarm.Wilderness.KeepsToItsTile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWildernessKeepsToTileTest::RunTest(const FString& Parameters)
+{
+	using namespace WildernessTests;
+	FWorldScope Scope;
+	ATileGrid* Grid = MakeGrid(Scope.World);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
+	// The size of the main level's tiles, and enough of them to grow the rare big plants too.
+	const float Size = 320.0f;
+	const int32 Across = 40;
+	UTileWildernessComponent* Wild = Grid->Wilderness;
+	Wild->Populate(FIntPoint(0, 0), FIntPoint(Across - 1, Across - 1), Size, 0.0f, [](FIntPoint) { return true; });
+
+	int32 Checked = 0;
+	int32 Strays = 0;
+	double Furthest = 0.0;
+	for (int32 X = 0; X < Across; ++X)
+	{
+		for (int32 Y = 0; Y < Across; ++Y)
+		{
+			const FVector2D Low(X * Size, Y * Size);
+			const FVector2D High = Low + FVector2D(Size, Size);
+			for (const FBox2D& Plant : Wild->GetFootprints(FIntPoint(X, Y)))
+			{
+				++Checked;
+				const double Over = FMath::Max(FMath::Max(Low.X - Plant.Min.X, Low.Y - Plant.Min.Y),
+					FMath::Max(Plant.Max.X - High.X, Plant.Max.Y - High.Y));
+				Furthest = FMath::Max(Furthest, Over);
+				// Only a mesh longer than a tile may poke out, and then evenly on both sides.
+				const FVector2D Extent = Plant.GetExtent();
+				if (Over > 1.0 && FMath::Max(Extent.X, Extent.Y) * 2.0 <= Size) ++Strays;
+			}
+		}
+	}
+	TestTrue(TEXT("There are plants to check"), Checked > Across * Across * 10);
+	TestEqual(TEXT("Every plant that fits its tile stays on it"), Strays, 0);
+	TestTrue(FString::Printf(TEXT("The longest logs and rocks poke out by little (%.0f cm)"), Furthest), Furthest < 60.0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWildernessSameEachTimeTest, "AnimalFarm.Wilderness.SameEachTime",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
