@@ -1,7 +1,7 @@
 ; Windows installer for the packaged game. Needs Inno Setup 6 and a Shipping build in Build\Release\Windows.
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" Scripts\installer\AnimalFarm.iss
 ; Output: Build\AnimalFarm-Setup-<version>.exe
-#define AppVersion "1.1.0"
+#define AppVersion "1.1.1"
 #define Build "..\..\Build\Release\Windows"
 
 [Setup]
