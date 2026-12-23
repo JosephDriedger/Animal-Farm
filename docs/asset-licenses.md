@@ -71,6 +71,8 @@ These came from the Lecture8552 tutorial. They had no recorded source, nothing i
 
 The Mixamo X Bot, Y Bot and their clips (`Character/Hero/`) went on 2026-12-23. The game had stopped using them, and Mixamo does not allow sharing them on their own.
 
+The `Content/LowPolyMarket` pack went on 2026-12-23 too. It had no recorded source or licence, and nothing used it.
+
 ## Adding an asset
 
 1. Check the license on the listing page before downloading.
