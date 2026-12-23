@@ -36,7 +36,9 @@ TSharedRef<SWidget> UFarmConfirmWidget::RebuildWidget()
 	AddMenuEntry(Body, AcceptCommand,
 		AcceptLabel.IsEmpty() ? NSLOCTEXT("Confirm", "Accept", "Yes") : AcceptLabel,
 		FText::GetEmpty(), true);
-	AddMenuEntry(Body, CancelCommand, NSLOCTEXT("Confirm", "Cancel", "Cancel"), FText::GetEmpty(), false);
+	UFarmMenuEntryButton* Cancel = AddMenuEntry(Body, CancelCommand, NSLOCTEXT("Confirm", "Cancel", "Cancel"), FText::GetEmpty(), false);
+	// Pressing Enter twice must not throw a farm away.
+	if (bDanger && Cancel) SetDesiredFocusWidget(Cancel);
 
 	AddHintRow({ { NSLOCTEXT("Confirm", "EscKey", "Esc"), NSLOCTEXT("Confirm", "EscHint", "Cancel") } });
 

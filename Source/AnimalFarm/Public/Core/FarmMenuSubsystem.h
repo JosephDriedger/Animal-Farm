@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "UI/FarmMenuTypes.h"
 #include "FarmMenuSubsystem.generated.h"
@@ -66,6 +67,8 @@ public:
 	void QuitToDesktop();
 	void QuitToTitle();
 	bool SaveToSlot(int32 SlotIndex);
+	// False when there is nothing to load. Otherwise the farm comes back a moment later, behind the
+	// loading screen.
 	bool LoadSlot(int32 SlotIndex);
 	bool DeleteSlot(int32 SlotIndex);
 
@@ -77,6 +80,11 @@ public:
 
 	// The slot this farm belongs to, or INDEX_NONE for a new farm that was never saved.
 	int32 GetActiveSlot() const { return ActiveSlot; }
+
+	// True from when a load is asked for until its loading screen is gone.
+	bool IsLoading() const { return bLoading; }
+
+	virtual void Deinitialize() override;
 
 	// Off: move through the stack without creating widgets, pausing, changing the input mode
 	// or touching the disk. Tests set this and then assert on the stack.
@@ -99,6 +107,17 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFarmMenuBackdropWidget> Backdrop;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFarmMenuBackdropWidget> LoadingScreen;
+
+	bool bLoading = false;
+	FTSTicker::FDelegateHandle LoadingTicker;
+
+	// Puts the loading screen up, runs Work once it has been drawn, then takes it down. Work may
+	// hold up the frame; the screen stays on display meanwhile.
+	void RunBehindLoadingScreen(const FText& Caption, TFunction<void()> Work);
+	void EndLoading();
 
 	FText PendingTitle;
 	FText PendingQuestion;

@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Animals/AnimalPen.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Placement/FarmPlacement.h"
@@ -236,6 +237,70 @@ bool FStartClearingTest::RunTest(const FString& Parameters)
 	FText Reason;
 	TestFalse(TEXT("Not on the level's pen"), Placement->CanPlace(Option(TEXT("Farmland")), FIntPoint(2, 2), FIntPoint(2, 2), Reason));
 	TestTrue(TEXT("But right beside it is fine"), Placement->CanPlace(Option(TEXT("Farmland")), FIntPoint(0, 0), FIntPoint(2, 2), Reason));
+	return true;
+}
+
+// Loading clears the grid first. That must not remake 10,000 meshes, and must leave nothing behind.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClearKeepsMeshesTest, "AnimalFarm.Placement.ClearKeepsMeshes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridClearKeepsMeshesTest::RunTest(const FString& Parameters)
+{
+	using namespace PlacementTests;
+	FWorldScope Scope;
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATileGrid* Grid = Scope.World->SpawnActor<ATileGrid>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("The grid spawns"), Grid)) return false;
+	Grid->Width = 10;
+	Grid->Length = 10;
+	Grid->StartAreaMin = FIntPoint(-2, -2);
+	Grid->StartAreaMax = FIntPoint(2, 2);
+	Grid->StartAreaEdgeChance = 0.0f;
+	Grid->Clear();
+
+	// Every tile's mesh and look, by where it lies.
+	struct FLook { UStaticMeshComponent* Component; UStaticMesh* Mesh; UMaterialInterface* Material; };
+	auto Looks = [Grid]()
+	{
+		TMap<FIntPoint, FLook> Result;
+		TArray<UStaticMeshComponent*> All;
+		Grid->GetComponents(All);
+		for (UStaticMeshComponent* Each : All)
+		{
+			if (Each->IsA<UInstancedStaticMeshComponent>()) continue;
+			const FVector At = Each->GetRelativeLocation() / Grid->CellSize;
+			Result.Add(FIntPoint(FMath::FloorToInt(At.X), FMath::FloorToInt(At.Y)), { Each, Each->GetStaticMesh(), Each->GetMaterial(0) });
+		}
+		return Result;
+	};
+	const TMap<FIntPoint, FLook> Fresh = Looks();
+	TestEqual(TEXT("One mesh a tile"), Fresh.Num(), 100);
+
+	// A farm in use: a planted field, a building, a cleared tile, a missing one and one off the grid.
+	TestNotNull(TEXT("A field"), Grid->CreatePlot(FIntPoint(-2, -2), FIntPoint(-1, -1), Field));
+	TestNotNull(TEXT("A foundation"), Grid->CreatePlot(FIntPoint(1, 1), FIntPoint(2, 2), Building));
+	TestTrue(TEXT("Something planted"), Grid->PlantAt(FIntPoint(-2, -2), Wheat));
+	Grid->PlaceTile(FIntPoint(4, 4), PlaceholderTile);
+	Grid->RemoveTile(FIntPoint(-5, -5));
+	Grid->PlaceTile(FIntPoint(20, 20), PlaceholderTile);
+
+	Grid->Clear();
+	const TMap<FIntPoint, FLook> After = Looks();
+	TestEqual(TEXT("One mesh a tile again: no crop or far tile left over"), After.Num(), 100);
+	TestNull(TEXT("The tile off the grid is gone"), Grid->GetTile(FIntPoint(20, 20)));
+	TestNull(TEXT("The field is gone"), Grid->GetPlot(FIntPoint(-2, -2)));
+	int32 Kept = 0;
+	int32 Same = 0;
+	for (const TPair<FIntPoint, FLook>& Pair : Fresh)
+	{
+		const FLook* Now = After.Find(Pair.Key);
+		if (!Now) continue;
+		Kept += Now->Component == Pair.Value.Component ? 1 : 0;
+		Same += Now->Mesh == Pair.Value.Mesh && Now->Material == Pair.Value.Material ? 1 : 0;
+	}
+	TestEqual(TEXT("Every mesh but the removed tile's is kept"), Kept, 99);
+	TestEqual(TEXT("Every tile looks new"), Same, 100);
 	return true;
 }
 

@@ -42,6 +42,8 @@ class ANIMALFARM_API UFarmMenuWidget : public UFarmPanelWidget
 	GENERATED_BODY()
 
 public:
+	UFarmMenuWidget(const FObjectInitializer& ObjectInitializer);
+
 	// Which screen this is, so the system can tell what sits on top of the stack.
 	virtual EFarmMenu MenuId() const { return EFarmMenu::None; }
 
@@ -61,13 +63,17 @@ public:
 protected:
 	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
+	// Hands the keyboard on to the entry Enter should run, with its outline showing.
+	virtual FReply NativeOnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event) override;
+
 	// Builds the shared chrome and returns the empty body box to fill with entries.
 	UVerticalBox* BuildMenuFrame(const FText& Title, const FText& Subtitle, float TitleSize = 28.0f);
 
 	// Adds the key hints under the body. Call once, after the body is filled.
 	void AddHintRow(std::initializer_list<TPair<FText, FText>> Hints);
 
-	// A full-width entry with a muted note under it.
+	// A full-width entry with a muted note under it. The first one that can be chosen takes the
+	// keyboard when the screen opens, unless the screen picks another with SetDesiredFocusWidget.
 	UFarmMenuEntryButton* AddMenuEntry(UVerticalBox* Body, int32 Command, const FText& Label,
 		const FText& Note, bool bPrimary, bool bEnabled = true);
 
@@ -96,6 +102,9 @@ public:
 	// when the splash texture is missing. Set before the widget is built.
 	void SetTitleArt(bool bInTitleArt) { bTitleArt = bInTitleArt; }
 
+	// Text on a panel along the bottom: makes this the loading screen. Set before the widget is built.
+	void SetCaption(const FText& InCaption) { Caption = InCaption; }
+
 	// The splash texture, or null when it is not in the project.
 	static UTexture2D* LoadSplashArt();
 
@@ -110,6 +119,7 @@ private:
 	float Shade = 0.6f;
 	bool bTitleArt = false;
 	bool bShowingTitleArt = false;
+	FText Caption;
 
 	// The black cover the boot fade lifts, and how far it has got.
 	UPROPERTY(Transient)

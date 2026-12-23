@@ -130,21 +130,27 @@ void ATileGrid::RefreshAllTiles()
 
 void ATileGrid::Clear()
 {
-	// Tiles outside the starting area would otherwise keep their meshes after the data is gone.
-	for (const TPair<FIntPoint, TObjectPtr<UStaticMeshComponent>>& Pair : TileMeshes)
-	{
-		if (Pair.Value) Pair.Value->DestroyComponent();
-	}
-	TileMeshes.Empty();
-	for (const TPair<FIntPoint, TObjectPtr<UStaticMeshComponent>>& Pair : CropMeshes)
-	{
-		if (Pair.Value) Pair.Value->DestroyComponent();
-	}
-	CropMeshes.Empty();
 	Plots.Empty();
 	RefreshPlotBorders();
-	Tiles.Empty();
 	UpdateAccumulator = 0.0f;
+
+	// Tiles inside the grid keep their meshes and only change what they show: making every one of
+	// them again froze the game for seconds on each load.
+	FIntPoint Min, Max;
+	GetGridBounds(Min, Max);
+	TArray<FIntPoint> Cells;
+	Tiles.GetKeys(Cells);
+	for (const FIntPoint& Cell : Cells)
+	{
+		if (Cell.X >= Min.X && Cell.X <= Max.X && Cell.Y >= Min.Y && Cell.Y <= Max.Y)
+		{
+			PlaceTile(Cell, StartsCleared(Cell) ? PlaceholderTile : OvergrownTile);
+		}
+		else
+		{
+			RemoveTile(Cell);
+		}
+	}
 	InitializeGrid();
 }
 
@@ -272,6 +278,8 @@ void ATileGrid::InitializeGrid()
 	{
 		// Plants stand on top of the overgrown tiles.
 		const float Top = OvergrownTileMesh ? OvergrownTileMesh->GetBoundingBox().Max.Z : 0.0f;
+		// Already grown over this same land: each tile has shown or hidden its own plants.
+		if (Wilderness->IsPopulatedFor(Min, Max, CellSize, Top)) return;
 		Wilderness->Populate(Min, Max, CellSize, Top, [this](FIntPoint Cell)
 		{
 			const FTileData* Tile = GetTile(Cell);
@@ -308,11 +316,7 @@ FTileData* ATileGrid::PlaceTile(const FIntPoint Position, const ETileType Type)
 	{
 		return nullptr;
 	}
-	if (Tiles.Contains(Position))
-	{
-		RemoveTile(Position);
-	}
-
+	// A tile already there is replaced, but keeps its mesh component.
 	const TSharedPtr<FTileData> Tile = MakeShared<FTileData>();
 	Tile->Type = Type;
 	Tiles.Add(Position, Tile);
@@ -815,6 +819,10 @@ void ATileGrid::RefreshTileVisual(const FIntPoint Position)
 			{
 				Comp->SetMaterial(0, Mat);
 			}
+		}
+		else
+		{
+			Comp->EmptyOverrideMaterials();
 		}
 	}
 

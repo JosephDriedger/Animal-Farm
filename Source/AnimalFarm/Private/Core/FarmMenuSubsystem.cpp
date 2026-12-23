@@ -14,6 +14,7 @@
 #include "UI/PauseMenuWidget.h"
 #include "UI/SaveSlotWidget.h"
 #include "UI/SettingsWidget.h"
+#include "UObject/StrongObjectPtr.h"
 
 FVector2D UFarmMenuSubsystem::MenuSize(EFarmMenu Menu)
 {
@@ -60,14 +61,14 @@ void UFarmMenuSubsystem::Open(EFarmMenu Menu)
 
 void UFarmMenuSubsystem::Push(EFarmMenu Menu)
 {
-	if (Menu == EFarmMenu::None) return;
+	if (Menu == EFarmMenu::None || bLoading) return;
 	Stack.Add(Menu);
 	ShowCurrent();
 }
 
 void UFarmMenuSubsystem::Back()
 {
-	if (Stack.Num() == 0) return;
+	if (Stack.Num() == 0 || bLoading) return;
 	Stack.Pop();
 	if (Stack.Num() == 0)
 	{
@@ -93,7 +94,7 @@ void UFarmMenuSubsystem::CloseAll()
 void UFarmMenuSubsystem::TogglePauseMenu()
 {
 	// The title screen has no farm behind it to go back to, so Esc there does nothing.
-	if (Root() == EFarmMenu::MainMenu) return;
+	if (Root() == EFarmMenu::MainMenu || bLoading) return;
 	if (IsOpen())
 	{
 		CloseAll();
@@ -216,6 +217,66 @@ void UFarmMenuSubsystem::TearDown()
 	SetFarmPaused(false);
 }
 
+void UFarmMenuSubsystem::RunBehindLoadingScreen(const FText& Caption, TFunction<void()> Work)
+{
+	if (bLoading) return;
+	bLoading = true;
+	// Nothing left to click or press a second time.
+	if (Screen)
+	{
+		Screen->RemoveFromParent();
+		Screen = nullptr;
+	}
+	APlayerController* PC = Controller();
+	UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get();
+	if (PC && Viewport)
+	{
+		LoadingScreen = CreateWidget<UFarmMenuBackdropWidget>(PC, UFarmMenuBackdropWidget::StaticClass());
+		if (LoadingScreen)
+		{
+			LoadingScreen->SetShade(1.0f);
+			LoadingScreen->SetTitleArt(true);
+			LoadingScreen->SetCaption(Caption);
+			// Fully there on its first frame, since there may be no second one for a while.
+			LoadingScreen->IntroSeconds = 0.0f;
+			FGameViewportWidgetSlot LoadingSlot;
+			LoadingSlot.Anchors = FAnchors(0.0f, 0.0f, 1.0f, 1.0f);
+			LoadingSlot.Offsets = FMargin(0.0f);
+			LoadingSlot.ZOrder = 60;
+			Viewport->AddWidget(LoadingScreen, LoadingSlot);
+		}
+	}
+
+	// The core ticker rather than a timer: the farm is paused, and world timers stop with it.
+	LoadingTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,
+		[this, Work = MoveTemp(Work), Frame = 0](float) mutable
+		{
+			++Frame;
+			// A few frames for the screen to be drawn and shown, then a few for the farm to settle.
+			if (Frame == 3) Work();
+			if (Frame < 8) return true;
+			EndLoading();
+			return false;
+		}));
+}
+
+void UFarmMenuSubsystem::EndLoading()
+{
+	bLoading = false;
+	if (LoadingScreen)
+	{
+		LoadingScreen->RemoveFromParent();
+		LoadingScreen = nullptr;
+	}
+}
+
+void UFarmMenuSubsystem::Deinitialize()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(LoadingTicker);
+	EndLoading();
+	Super::Deinitialize();
+}
+
 UFarmMenuWidget* UFarmMenuSubsystem::CreateScreen(EFarmMenu Menu, APlayerController* PC)
 {
 	switch (Menu)
@@ -273,13 +334,17 @@ void UFarmMenuSubsystem::QuitToTitle()
 	ActiveSlot = INDEX_NONE;
 	if (!bLiveMenus) return;
 	APlayerController* PC = Controller();
-	UWorld* World = PC ? PC->GetWorld() : nullptr;
-	if (!World) return;
+	if (!PC || !PC->GetWorld()) return;
 	// Reload the level rather than just swapping the screen, so the farm behind the title is a
 	// clean one and New Game really does start over. BeginPlay puts the title screen back up
 	// once the level has loaded.
-	CloseAll();
-	UGameplayStatics::OpenLevel(World, FName(*World->GetName()));
+	RunBehindLoadingScreen(NSLOCTEXT("Menus", "Leaving", "Loading..."), [this]()
+	{
+		CloseAll();
+		APlayerController* Player = Controller();
+		UWorld* World = Player ? Player->GetWorld() : nullptr;
+		if (World) UGameplayStatics::OpenLevel(World, FName(*World->GetName()));
+	});
 }
 
 bool UFarmMenuSubsystem::SaveToSlot(int32 SlotIndex)
@@ -333,13 +398,19 @@ bool UFarmMenuSubsystem::LoadSlot(int32 SlotIndex)
 	APlayerController* PC = Controller();
 	APlayerCharacter* Player = PC ? Cast<APlayerCharacter>(PC->GetPawn()) : nullptr;
 	const UFarmSaveGame* Save = UFarmSaveGame::Peek(SlotIndex);
-	if (!Player || !Save) return false;
-	const bool bApplied = Save->ApplyTo(Player);
-	ActiveSlot = SlotIndex;
-	// Hand the player their farm back whether or not every value restored, so a partial load
-	// cannot leave them stuck behind a menu.
-	CloseAll();
-	return bApplied;
+	if (!Player || !Save || bLoading) return false;
+	RunBehindLoadingScreen(NSLOCTEXT("Menus", "Loading", "Loading Your Farm..."),
+		[this, SlotIndex, Kept = TStrongObjectPtr<const UFarmSaveGame>(Save)]()
+		{
+			APlayerController* Owner = Controller();
+			APlayerCharacter* Farmer = Owner ? Cast<APlayerCharacter>(Owner->GetPawn()) : nullptr;
+			if (Farmer) Kept->ApplyTo(Farmer);
+			ActiveSlot = SlotIndex;
+			// Hand the player their farm back whether or not every value restored, so a partial load
+			// cannot leave them stuck behind a menu.
+			CloseAll();
+		});
+	return true;
 }
 
 bool UFarmMenuSubsystem::DeleteSlot(int32 SlotIndex)

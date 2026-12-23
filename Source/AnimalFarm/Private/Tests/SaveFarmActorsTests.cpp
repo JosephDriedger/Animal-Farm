@@ -79,7 +79,9 @@ bool FSaveFarmActorsCommand::Update()
 	Young->Destroy();
 	Grown->RestoreState(EAnimalStage::Baby, 0, false, false);
 
+	const double LoadStart = FPlatformTime::Seconds();
 	Test->TestTrue(TEXT("Loading succeeds"), Loaded->ApplyTo(Player));
+	Test->AddInfo(FString::Printf(TEXT("The load took %.0f ms"), (FPlatformTime::Seconds() - LoadStart) * 1000.0));
 
 	const TArray<AGridPlacement::FPlacedBuilding> Buildings = Placement->GetPlacedBuildings();
 	Test->TestEqual(TEXT("The barn is back"), Buildings.Num(), 1);

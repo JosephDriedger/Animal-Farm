@@ -70,6 +70,7 @@ void USaveSlotWidget::AddSlotRow(UVerticalBox* Body, int32 SlotIndex)
 	}
 
 	Body->AddChildToVerticalBox(Row)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 4.0f));
+	if (Pick->GetIsEnabled() && !GetDesiredFocusWidget()) SetDesiredFocusWidget(Pick);
 
 	const UFarmSaveGame* Save = UFarmSaveGame::Peek(SlotIndex);
 	const FText When = Save ? Save->DescribeSaveTime() : FText::GetEmpty();
