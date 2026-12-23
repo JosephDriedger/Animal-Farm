@@ -46,7 +46,7 @@ In `Art/ThirdParty/Quaternius/UltimateModularMen`, `Farmer.glb` and `Worker.glb`
 
 To use another clip that already fits `SKEL_ModularMen`, import it onto that skeleton. A clip from Universal Animation Library 2 needs retargeting first, with an IK rig made for `SK_Farmer`.
 
-`Hero/`, `UAL2/` and `Retarget/` (the X Bot, its clips and its retargeter) are no longer used by the game.
+The game no longer uses `UAL2/` (the imported library) or `Retarget/IK_UAL2` (its IK rig). They are kept as a starting point for retargeting more clips.
 
 ## Animals (#22)
 

@@ -12,7 +12,7 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 - **Free CC0 textures and models from Poly Haven** make up the ground and the wild plants (see [landscape.md](landscape.md)).
 - **Free CC0 building and decoration models** come from Quaternius (LowPoly Farm Buildings, Fantasy Props MegaKit) and Kenney (Fantasy Town Kit), and the road textures from Poly Haven (see [farm-buildings.md](farm-buildings.md)).
 - **Free CC0 sounds** come from Kenney (Interface Sounds, RPG Audio) and from rubberduck, isaiah658 and Luke.RUSTLTD on OpenGameArt (see [audio.md](audio.md)). They were added on 2026-12-20.
-- All other content is ours, Epic engine content, or Mixamo. All of it passes.
+- All other content is ours or Epic engine content. All of it passes.
 - The leftover Lecture8552 demo assets (see [Removed](#removed)) had no recorded source and nothing used them, so they were deleted instead of checked.
 
 ## Rules we check against
@@ -21,7 +21,7 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 | --- | --- | --- | --- |
 | [FAB](https://www.fab.com/eula) (Standard License) | FAB Standard License | Use in any Unreal Engine project, including commercial | Don't redistribute the source files on their own: keep the repo private, and don't put pack files in a public download. Read each listing in case it uses a different license (some are CC-BY and need credit). |
 | Unreal Engine content (`/Engine`, engine plugins) | [Unreal Engine EULA](https://www.unrealengine.com/eula) | Use in products made with Unreal Engine | Same as FAB: don't ship it outside an Unreal build. |
-| [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | Adobe General Terms (Mixamo FAQ) | Royalty-free use of characters and animations in games, personal and commercial | Don't redistribute the raw characters or animations on their own. |
+| [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | Adobe General Terms (Mixamo FAQ) | Royalty-free use of characters and animations in games, personal and commercial | Don't redistribute the raw characters or animations on their own, so don't commit them to this public repo. |
 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (e.g. Quaternius, Kenney) | Public domain dedication | Anything, including redistribution. No credit needed | Keep the pack's `License.txt` next to the raw files in `Art/ThirdParty/`. Credit is welcome but optional. |
 | [SIL Open Font License 1.1](https://openfontlicense.org) (e.g. Google Fonts) | OFL 1.1 | Use, embed and ship fonts in a game, including commercial | Keep `OFL.txt` next to the font files. A font with a Reserved Font Name must be renamed if modified. Don't sell the font on its own. |
 | Made by the team | Project license ([LICENSE](../LICENSE)) | Anything | Keep the source file (SVG, PNG, CSV) in the repo. |
@@ -31,8 +31,6 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 | Asset(s) | Path | Source | License | Status |
 | --- | --- | --- | --- | --- |
 | Item icons (28): Barn/Warehouse/ShippingCart/Mill/CheesePress/Loom/FeedTrough/Sprinkler/FarmhandWorkstation blueprints, Hoe, Sheep, SheepCrate, Cow, CowCrate, Milk, Stone, WateringCan, Wheat, WheatSeed, Carrot, CarrotSeed, Potato, PotatoSeed, Flour, Wood, Wool, Cheese, Cloth | `Content/_Main/UI/Icons/T_Icon_*`, sources in `Art/Icons/*.svg`, `*.png` | Drawn for this project (JosephDriedger) | Ours | Pass |
-| Hero meshes `SK_XBot`, `SK_YBot`, skeleton `SKL_Bot`, physics `PHYS_Bot`, materials `MI_Alpha_*`, `MI_Beta_*` | `Content/_Main/Character/Hero/` | Mixamo X Bot and Y Bot, brought in with the lecture tutorial | Mixamo | Pass |
-| Hero animations `Anim_Idle`, `Anim_Walking`, `Anim_WalkBack`, `Anim_StrafeLeft`, `Anim_StrafeRight`, `Anim_Floating`, blend space `BS_GroundLocomotion`, `ABP_Bot` | `Content/_Main/Character/Hero/Animations/` | Mixamo animations, assembled in the lecture tutorial | Mixamo | Pass. `Anim_Floating` is from the removed flying mechanic and can go when #21 adds the farm animations. |
 | Item data `DT_Items`, `DA_*` item assets | `Content/_Main/Data/` | Made for this project | Ours | Pass |
 | Blueprints `BP_PlayerCharacter`, `BP_AnimalFarmGameMode`, `BP_AnimalFarmPlayerController`, `BP_TileGrid`, `WBP_MainHUD` | `Content/_Main/` | Made for this project | Ours | Pass |
 | Input actions and mapping contexts | `Content/_Main/Input/` | Made for this project | Ours | Pass |
@@ -42,7 +40,7 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 | ACL compression settings, `FBXLegacyPhongSurfaceMaterial` | `/ACLPlugin`, `/InterchangeAssets` (engine plugins) | Unreal Engine 5.8 | UE EULA | Pass |
 | Sheep model `Sheep` with its skeleton, materials and clips `SheepArmature_Idle`, `SheepArmature_Jump` (#86) | `Content/_Main/Character/Animals/Sheep/`, raw file `Art/ThirdParty/Quaternius/FarmAnimals/Sheep.fbx` | [Farm Animals pack by Quaternius](https://opengameart.org/content/lowpoly-animated-farm-animal-pack) | CC0 1.0 (`License.txt` kept) | Pass |
 | Cow model `Cow` with its skeleton, materials and clips `CowArmature_Idle`, `CowArmature_Walk` | `Content/_Main/Character/Animals/Cow/`, raw file `Art/ThirdParty/Quaternius/FarmAnimals/Cow.fbx` | [Farm Animals pack by Quaternius](https://opengameart.org/content/lowpoly-animated-farm-animal-pack) (the same pack as the sheep) | CC0 1.0 (`License.txt` kept) | Pass |
-| Farming and NPC clips (chop, watering, plant, harvest, chest open, folded-arms idle, nod), the library mesh and skeleton, IK rigs and retargeter (#86) | `Content/_Main/Character/UAL2/`, `Content/_Main/Character/Hero/Animations/Farm/`, `Content/_Main/Character/Retarget/`, raw file `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` | [Universal Animation Library 2 (Standard) by Quaternius](https://quaternius.itch.io/universal-animation-library-2) | CC0 1.0 (`License.txt` kept) | Pass |
+| Farming and NPC clips (chop, watering, plant, harvest, chest open, folded-arms idle, nod), the library mesh and skeleton, IK rig `IK_UAL2` (#86) | `Content/_Main/Character/UAL2/`, `Content/_Main/Character/Retarget/`, raw file `Art/ThirdParty/Quaternius/UniversalAnimationLibrary2/UAL2_Standard.glb` | [Universal Animation Library 2 (Standard) by Quaternius](https://quaternius.itch.io/universal-animation-library-2) | CC0 1.0 (`License.txt` kept) | Pass |
 | People: `SK_Farmer` (player and shopkeeper), `SK_Worker` (farmhands), their shared skeleton, materials and 10 clips | `Content/_Main/Character/ModularMen/`, raw files `Art/ThirdParty/Quaternius/UltimateModularMen/` | [Ultimate Modular Men Pack by Quaternius](https://quaternius.com/packs/ultimatemodularcharacters.html), downloaded from Poly Pizza ([Farmer](https://poly.pizza/m/7pn3R6hPvE), [Worker](https://poly.pizza/m/Yg2bQZO6Hj)). Three of the clips come from Universal Animation Library 2 (above), and the hoeing clip was made for this project. | CC0 1.0 (`License.txt` written from the listings) | Pass |
 | Pen fences, workstation, shop stall, warehouse, shipping cart and mill props: `Fence_spaces`, `Fence_post`, `Crate`, `Crate_side_long`, `Fence_plank_long` (used), plus the pack's other fences, crate, tools, stones and grass, `Farm_objects_material` and textures (#86) | `Content/_Main/Environment/FarmProps/`, raw files `Art/ThirdParty/Fab/StylizedFarmObjects/` | [Stylized farm objects (mobile game-ready) by LOLIPOP](https://www.fab.com/listings/7a3d87bd-bf95-4ebe-b48b-ce156993fa01) (free) | CC-BY 4.0 | Pass. Credited in the README. |
 | Crops: `SM_Wheat_1`-`4`, `SM_Carrot_1`-`4`, `SM_Beet_1`-`4` (growth stages; beet stands in for potatoes) and `SM_Wheat_Crop`, `SM_Carrot_Crop`, `SM_Beet_Crop` (produce on the shop stall), with their materials | `Content/_Main/Environment/Crops/`, raw files `Art/ThirdParty/Quaternius/NatureCrops/` | [LowPoly Crops Pack by Quaternius](https://opengameart.org/content/lowpoly-crops-pack) | CC0 1.0 (`License.txt` written from the listing; credited in the README) | Pass |
@@ -70,6 +68,8 @@ Last checked: 2026-12-13, against everything tracked under `Content/` and `Art/`
 These came from the Lecture8552 tutorial. They had no recorded source, nothing in the project referenced them, and their C++ classes had already been deleted (#77), so they were removed rather than checked:
 
 `BP_Cat`, `BP_Crate`, `BP_EnergyPond`, `BP_Safe`, `BP_Shrine`, `BP_ThermalDraft1`, `BP_ThermalDraft2`, `T_Potion_128`, `T_Trophy_128`.
+
+The Mixamo X Bot, Y Bot and their clips (`Character/Hero/`) went on 2026-12-23. The game had stopped using them, and Mixamo does not allow sharing them on their own.
 
 ## Adding an asset
 
